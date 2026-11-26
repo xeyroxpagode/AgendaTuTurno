@@ -25,7 +25,9 @@ $quoteSecret = Get-OrCreateSecret "booking-quote-secret"
 
 $supabaseUrl = "https://ftgjwyfnpnpkhonienwk.supabase.co"
 $encodedPassword = [System.Uri]::EscapeDataString($dbPassword)
-$databaseUrl = "postgresql://postgres:$encodedPassword@db.ftgjwyfnpnpkhonienwk.supabase.co:5432/postgres?sslmode=require"
+# Render Free no tiene salida IPv6; el host directo `db.*` solo publica AAAA.
+# El pooler regional publica A, así que el runtime usa modo transacción (6543).
+$databaseUrl = "postgresql://postgres.ftgjwyfnpnpkhonienwk:$encodedPassword@aws-0-us-east-1.pooler.supabase.com:6543/postgres?sslmode=require"
 $webOrigin = "https://youngkingz-web-staging.onrender.com"
 $apiOrigin = "https://youngkingz-api-staging.onrender.com"
 
