@@ -1,0 +1,17 @@
+{
+    "createdAt":  "2026-11-26T03:16:10.7793207Z",
+    "projectRef":  "ftgjwyfnpnpkhonienwk",
+    "kind":  "logical-dump",
+    "files":  [
+                  {
+                      "name":  "schema.sql",
+                      "bytes":  367756,
+                      "sha256":  "4440a935a356e24003cc8c5ba997f38aab5c70125c47aef79176c68c4758c4f3"
+                  },
+                  {
+                      "name":  "data.sql",
+                      "bytes":  13885,
+                      "sha256":  "cc2f49dc6d533236a13bfc889e97346f2d89ef3fbde6724145891a3c7d97939f"
+                  }
+              ]
+}

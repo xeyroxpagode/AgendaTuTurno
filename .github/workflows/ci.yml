@@ -1,4 +1,4 @@
-name: H03 CI - Regression H01/H02/H03
+name: H01-H09 CI - Regression and Cloud Readiness
 
 on:
   push:
@@ -62,3 +62,9 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: local-key-required
           NODE_ENV: test
         run: pnpm exec vitest run tests/h01 tests/h02 tests/h03 --reporter=junit
+
+      # H04-H09 unitarias: sin DB ni GoTrue, ejecutables en CI gratuito.
+      # H07 no tiene suite unitaria; queda cubierta por typecheck/build.
+      # Integración y E2E requieren Supabase local (GoTrue) y se ejecutan en QA controlado.
+      - name: Run H04-H09 unit regression
+        run: pnpm exec vitest run tests/h04/unit tests/h05/unit tests/h06/unit tests/h08/unit tests/h09/unit --reporter=junit
