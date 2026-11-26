@@ -17,7 +17,8 @@ Paquete único de cierre de la etapa Cloud, bajo presupuesto **USD 0**.
 
 ## URLs públicas (staging)
 
-- Web: `https://youngkingz-web-staging.onrender.com`
+- Web: `https://agendatuturno.qd.je` (dominio propio, HTTPS verificado)
+- Web alterno: `https://youngkingz-web-staging.onrender.com`
 - API: `https://youngkingz-api-staging.onrender.com` (`/health`, `/docs`)
 
 ## Índice
@@ -27,6 +28,7 @@ Paquete único de cierre de la etapa Cloud, bajo presupuesto **USD 0**.
 - `ENVIRONMENTS.md` — staging, producción y cupo Supabase.
 - `DEPLOYMENT.md` — pasos reproducibles, secretos y rollback.
 - `QA_EVIDENCE.md` — builds, tests y navegador.
+- `DOMAIN_CLOSURE.md` — DNS, certificado y QA desde el dominio final.
 - `BACKUP_RESTORE.md` — exportación y restauración aislada probada.
 - `A01_RECONCILIATION.md` — hallazgos vigentes y resueltos.
 - `COSTS_AND_ROADMAP.md` — requisitos económicos reales para producción comercial.

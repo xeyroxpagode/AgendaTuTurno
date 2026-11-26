@@ -28,7 +28,8 @@ $encodedPassword = [System.Uri]::EscapeDataString($dbPassword)
 # Render Free no tiene salida IPv6; el host directo `db.*` solo publica AAAA.
 # El pooler regional publica A, así que el runtime usa modo transacción (6543).
 $databaseUrl = "postgresql://postgres.ftgjwyfnpnpkhonienwk:$encodedPassword@aws-0-us-east-1.pooler.supabase.com:6543/postgres?sslmode=require"
-$webOrigin = "https://youngkingz-web-staging.onrender.com"
+$webOrigin = "https://agendatuturno.qd.je"
+$renderWebOrigin = "https://youngkingz-web-staging.onrender.com"
 $apiOrigin = "https://youngkingz-api-staging.onrender.com"
 
 $services = @(
@@ -42,7 +43,7 @@ $services = @(
       @{ key = "SUPABASE_URL"; value = $supabaseUrl }
       @{ key = "SUPABASE_SERVICE_ROLE_KEY"; value = $serviceKey }
       @{ key = "WEB_ORIGIN"; value = $webOrigin }
-      @{ key = "CORS_ALLOWLIST"; value = "$webOrigin,http://localhost:3100" }
+      @{ key = "CORS_ALLOWLIST"; value = "$webOrigin,$renderWebOrigin,http://localhost:3100" }
       @{ key = "BOOKING_GUEST_KEY_V1"; value = $guestKey }
       @{ key = "BOOKING_QUOTE_SECRET"; value = $quoteSecret }
       @{ key = "BOOKING_RECOVERY_DELIVERY_CHANNEL"; value = "ENVELOPE" }
