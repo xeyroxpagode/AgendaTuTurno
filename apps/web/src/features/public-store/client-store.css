@@ -1,0 +1,536 @@
+.store-home .store-cover {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: space-between;
+  min-height: clamp(220px, 28vw, 296px);
+  padding: clamp(var(--space-5), 7vw, var(--space-8));
+  background: var(--panel);
+  border: 1px solid var(--line-subtle);
+}
+
+.store-home .store-cover h1 {
+  max-width: 17ch;
+  overflow-wrap: anywhere;
+  font-size: clamp(2.25rem, 7.3vw, 5rem);
+  font-weight: 750;
+}
+
+.store-home .store-cover .button {
+  margin-block-start: var(--space-5);
+}
+
+.store-home .store-cover-switch,
+.store-home .store-section-heading a,
+.store-home .store-disclosure-body li a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch);
+  color: var(--accent-text);
+  font-weight: 650;
+  font-size: .875rem;
+}
+
+.store-home .store-cover-switch {
+  justify-self: start;
+}
+
+.store-home .store-editorial {
+  display: grid;
+  gap: var(--space-7);
+  margin-block: var(--space-7);
+}
+
+.store-home .store-section {
+  min-width: 0;
+}
+
+.store-home .store-section h2 {
+  margin: 0 0 var(--space-3);
+  font-size: clamp(1.375rem, 3vw, 1.75rem);
+  font-weight: 750;
+  letter-spacing: -.025em;
+}
+
+.store-home .store-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-block-end: var(--space-2);
+}
+
+.store-home .store-section-heading h2 {
+  margin: 0;
+}
+
+.store-home .store-service summary {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  min-height: 64px;
+}
+
+.store-home .store-service summary > span:first-child,
+.store-home .store-service summary > span:nth-child(2) {
+  color: var(--text);
+  font-size: 1rem;
+}
+
+.store-home .store-details summary small,
+.store-product-link small,
+.store-course-link small {
+  display: block;
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+.store-home .store-details summary > svg:last-child {
+  color: var(--muted);
+  transition: transform var(--duration) var(--ease);
+}
+
+.store-home .store-details[open] summary > svg:last-child {
+  transform: rotate(180deg);
+}
+
+.store-home .store-disclosure-body {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  padding-inline: var(--space-2);
+}
+
+.store-home .store-disclosure-body ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  color: var(--muted);
+}
+
+.store-home .store-team-grid,
+.store-home .store-product-grid {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.store-home .store-team-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 232px), 1fr));
+  align-items: start;
+}
+
+.store-home .store-person {
+  min-width: 0;
+  border: 1px solid var(--line-subtle);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+}
+
+.store-home .store-person summary {
+  padding-inline: var(--space-3);
+}
+
+.store-home .store-person .store-disclosure-body {
+  padding-inline: var(--space-3);
+}
+
+.store-home .store-person .store-initials {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--surface-selected);
+  color: var(--accent-text);
+  font-size: .8rem;
+  font-weight: 700;
+}
+
+.store-home .store-product-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 136px), 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.store-product-link {
+  display: grid;
+  min-height: 100%;
+  align-content: start;
+  border: 1px solid var(--line-subtle);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+}
+
+.store-product-link > img,
+.store-product-placeholder {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  object-fit: cover;
+}
+
+.store-product-placeholder {
+  display: grid;
+  place-items: center;
+  background: var(--raised);
+  color: var(--muted);
+}
+
+.store-product-link > span:last-child {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.store-course-link {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 64px;
+  padding: var(--space-4);
+  border: 1px solid var(--line-subtle);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+}
+
+.store-home .store-footer {
+  padding-block-start: var(--space-2);
+  border-top: 1px solid var(--line-subtle);
+}
+
+.store-page-heading {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  margin-block-end: var(--space-5);
+}
+
+.store-page-heading h1 {
+  margin: var(--space-2) 0 0;
+  font-size: clamp(2rem, 6vw, 3.25rem);
+  font-weight: 750;
+}
+
+.store-courses .store-course-list {
+  display: grid;
+  gap: var(--space-4);
+  margin-block-end: var(--space-5);
+}
+
+.store-course-card {
+  display: grid;
+  gap: var(--space-3);
+  border: 1px solid var(--line-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  padding: var(--space-5);
+  overflow-wrap: anywhere;
+}
+
+.store-course-card h2 {
+  font-size: 1.375rem;
+  font-weight: 750;
+}
+
+.store-course-card h3, .store-course-card time {
+  color: var(--text);
+  font-weight: 650;
+}
+
+.store-course-card ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.store-course-card li {
+  display: grid;
+  gap: var(--space-1);
+  padding-block: var(--space-2);
+  border-bottom: 1px solid var(--line-subtle);
+  color: var(--muted);
+}
+
+.store-product-catalog .store-page-heading {
+  margin-block-end: var(--space-2);
+}
+
+.store-product-catalog .ord-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.store-catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 136px), 1fr));
+  gap: var(--space-3);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.store-catalog-card {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-2);
+  gap: var(--space-2);
+  min-width: 0;
+  border: 1px solid var(--line-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+}
+
+.store-catalog-card-link {
+  flex: 1;
+  display: grid;
+  align-content: start;
+  overflow-wrap: anywhere;
+}
+
+.store-catalog-card-link > img,
+.store-catalog-card-link > .store-product-placeholder {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+}
+
+.store-catalog-card-link > span:last-child {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2);
+}
+
+.store-catalog-card-link small {
+  color: var(--muted);
+}
+
+.store-product-catalog .ord-detail h2 {
+  font-size: 1.125rem;
+  font-weight: 750;
+}
+
+.store-product-catalog .ord-lines .ord-amount {
+  grid-column: 1 / -1;
+}
+
+.store-product-detail > article,
+.store-product-summary {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.store-product-detail > article {
+  align-items: start;
+}
+
+.store-product-detail .store-product-summary h1 {
+  font-size: clamp(2rem, 6vw, 3.25rem);
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+
+.store-product-price {
+  font-size: 1.375rem;
+  font-weight: 700;
+}
+
+.store-product-summary li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+  border-bottom: 1px solid var(--line-subtle);
+  padding-block: var(--space-3);
+}
+
+.booking-screen .booking-top {
+  border-bottom-color: transparent;
+}
+
+.booking-progress-track {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.booking-progress-track span {
+  height: 3px;
+  border-radius: var(--radius-xs);
+  background: var(--raised);
+  transition: background-color var(--duration) var(--ease);
+}
+
+.booking-progress-track span[data-current="true"] {
+  background: var(--accent-text);
+}
+
+.booking-screen .booking-stage {
+  padding-block: var(--space-5);
+}
+
+.booking-screen .booking-stage h1 {
+  font-weight: 750;
+  margin-block-end: var(--space-5);
+}
+
+.booking-screen .booking-choice,
+.booking-screen .booking-slots button {
+  border-color: var(--line-subtle);
+  transition: background-color var(--duration) var(--ease), transform var(--duration-fast) var(--ease);
+}
+
+.booking-screen .booking-choice[aria-pressed="true"],
+.booking-screen .booking-slots button[aria-pressed="true"] {
+  border-color: var(--control-line);
+  background: var(--surface-selected);
+}
+
+.booking-screen .booking-calendar-days button[aria-pressed="true"] {
+  background: var(--surface-selected);
+  color: var(--accent-text);
+  border: 1px solid var(--control-line);
+  font-weight: 750;
+}
+
+.booking-screen .booking-choice:active:not(:disabled),
+.booking-screen .booking-slots button:active:not(:disabled) {
+  transform: scale(.98);
+}
+
+.booking-screen .booking-check {
+  border-color: var(--control-line);
+}
+
+.booking-screen .booking-choice[aria-pressed="true"] .booking-check {
+  color: var(--canvas);
+  background: var(--accent-text);
+  border-color: var(--accent-text);
+}
+
+.client-shell .client-header {
+  min-height: 64px;
+  height: auto;
+}
+
+.client-header .store-wordmark {
+  display: inline-flex;
+  min-height: var(--touch);
+  align-items: center;
+}
+
+.client-shell .client-intro h1,
+.client-private .client-private-content > h1 {
+  font-size: clamp(2rem, 6vw, 3.5rem);
+  line-height: 1.08;
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+
+.client-shell .client-card {
+  background: var(--panel);
+  border-color: var(--line-subtle);
+  box-shadow: none;
+}
+
+.client-private .client-private-nav {
+  background: var(--canvas);
+  backdrop-filter: none;
+}
+
+.client-private .client-private-nav a {
+  min-height: var(--touch);
+  color: var(--muted);
+}
+
+.client-private .client-private-nav a[aria-current="page"] {
+  background: var(--surface-selected);
+  color: var(--accent-text);
+  font-weight: 750;
+}
+
+.client-private .client-section {
+  border-color: var(--line-subtle);
+  padding: clamp(var(--space-4), 4vw, var(--space-6));
+}
+
+.client-private .client-section h2 {
+  font-size: 1.125rem;
+  font-weight: 750;
+}
+
+.client-private .client-section p + .button {
+  margin-block-start: var(--space-3);
+}
+
+.client-private .relationship-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.client-private .relationship-grid li {
+  padding-block: var(--space-2);
+  border-bottom: 1px solid var(--line-subtle);
+}
+
+.client-private .client-bookings {
+  background: transparent;
+  border: 0;
+  padding-inline: 0;
+}
+
+.client-private .client-bookings .section-head {
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.client-private .client-bookings .section-head h2 {
+  margin: 0;
+}
+
+.client-private .client-bookings .reservation-card {
+  background: var(--panel);
+  border-color: var(--line-subtle);
+}
+
+.client-private .client-bookings .reservation-head {
+  align-items: start;
+  gap: var(--space-2);
+}
+
+.client-private .client-bookings .reservation-head > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 768px) {
+  .store-home .store-editorial {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .store-product-catalog .ord-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(240px, .5fr);
+  }
+
+  .store-product-detail > article:has(img) {
+    grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .store-home .store-details summary > svg:last-child,
+  .booking-progress-track span,
+  .booking-screen .booking-choice,
+  .booking-screen .booking-slots button {
+    transition: none;
+  }
+
+  .booking-screen .booking-choice:active:not(:disabled),
+  .booking-screen .booking-slots button:active:not(:disabled) {
+    transform: none;
+  }
+}

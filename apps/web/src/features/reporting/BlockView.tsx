@@ -18,22 +18,32 @@ export function BlockView<T>({
   businessTimezone,
   render,
   onRetry,
+  className = "",
+  discloseMetadata = false,
 }: {
   title: string;
   block: Block<T> | undefined;
   businessTimezone?: string;
   render?: (data: T) => React.ReactNode;
   onRetry?: () => void;
+  className?: string;
+  discloseMetadata?: boolean;
 }) {
   const state: ReadState = block?.state ?? "LOADING";
   const recoverable = Boolean(block?.error?.recoverable && onRetry);
   const isAlert =
     state === "ERROR_RECOVERABLE" || state === "DENIED" ||
     (state === "UNKNOWN" && Boolean(block?.error));
+  const metadata = <>
+    <p className="report-meta">Completitud: {completenessLabel(block?.completeness)}</p>
+    <p className="report-meta">Datos hasta: {formatInstant(block?.asOf ?? null, businessTimezone)}</p>
+    {block?.interval && <p className="report-meta">{periodLabel(block.interval)}</p>}
+    {businessTimezone && <p className="report-meta">Zona horaria del negocio: {businessTimezone}</p>}
+  </>;
 
   return (
     <section
-      className={`report-block report-block-${state.toLowerCase()}`}
+      className={`report-block report-block-${state.toLowerCase()} ${className}`}
       role={isAlert ? "alert" : "status"}
       aria-live={isAlert ? "assertive" : "polite"}
       aria-busy={state === "LOADING"}
@@ -42,18 +52,16 @@ export function BlockView<T>({
     >
       <header className="report-block-head">
         <h3>{title}</h3>
-        <StatusPill tone={stateTone(state)}>{stateLabel(state)}</StatusPill>
+        {(!discloseMetadata || state !== "LOADING") && <StatusPill tone={stateTone(state)}>{stateLabel(state)}</StatusPill>}
       </header>
-      <p className="report-meta">Completitud: {completenessLabel(block?.completeness)}</p>
-      <p className="report-meta">Datos hasta (asOf): {formatInstant(block?.asOf ?? null, businessTimezone)}</p>
-      {block?.interval && <p className="report-meta">{periodLabel(block.interval)}</p>}
-      {businessTimezone && <p className="report-meta">Zona horaria del negocio: {businessTimezone}</p>}
+      {!discloseMetadata && metadata}
       {block?.error && (
         <p className="report-error">[{block.error.code}] {block.error.message}</p>
       )}
 
       <div className="report-block-body">
-        {state === "LOADING" && <p className="report-loading">Cargando datos reales…</p>}
+        {state === "LOADING" && (discloseMetadata ? <span className="report-value-placeholder" aria-hidden="true" />
+          : <p className="report-loading">Cargando datos…</p>)}
 
         {state === "SUCCESS" && (
           block?.data !== null && block?.data !== undefined && render
@@ -101,6 +109,7 @@ export function BlockView<T>({
           />
         )}
       </div>
+      {discloseMetadata && block && <details className="report-block-metadata"><summary>Detalles de los datos</summary>{metadata}</details>}
     </section>
   );
 }

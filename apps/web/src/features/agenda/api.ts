@@ -8,6 +8,9 @@ export type AgendaItem = {
   startsAt: string;
   endsAt: string;
   localDate: string;
+  /** El backend ya publica este snapshot (queries.ts); el frontend debe usarlo
+   *  para que lista y detalle muestren la misma hora civil del negocio. */
+  businessTimezone: string;
   commercialTotalMinor: number;
   currency: string;
   ownerType: string;
@@ -38,10 +41,6 @@ export type AgendaQuery = {
   cursor?: string;
   limit?: number;
 };
-
-export type AgendaContext = { businessId: string; role: string; capabilities: string[] };
-
-export const getAgendaContext = () => api<AgendaContext>("/v1/iam/context");
 
 export async function listAgenda(query: AgendaQuery = {}) {
   const params = new URLSearchParams();

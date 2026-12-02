@@ -1,0 +1,301 @@
+{
+  "label": "API_HEALTH_WARM",
+  "url": "https://youngkingz-api-staging.onrender.com/health",
+  "startedAt": "2026-11-27T02:22:27.046Z",
+  "finishedAt": "2026-11-27T02:22:38.408Z",
+  "config": {
+    "samples": 30,
+    "concurrency": 1,
+    "timeoutMs": 90000,
+    "delayMs": 120,
+    "keepAlive": false,
+    "method": "GET"
+  },
+  "stats": {
+    "requested": 30,
+    "completed": 30,
+    "successes": 30,
+    "errors": 0,
+    "http4xx5xx": 0,
+    "medianMs": 210.8,
+    "p95Ms": 483.4,
+    "maxMs": 658.8,
+    "ttfbMedianMs": 210.6,
+    "ttfbP95Ms": 483.1,
+    "connectMedianMs": 5.1,
+    "tlsMedianMs": 12.8,
+    "bytesMedian": 76
+  },
+  "rows": [
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 43.7,
+      "tlsMs": 52.9,
+      "ttfbMs": 256.2,
+      "totalMs": 257.2,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 5.1,
+      "tlsMs": 15,
+      "ttfbMs": 255.1,
+      "totalMs": 255.4,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 5,
+      "tlsMs": 12.9,
+      "ttfbMs": 203.9,
+      "totalMs": 204.1,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 4.5,
+      "tlsMs": 11.3,
+      "ttfbMs": 212.2,
+      "totalMs": 212.5,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 6.3,
+      "tlsMs": 13,
+      "ttfbMs": 217,
+      "totalMs": 217.5,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 5,
+      "tlsMs": 17.4,
+      "ttfbMs": 206.1,
+      "totalMs": 206.3,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 5.3,
+      "tlsMs": 14.9,
+      "ttfbMs": 211.8,
+      "totalMs": 212.2,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 7.2,
+      "tlsMs": 14.6,
+      "ttfbMs": 221.6,
+      "totalMs": 222,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 5,
+      "tlsMs": 13.7,
+      "ttfbMs": 219.3,
+      "totalMs": 219.7,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 6.6,
+      "tlsMs": 12.8,
+      "ttfbMs": 188.2,
+      "totalMs": 188.7,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 4.8,
+      "tlsMs": 12.8,
+      "ttfbMs": 195.3,
+      "totalMs": 195.5,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 5.8,
+      "tlsMs": 12.6,
+      "ttfbMs": 211.1,
+      "totalMs": 211.4,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 4.5,
+      "tlsMs": 9.5,
+      "ttfbMs": 187.8,
+      "totalMs": 188,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 7.6,
+      "tlsMs": 13.9,
+      "ttfbMs": 195.6,
+      "totalMs": 195.8,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 4.9,
+      "tlsMs": 12.6,
+      "ttfbMs": 658.6,
+      "totalMs": 658.8,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 4.6,
+      "tlsMs": 10.3,
+      "ttfbMs": 184.7,
+      "totalMs": 184.9,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 4.8,
+      "tlsMs": 12,
+      "ttfbMs": 189.2,
+      "totalMs": 189.4,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 14.1,
+      "tlsMs": 20.7,
+      "ttfbMs": 241.9,
+      "totalMs": 242.2,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 5.2,
+      "tlsMs": 11.3,
+      "ttfbMs": 192.7,
+      "totalMs": 193,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 4.7,
+      "tlsMs": 13.2,
+      "ttfbMs": 210.6,
+      "totalMs": 210.8,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 265.7,
+      "tlsMs": 271.5,
+      "ttfbMs": 448.9,
+      "totalMs": 449.1,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 4.7,
+      "tlsMs": 11.9,
+      "ttfbMs": 205.8,
+      "totalMs": 206,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 8,
+      "tlsMs": 13.5,
+      "ttfbMs": 200.2,
+      "totalMs": 200.4,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 4.6,
+      "tlsMs": 9.9,
+      "ttfbMs": 200.3,
+      "totalMs": 200.5,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 270.4,
+      "tlsMs": 278.1,
+      "ttfbMs": 483.1,
+      "totalMs": 483.4,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 6.6,
+      "tlsMs": 12.4,
+      "ttfbMs": 194.4,
+      "totalMs": 194.7,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 5.1,
+      "tlsMs": 11.8,
+      "ttfbMs": 451.9,
+      "totalMs": 452.1,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 10.8,
+      "tlsMs": 17.1,
+      "ttfbMs": 238.8,
+      "totalMs": 239,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 5.4,
+      "tlsMs": 11.4,
+      "ttfbMs": 212.5,
+      "totalMs": 212.8,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 4.8,
+      "tlsMs": 11.7,
+      "ttfbMs": 193,
+      "totalMs": 193.3,
+      "error": null
+    }
+  ]
+}

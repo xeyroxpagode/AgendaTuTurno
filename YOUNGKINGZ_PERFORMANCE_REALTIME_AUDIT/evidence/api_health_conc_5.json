@@ -1,0 +1,211 @@
+{
+  "label": "API_HEALTH_CONC_5",
+  "url": "https://youngkingz-api-staging.onrender.com/health",
+  "startedAt": "2026-11-27T02:38:44.262Z",
+  "finishedAt": "2026-11-27T02:38:46.444Z",
+  "config": {
+    "samples": 20,
+    "concurrency": 5,
+    "timeoutMs": 90000,
+    "delayMs": 200,
+    "keepAlive": false,
+    "method": "GET"
+  },
+  "stats": {
+    "requested": 20,
+    "completed": 20,
+    "successes": 20,
+    "errors": 0,
+    "http4xx5xx": 0,
+    "medianMs": 203,
+    "p95Ms": 253.3,
+    "maxMs": 658.5,
+    "ttfbMedianMs": 202.8,
+    "ttfbP95Ms": 253,
+    "connectMedianMs": 5.9,
+    "tlsMedianMs": 16.3,
+    "bytesMedian": 76
+  },
+  "rows": [
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 45,
+      "tlsMs": 51.3,
+      "ttfbMs": 253,
+      "totalMs": 253.3,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 11.5,
+      "tlsMs": 26.1,
+      "ttfbMs": 222.2,
+      "totalMs": 222.4,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 12.2,
+      "tlsMs": 30.7,
+      "ttfbMs": 227.6,
+      "totalMs": 228.1,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 9.9,
+      "tlsMs": 32.7,
+      "ttfbMs": 231.9,
+      "totalMs": 232.2,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 10.1,
+      "tlsMs": 19.7,
+      "ttfbMs": 202.9,
+      "totalMs": 203.9,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 7.6,
+      "tlsMs": 20.3,
+      "ttfbMs": 214,
+      "totalMs": 214.3,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 5.9,
+      "tlsMs": 11.6,
+      "ttfbMs": 196,
+      "totalMs": 196.3,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 5.6,
+      "tlsMs": 13.1,
+      "ttfbMs": 211.7,
+      "totalMs": 211.9,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 5.3,
+      "tlsMs": 16.3,
+      "ttfbMs": 190.7,
+      "totalMs": 190.9,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 5.3,
+      "tlsMs": 14.1,
+      "ttfbMs": 191.3,
+      "totalMs": 191.5,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 6.4,
+      "tlsMs": 18.9,
+      "ttfbMs": 199.4,
+      "totalMs": 199.6,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 6.6,
+      "tlsMs": 15.2,
+      "ttfbMs": 658.3,
+      "totalMs": 658.5,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 5.5,
+      "tlsMs": 11,
+      "ttfbMs": 202.8,
+      "totalMs": 203,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 5.2,
+      "tlsMs": 12.4,
+      "ttfbMs": 238.7,
+      "totalMs": 238.9,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 5.3,
+      "tlsMs": 18.5,
+      "ttfbMs": 195.3,
+      "totalMs": 195.5,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 6.1,
+      "tlsMs": 17.4,
+      "ttfbMs": 196,
+      "totalMs": 196.1,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 5.9,
+      "tlsMs": 18.9,
+      "ttfbMs": 191.1,
+      "totalMs": 191.2,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 5.9,
+      "tlsMs": 10.8,
+      "ttfbMs": 194.2,
+      "totalMs": 194.3,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 4.8,
+      "tlsMs": 14.2,
+      "ttfbMs": 192.9,
+      "totalMs": 193.1,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 4.9,
+      "tlsMs": 11.8,
+      "ttfbMs": 211.9,
+      "totalMs": 212.1,
+      "error": null
+    }
+  ]
+}

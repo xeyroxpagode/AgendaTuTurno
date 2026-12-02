@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Button, EmptyState, Field, StatusPill } from "@youngkingz/ui";
+import { Button, EmptyState, Field, IconButton, StatusPill } from "@youngkingz/ui";
+import { ChevronLeft } from "lucide-react";
 import {
   searchClients,
   createClient,
@@ -228,7 +229,7 @@ export function ClientsWorkspace() {
           {selected && profile ? (
             <div className="detail member-panel">
               <header className="detail-head">
-                <button className="button ghost" onClick={() => { setSelected(null); setView("list"); }}>← Volver al listado</button>
+                <IconButton label="Volver al listado" onClick={() => { setSelected(null); setView("list"); }}><ChevronLeft size={18} /></IconButton>
                 <h2>{profile.name}</h2>
                 <p className="muted">{clientProfileDisplayName(profile)} · Revisión {profile.revision}</p>
               </header>
@@ -271,7 +272,7 @@ export function ClientsWorkspace() {
       <div className="content clients-content">
         <header className="page-header">
           <div>
-            <button className="button ghost" onClick={() => { setSelected(null); setView("list"); }}>← Volver</button>
+            <IconButton label="Volver al listado" onClick={() => { setSelected(null); setView("list"); }}><ChevronLeft size={18} /></IconButton>
             <h1 className="page-title">{profile.name}</h1>
           </div>
         </header>
@@ -301,7 +302,7 @@ export function ClientsWorkspace() {
       <div className="content clients-content">
         <header className="page-header">
           <div>
-            <button className="button ghost" onClick={() => setView("detail")}>← Volver</button>
+            <IconButton label="Volver al detalle" onClick={() => setView("detail")}><ChevronLeft size={18} /></IconButton>
             <h1 className="page-title">Editar cliente</h1>
           </div>
         </header>

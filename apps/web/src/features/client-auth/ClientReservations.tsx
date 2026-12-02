@@ -1,11 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { Calendar } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { Button, StatusPill } from "@youngkingz/ui";
+import { ModalSurface } from "@youngkingz/ui/interaction";
 import { useRouter } from "next/navigation";
 import { ApiError } from "@/lib/api/client";
 import { clientApi, type ClientAvailabilitySearch, type ClientReservation, type ClientReservationDetail } from "./api";
 import { Message } from "./ClientFrame";
+import { formatPrice, reservationStatusLabel } from "@/features/public-store/api";
 
 function bookingErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
@@ -80,6 +83,8 @@ export function ClientReservations() {
   const [notice, setNotice] = useState<{ kind: "success" | "error"; text: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [editor, setEditor] = useState<EditorState | null>(null);
+  const [confirmCancel, setConfirmCancel] = useState<ClientReservation | null>(null);
+  const slotLoad = useRef(0);
 
   const load = useCallback(async () => {
     try {
@@ -99,26 +104,34 @@ export function ClientReservations() {
     setBusyId(r.id); setNotice(null);
     try {
       await clientApi.cancelReservation(r.id, Number(r.revision));
+      setConfirmCancel(null);
       setNotice({ kind: "success", text: "Reserva cancelada." });
       await load();
     } catch (error) {
       const k = classify(error);
       setNotice({ kind: "error", text: bookingErrorMessage(error) });
-      if (k === "stale" || k === "slot-conflict") await load();
+      if (k === "stale" || k === "slot-conflict" || k === "network") {
+        setConfirmCancel(null);
+        await load();
+      }
     } finally { setBusyId(null); }
   }
 
   async function loadSlotsFor(businessId: string, serviceIds: string[], staffMemberId: string, date: string, tz: string) {
-    setEditor((prev) => (prev ? { ...prev, loading: true, error: null, slots: [] } : prev));
+    const generation = ++slotLoad.current;
+    setEditor((prev) => prev ? { ...prev, loading: Boolean(date), error: null, slots: [], selected: null } : prev);
+    if (!date) return;
     try {
       const res: ClientAvailabilitySearch = await clientApi.availabilitySearch(businessId, {
         serviceIds, fromDate: date, throughDate: date,
         professionalPreference: { type: "SPECIFIC", staffMemberId },
       });
+      if (slotLoad.current !== generation) return;
       const day = res.days.find((d) => d.date === date) ?? res.days[0];
       const slots = (day?.slots ?? []).map((s) => ({ start: s.start, end: s.end, time: localClock(s.start, res.business.timezone || tz) }));
       setEditor((prev) => (prev ? { ...prev, slots, loading: false } : prev));
     } catch (error) {
+      if (slotLoad.current !== generation) return;
       const k = classify(error);
       setEditor((prev) => (prev ? { ...prev, loading: false, error: bookingErrorMessage(error) } : prev));
       if (k === "not-auth") router.replace("/cliente/ingresar");
@@ -170,18 +183,16 @@ export function ClientReservations() {
   if (items === null) return <div className="client-reservations"><div className="skeleton" aria-label="Cargando reservas" /></div>;
 
   return (
-    <section className="client-section">
+    <section className="client-section client-bookings">
       <div className="section-head">
-        <div><h2>Reservas</h2><p className="muted">Sólo tus reservas, confirmadas o canceladas.</p></div>
-        <a className="button secondary" href="/reservar">Reservar un turno</a>
+        <h2>Reservas</h2>
+        <Link className="button secondary" href="/reservar">Reservar un turno</Link>
       </div>
       <div role="status" aria-live="polite" className="sr-only">{notice?.text ?? ""}</div>
       {notice && <Message kind={notice.kind}>{notice.text}</Message>}
       {items.length === 0 ? (
         <div className="empty-client">
-          <Calendar size={28} />
           <h3>Todavía no tenés reservas</h3>
-          <p>Reservá un turno y aparecerá acá. No creamos datos de ejemplo.</p>
         </div>
       ) : (
         <ul className="reservation-list">
@@ -189,23 +200,25 @@ export function ClientReservations() {
             <li key={r.id} className="reservation-card">
               <div className="reservation-head">
                 <div>
-                  <strong>{r.businessName ?? r.businessId}</strong>
-                  <span className="muted">{r.localDate} · {localClock(r.startsAt, r.businessTimezone)}–{localClock(r.endsAt, r.businessTimezone)}</span>
+                  <strong>{r.businessName ?? "Barbería"}</strong>
+                  <span className="muted">
+                    {new Intl.DateTimeFormat("es-AR", { timeZone: "UTC", dateStyle: "long" }).format(new Date(`${r.localDate}T12:00:00Z`))}
+                    {" · "}{localClock(r.startsAt, r.businessTimezone)}–{localClock(r.endsAt, r.businessTimezone)}
+                  </span>
                 </div>
-                <span className={`status-pill status-${r.status.toLowerCase()}`}>{r.status}</span>
+                <StatusPill tone={r.status === "CONFIRMED" ? "positive" : "neutral"}>{reservationStatusLabel[r.status]}</StatusPill>
               </div>
               <div className="reservation-meta">
-                <span>{r.total / 100} {r.currency}</span>
-                <span className="muted">Rev. {r.revision}</span>
+                <span>Precio reservado <strong>{formatPrice(r.total, r.currency)}</strong></span>
               </div>
               {r.status === "CONFIRMED" && (
                 <div className="reservation-actions">
-                  <button type="button" className="button secondary" onClick={() => openEditor(r)} disabled={busyId === r.id}>
+                  <Button type="button" variant="secondary" onClick={() => openEditor(r)} disabled={Boolean(busyId)}>
                     {busyId === r.id ? "Cargando…" : "Reprogramar"}
-                  </button>
-                  <button type="button" className="button danger" onClick={() => cancel(r)} disabled={busyId === r.id}>
-                    {busyId === r.id ? "Procesando…" : "Cancelar"}
-                  </button>
+                  </Button>
+                  <Button type="button" variant="ghost" onClick={() => { setNotice(null); setConfirmCancel(r); }} disabled={Boolean(busyId)}>
+                    Cancelar reserva
+                  </Button>
                 </div>
               )}
               {editor && editor.id === r.id && (
@@ -246,6 +259,18 @@ export function ClientReservations() {
             </li>
           ))}
         </ul>
+      )}
+      {confirmCancel && (
+        <ModalSurface className="yk-sheet" labelId="client-cancel-heading" initialFocus="#client-cancel-heading" onDismiss={() => {
+          if (!busyId) setConfirmCancel(null);
+        }}>
+          <h2 id="client-cancel-heading" tabIndex={-1}>¿Cancelar tu reserva?</h2>
+          {notice?.kind === "error" && <Message>{notice.text}</Message>}
+          <div className="reservation-actions">
+            <Button type="button" variant="secondary" disabled={Boolean(busyId)} onClick={() => setConfirmCancel(null)}>Conservar reserva</Button>
+            <Button type="button" variant="danger" loading={busyId === confirmCancel.id} onClick={() => void cancel(confirmCancel)}>Confirmar cancelación</Button>
+          </div>
+        </ModalSurface>
       )}
     </section>
   );

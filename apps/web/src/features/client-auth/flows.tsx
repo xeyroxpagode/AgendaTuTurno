@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Copy, Calendar, LogOut, Smartphone, Store, UserRound } from "lucide-react";
+import { Copy, LogOut, Smartphone, UserRound } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { ApiError } from "@/lib/api/client";
 import { clientApi } from "./api";
@@ -36,9 +36,9 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "No pudimos completar la operación.";
 }
 
-async function goByStatus(router: ReturnType<typeof useRouter>) {
+async function goByStatus(router: ReturnType<typeof useRouter>, booking?: string) {
   const status = await clientApi.status();
-  const destination = status.status === "ACTIVE" ? "/cliente/mis-cosas" :
+  const destination = status.status === "ACTIVE" ? booking ?? "/cliente/mis-cosas" :
     status.status === "MFA_SETUP_REQUIRED" ? "/cliente/seguridad/autenticador" :
     status.status === "RECOVERY_CODES_REQUIRED" ? "/cliente/seguridad/codigos" :
     status.status === "RECOVERY_REQUIRED" ? "/cliente/seguridad/autenticador" :
@@ -123,9 +123,9 @@ export function ClientLogin() {
   return <ClientFrame eyebrow="Acceso Cliente" title="Volvé a tus cosas" description="Ingresá con teléfono y contraseña. Tu autenticador protege la información privada."><form className="stack" onSubmit={submit}>{error && <Message>{error}</Message>}<Field label="Teléfono" value={phone} onChange={(e) => setPhone(e.target.value.replace(/\s/g, ""))} autoComplete="tel" /><Field label="Contraseña" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /><button className="button" disabled={busy}>{busy ? "Ingresando…" : "Ingresar"}</button><div className="form-foot"><Link href="/cliente/recuperar">Recuperar acceso</Link><span>·</span><Link href="/cliente/registro">Crear cuenta</Link></div></form></ClientFrame>;
 }
 
-export function MfaChallenge() {
+export function MfaChallenge({ booking }: { booking?: string }) {
   const router = useRouter(); const [code, setCode] = useState(""); const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
-  async function verify(event: React.FormEvent) { event.preventDefault(); setBusy(true); setError(""); const factors = await supabase.auth.mfa.listFactors(); const factor = factors.data?.totp.find((item) => item.status === "verified"); if (!factor) { setBusy(false); return router.replace("/cliente/seguridad/autenticador"); } const challenge = await supabase.auth.mfa.challenge({ factorId: factor.id }); if (challenge.error) { setBusy(false); return setError(challenge.error.message); } const result = await supabase.auth.mfa.verify({ factorId: factor.id, challengeId: challenge.data.id, code }); if (result.error) { setBusy(false); return setError("Código incorrecto. Revisá la hora del dispositivo e intentá otra vez."); } try { await goByStatus(router); } catch (error) { setError(errorMessage(error)); setBusy(false); } }
+  async function verify(event: React.FormEvent) { event.preventDefault(); setBusy(true); setError(""); const factors = await supabase.auth.mfa.listFactors(); const factor = factors.data?.totp.find((item) => item.status === "verified"); if (!factor) { setBusy(false); return router.replace("/cliente/seguridad/autenticador"); } const challenge = await supabase.auth.mfa.challenge({ factorId: factor.id }); if (challenge.error) { setBusy(false); return setError(challenge.error.message); } const result = await supabase.auth.mfa.verify({ factorId: factor.id, challengeId: challenge.data.id, code }); if (result.error) { setBusy(false); return setError("Código incorrecto. Revisá la hora del dispositivo e intentá otra vez."); } try { await goByStatus(router, booking); } catch (error) { setError(errorMessage(error)); setBusy(false); } }
   return <ClientFrame eyebrow="Segundo factor" title="Abrí tu autenticador" description="Ingresá el código temporal. Nunca te pediremos que compartas la clave del autenticador."><form className="stack" onSubmit={verify}>{error && <Message>{error}</Message>}<Field label="Código de 6 dígitos" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} inputMode="numeric" autoComplete="one-time-code" /><button className="button" disabled={busy}>{busy ? "Verificando…" : "Verificar"}</button><Link className="form-foot" href="/cliente/recuperar">Perdí acceso al autenticador</Link></form></ClientFrame>;
 }
 
@@ -143,12 +143,59 @@ export function RecoveryComplete() {
   return <ClientFrame eyebrow="Doble prueba" title="Confirmá tu recuperación" description="Combinamos el SMS actual con un código entregado al crear la cuenta."><form className="stack" onSubmit={submit}>{error && <Message>{error}</Message>}<Field label="Código SMS" value={form.otp} onChange={(e) => setForm({ ...form, otp: e.target.value.replace(/\D/g, "") })} inputMode="numeric" /><Field label="Código de recuperación" value={form.recoveryCode} onChange={(e) => setForm({ ...form, recoveryCode: e.target.value })} /><Field label="Nueva contraseña" type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /><Field label="Confirmar contraseña" type="password" value={form.confirmation} onChange={(e) => setForm({ ...form, confirmation: e.target.value })} /><button className="button" disabled={busy}>{busy ? "Protegiendo cuenta…" : "Recuperar mi cuenta"}</button></form></ClientFrame>;
 }
 
-export function ClientPrivateNav({ current }: { current: "things" | "account" | "reservations" }) { return <nav className="client-private-nav" aria-label="Cuenta Cliente"><Link className={current === "things" ? "active" : ""} href="/cliente/mis-cosas"><Store size={18} /> Mis cosas</Link><Link className={current === "reservations" ? "active" : ""} href="/cliente/mis-reservas"><Calendar size={18} /> Mis reservas</Link><Link className={current === "account" ? "active" : ""} href="/cliente/cuenta"><UserRound size={18} /> Mi cuenta</Link></nav>; }
+export function ClientPrivateNav({ current }: { current: "things" | "account" | "reservations" }) {
+  return (
+    <nav className="client-private-nav" aria-label="Cuenta Cliente">
+      <Link aria-current={current === "things" ? "page" : undefined} href="/cliente/mis-cosas">Actividad</Link>
+      <Link aria-current={current === "reservations" ? "page" : undefined} href="/cliente/mis-reservas">Turnos</Link>
+      <Link aria-current={current === "account" ? "page" : undefined} href="/cliente/cuenta">Mi cuenta</Link>
+    </nav>
+  );
+}
 
 export function ClientThings() {
-  const router = useRouter(); const [me, setMe] = useState<Awaited<ReturnType<typeof clientApi.me>> | null>(null); const [links, setLinks] = useState<Awaited<ReturnType<typeof clientApi.links>>>([]); const [error, setError] = useState("");
-  useEffect(() => { void Promise.all([clientApi.me(), clientApi.links()]).then(([identity, relationships]) => { setMe(identity); setLinks(relationships); }).catch((error) => { setError(errorMessage(error)); if (error instanceof ApiError && [401, 403].includes(error.status)) router.replace(error.code === "MFA_REQUIRED" ? "/cliente/seguridad/verificar" : "/cliente/ingresar"); }); }, [router]);
-  return <main className="client-private"><ClientPrivateNav current="things" /><section className="client-private-content"><p className="eyebrow">Identidad global</p><h1>Mis cosas</h1>{error && <Message>{error}</Message>}{me ? <div className="identity-banner"><div><span>Cuenta YoungKingZ</span><strong>{me.person.firstName} {me.person.lastName}</strong><small>ID {me.accountId}</small></div><span className="yk-pill yk-pill-positive">ACTIVA</span></div> : <div className="skeleton" />}<section className="client-section"><div className="section-head"><div><h2>Barberías acreditadas</h2><p className="muted">Sólo relaciones verificadas; cada negocio conserva sus propios datos.</p></div></div>{links.length ? <div className="relationship-grid">{links.map((link) => <article key={link.id}><Store size={20} /><div><strong>{link.businessName}</strong><span>Vínculo acreditado</span></div></article>)}</div> : <div className="empty-client"><Store size={28} /><h3>Todavía no hay vínculos</h3><p>Cuando una barbería acredite tu relación, aparecerá acá.</p></div>}</section><ClientReservations /></section></main>;
+  const router = useRouter();
+  const [me, setMe] = useState<Awaited<ReturnType<typeof clientApi.me>> | null>(null);
+  const [links, setLinks] = useState<Awaited<ReturnType<typeof clientApi.links>>>([]);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    void Promise.all([clientApi.me(), clientApi.links()]).then(([identity, relationships]) => {
+      setMe(identity);
+      setLinks(relationships);
+    }).catch((error) => {
+      setError(errorMessage(error));
+      if (error instanceof ApiError && [401, 403].includes(error.status)) {
+        router.replace(error.code === "MFA_REQUIRED" ? "/cliente/seguridad/verificar" : "/cliente/ingresar");
+      }
+    });
+  }, [router]);
+
+  return (
+    <main className="client-private">
+      <ClientPrivateNav current="things" />
+      <section className="client-private-content">
+        <h1>Mis turnos y solicitudes</h1>
+        {error && <Message>{error}</Message>}
+        {!error && !me && <p role="status" className="muted">Cargando tu cuenta…</p>}
+        {me && (
+          <>
+            <ClientReservations />
+            <section className="client-section" aria-labelledby="client-requests">
+              <h2 id="client-requests">Solicitudes de productos</h2>
+              <p className="muted">Si hiciste una solicitud como invitado, usá el enlace y la credencial que recibiste al enviarla.</p>
+              <Link className="button secondary" href="/productos">Ver productos</Link>
+            </section>
+            <section className="client-section" aria-labelledby="client-links">
+              <h2 id="client-links">Barberías acreditadas</h2>
+              {links.length
+                ? <ul className="relationship-grid">{links.map((link) => <li key={link.id}>{link.businessName}</li>)}</ul>
+                : <p className="muted">Acá aparecerán las barberías que acrediten tu relación.</p>}
+            </section>
+          </>
+        )}
+      </section>
+    </main>
+  );
 }
 
 export function ClientAccount() {

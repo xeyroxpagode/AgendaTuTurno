@@ -1,0 +1,170 @@
+.agenda-content .agenda-date-tools {
+  gap: 12px;
+}
+
+.agenda-content .agenda-find {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.agenda-content .agenda-search {
+  min-width: min(100%, 10rem);
+}
+
+.agenda-content .agenda-filter-trigger {
+  white-space: nowrap;
+}
+
+.agenda-filter-dialog > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.agenda-filter-dialog h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.agenda-filter-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 16px;
+  margin: 16px 0 24px;
+}
+
+.agenda-filter-fields .agenda-date {
+  min-width: 0;
+}
+
+.agenda-filter-fields :is(input, select) {
+  width: 100%;
+  min-height: var(--touch, 44px);
+}
+
+.agenda-filter-dialog footer {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.agenda-content .agenda-group .agenda-reservation,
+.agenda-content[data-agenda-role="BARBER"] .agenda-group .agenda-reservation {
+  grid-template-columns: minmax(3.25rem, 5rem) minmax(0, 1fr) auto auto;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  transition: background-color 180ms ease, border-color 180ms ease, transform 120ms ease;
+}
+
+.agenda-content[data-agenda-role="BARBER"] .agenda-group .agenda-reservation {
+  grid-template-columns: minmax(3.25rem, 4rem) minmax(0, 1fr) auto auto;
+  padding-block: 8px;
+}
+
+.agenda-content .agenda-group .agenda-reservation:hover,
+.agenda-content[data-agenda-role="BARBER"] .agenda-group .agenda-reservation:hover {
+  background: var(--raised);
+  border-color: var(--control-line);
+}
+
+.agenda-content .agenda-group .agenda-reservation[aria-expanded="true"],
+.agenda-content[data-agenda-role="BARBER"] .agenda-group .agenda-reservation[aria-expanded="true"] {
+  background: var(--surface-selected);
+  border-color: var(--control-line);
+}
+
+.agenda-reservation[aria-expanded="true"] .agenda-row-chevron {
+  color: var(--accent-text);
+  transform: rotate(90deg);
+}
+
+.agenda-reservation:active {
+  transform: scale(.99);
+}
+
+.agenda-reservation .agenda-time {
+  font-weight: 750;
+}
+
+.agenda-reservation .agenda-time small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: .75rem;
+  font-weight: 500;
+}
+
+.agenda-reservation .agenda-main {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.agenda-row-chevron {
+  color: var(--muted);
+}
+
+.agenda-detail-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.agenda-detail .agenda-detail-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17.5rem), 1fr));
+}
+
+.agenda-detail :is(.agenda-detail-head > div, .agenda-detail-grid > div, .agenda-reason) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.agenda-detail .agenda-detail-head .inline,
+.agenda-detail :is(.agenda-services, .agenda-history) li {
+  flex-wrap: wrap;
+}
+
+.agenda-detail .agenda-detail-head h2 {
+  overflow-wrap: anywhere;
+}
+
+.agenda-detail :is(.agenda-services, .agenda-history) li > * {
+  overflow-wrap: anywhere;
+}
+
+.agenda-detail .agenda-reason :is(input, select) {
+  width: 100%;
+}
+
+@media (max-width: 640px) {
+  .agenda-detail .agenda-actions {
+    align-items: stretch;
+  }
+
+  .agenda-detail .agenda-reason {
+    flex: 0 0 auto;
+  }
+}
+
+.agenda-content .yk-empty {
+  min-height: 0;
+  padding-block: 32px;
+}
+
+@media (max-width: 640px) {
+  .agenda-content .agenda-group .agenda-reservation,
+  .agenda-content[data-agenda-role="BARBER"] .agenda-group .agenda-reservation {
+    grid-template-columns: 3.25rem minmax(0, 1fr) 1rem;
+    gap: 4px 8px;
+    padding-inline: 12px;
+  }
+
+  .agenda-reservation .agenda-time { grid-row: 1 / span 2; }
+  .agenda-reservation .agenda-row-status { grid-column: 2; }
+  .agenda-reservation .agenda-row-chevron { grid-column: 3; grid-row: 1 / span 2; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agenda-content .agenda-group .agenda-reservation { transition: none; }
+  .agenda-reservation:active { transform: none; }
+}

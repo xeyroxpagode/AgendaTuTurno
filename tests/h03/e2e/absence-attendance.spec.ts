@@ -65,7 +65,7 @@ async function login(page: Page, email: string, password = "YoungKingz-E2E!26") 
   await page.getByLabel("Correo").fill(email);
   await page.getByLabel("Contraseña").fill(password);
   await page.getByRole("button", { name: "Ingresar" }).click();
-  await expect(page).toHaveURL(/\/team|\/agenda|\/account/);
+  await expect(page).toHaveURL(/\/(resumen|team|agenda|account)(\?|$)/);
 }
 
 const loginOwner = (page: Page) => login(page, ctx.email, ctx.password);
@@ -154,16 +154,14 @@ test("H03.U06 E2E-03 Se registra una atención real desde una reserva", async ({
   const reservationId = await seedReservation(ctx.staffId, "Cliente Atencion E2E", day, 10);
 
   await loginOwner(page);
-  await page.goto("/attendance");
-  await expect(page.getByRole("heading", { name: "Atención real" })).toBeVisible();
-
-  await page.getByRole("button", { name: "Registrar atención" }).first().click();
-  await page.getByLabel("Reserva (opcional)").fill(reservationId);
-  await page.getByLabel("Profesional responsable").selectOption({ index: 1 });
+  await page.goto(`/agenda?from=${day}&to=${day}`);
+  await page.getByRole("button", { name: /Cliente Atencion E2E/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Registrar llegada" }).click();
+  await page.getByRole("link", { name: "Registrar atención de este turno" }).click();
+  await expect(page.getByRole("heading", { name: "Atender turno" })).toBeVisible();
   await page.getByLabel("Servicio realizado").fill("Corte E2E");
-  await page.getByLabel("Duración total (min)").fill("30");
   await page.getByRole("button", { name: "Guardar atención" }).click();
-  await expect(page.getByRole("status")).toContainText("Atención registrada");
+  await expect(page.getByRole("dialog").getByRole("status")).toContainText("Atención registrada");
 
   const attendances = await ctx.db`
     select reservation_id, status::text status, walk_in, client_profile_id
@@ -184,7 +182,6 @@ test("H03.U06 E2E-04 Se registra un walk-in SIN reserva y SIN cuenta de cliente"
   await loginReceptionist(page);
   await page.goto("/attendance");
   await page.getByRole("button", { name: "Registrar atención" }).first().click();
-  await page.getByLabel("Reserva (opcional)").fill("");
   await page.getByLabel("Profesional responsable").selectOption({ index: 1 });
   await page.getByLabel("Nombre del cliente").fill("Walk-in E2E");
   await page.getByLabel("Teléfono").fill("1170001234");

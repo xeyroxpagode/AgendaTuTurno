@@ -1,4 +1,6 @@
 import { api } from "@/lib/api/client";
+import type { CheckoutSnapshot, CreateCheckoutInput } from "@youngkingz/contracts/checkout";
+import { MAX_AMOUNT_MINOR } from "@youngkingz/contracts/money";
 
 /**
  * H05 · cliente API de las superficies Owner/Receptionist.
@@ -23,11 +25,7 @@ export type SaleView = {
   createdAt: string; lines: Array<{ name: string; kind: string; quantity: number; unitPriceMinor: number; lineTotalMinor: number }>;
 };
 
-export type CheckoutView = {
-  id: string; status: string; saleId: string; moneyOperationId: string | null;
-  totalMinor: number; confirmedMinor: number; balance: string; operationId: string;
-  sourceReference: string; revision: number; incidentReason: string | null;
-};
+export type CheckoutView = Omit<CheckoutSnapshot, "businessId" | "cashSessionId" | "balance">;
 
 export type MoneyView = {
   id: string; operationId: string; status: string; kind: string; amountMinor: number;
@@ -38,9 +36,14 @@ export type MoneyView = {
 };
 
 export type ObligationView = {
-  id: string; kind: string; title: string; counterpartyName: string;
+  id: string; kind: "PAYABLE" | "RECEIVABLE"; title: string; counterpartyName: string;
   amountMinor: number | null; amountState: string; balanceMinor: number | null;
   status: string; settledMinor: number; dueDate: string | null; revision: number;
+};
+
+type ObligationDetails = ObligationView & {
+  note: string | null;
+  payments: Array<{ id: string; amountMinor: number; createdAt: string }>;
 };
 
 export type CorrectionView = {
@@ -54,7 +57,7 @@ export type AttemptView = {
 };
 
 export const financeApi = {
-  cashSessions: () => api<Array<CashSnapshot & { cashboxName: string; currentExpectedMinor: number }>>("/v1/cash/sessions"),
+  cashSessions: () => api<Array<Omit<CashSnapshot, "movements" | "reason"> & { cashboxName: string; currentExpectedMinor: number }>>("/v1/cash/sessions"),
   cashSnapshot: (id: string) => api<CashSnapshot>(`/v1/cash/sessions/${id}/snapshot`),
   openCash: (body: unknown, operationId: string) =>
     api<H05Result<CashSnapshot>>("/v1/cash/sessions", { method: "POST", body: JSON.stringify(body), operationId }),
@@ -72,11 +75,11 @@ export const financeApi = {
     api<H05Result<SaleView>>(`/v1/sales/${id}/cancel`, { method: "POST", body: JSON.stringify(body), operationId }),
 
   checkouts: () => api<CheckoutView[]>("/v1/checkout?limit=100"),
-  checkout: (body: unknown, operationId: string) =>
-    api<H05Result<CheckoutView>>("/v1/checkout", { method: "POST", body: JSON.stringify(body), operationId }),
+  checkout: (body: CreateCheckoutInput, operationId: string) =>
+    api<H05Result<CheckoutSnapshot>>("/v1/checkout", { method: "POST", body: JSON.stringify(body), operationId }),
   resumeCheckout: (id: string, body: unknown, operationId: string) =>
-    api<H05Result<CheckoutView>>(`/v1/checkout/${id}/resume`, { method: "POST", body: JSON.stringify(body), operationId }),
-  getCheckout: (id: string) => api<CheckoutView>(`/v1/checkout/${id}`),
+    api<H05Result<CheckoutSnapshot>>(`/v1/checkout/${id}/resume`, { method: "POST", body: JSON.stringify(body), operationId }),
+  getCheckout: (id: string) => api<CheckoutSnapshot>(`/v1/checkout/${id}`),
 
   moneyOperations: () => api<Array<MoneyView>>("/v1/money/operations?limit=100"),
   moneyOperation: (id: string) => api<MoneyView>(`/v1/money/operations/${id}`),
@@ -85,7 +88,8 @@ export const financeApi = {
   resolve: (id: string, body: unknown, operationId: string) =>
     api<H05Result<MoneyView>>(`/v1/money/operations/${id}/resolve`, { method: "POST", body: JSON.stringify(body), operationId }),
 
-  obligations: () => api<ObligationView[]>("/v1/obligations?limit=100"),
+  obligations: (kind: ObligationView["kind"] | "ALL" = "ALL") => api<ObligationView[]>(`/v1/obligations?limit=100&kind=${kind}`),
+  obligation: (id: string) => api<ObligationDetails>(`/v1/obligations/${id}`),
   createObligation: (body: unknown, operationId: string) =>
     api<H05Result<ObligationView>>("/v1/obligations", { method: "POST", body: JSON.stringify(body), operationId }),
   payObligation: (id: string, body: unknown, operationId: string) =>
@@ -105,11 +109,27 @@ export const financeApi = {
 export function stableOperationId(key: string): string {
   if (typeof window === "undefined") return crypto.randomUUID();
   const storageKey = `yk-h05-op:${key}`;
-  const existing = window.sessionStorage.getItem(storageKey);
+  const existing = storedOperationId(key);
   if (existing) return existing;
   const fresh = crypto.randomUUID();
   window.sessionStorage.setItem(storageKey, fresh);
   return fresh;
+}
+
+export function storedOperationId(key: string): string | null {
+  return typeof window === "undefined" ? null : window.sessionStorage.getItem(`yk-h05-op:${key}`);
+}
+
+export function releaseCheckoutAttempt(scope: string, operationId: string): void {
+  const storage = window.sessionStorage;
+  const prefix = `yk-h05-op:${scope}:checkout:`;
+  for (let index = 0; index < storage.length; index += 1) {
+    const key = storage.key(index);
+    if (key?.startsWith(prefix) && storage.getItem(key) === operationId) {
+      storage.removeItem(key);
+      return;
+    }
+  }
 }
 
 /** Descarta el operation_id tras un éxito verificado para no reutilizarlo. */
@@ -123,4 +143,11 @@ export function formatARS(minor: number | null | undefined): string {
   const sign = minor < 0 ? "-" : "";
   const absolute = Math.abs(minor);
   return `${sign}$${Math.floor(absolute / 100).toLocaleString("es-AR")},${String(absolute % 100).padStart(2, "0")}`;
+}
+
+export function parseARS(value: string): number | null {
+  if (!/^\d+(?:[.,]\d{1,2})?$/.test(value.trim())) return null;
+  const [whole, fraction = ""] = value.trim().split(/[.,]/);
+  const minor = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+  return Number.isSafeInteger(minor) && minor <= MAX_AMOUNT_MINOR ? minor : null;
 }

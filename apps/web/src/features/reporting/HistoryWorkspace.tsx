@@ -20,16 +20,21 @@ const HISTORY_TYPES = [
   "COURSE_SESSION_EVENT", "ECONOMY_EVENT", "OTHER",
 ];
 const HISTORY_STATES = ["CONFIRMED", "UNCERTAIN", "FAILED", "UNKNOWN", "OPEN", "PARTIAL"];
+const FINANCE_TYPES = [
+  { id: "MONEY_CONFIRMED", label: "Cobros" }, { id: "CASH_MOVEMENT", label: "Movimientos de caja" },
+  { id: "SALE_CONFIRMED", label: "Ventas" }, { id: "OBLIGATION_CHANGE", label: "Obligaciones" },
+];
 
 /** J5 · Historial con filtros en la URL y cursor estable. */
-export function HistoryWorkspace() {
+export function HistoryWorkspace({ finance = false }: { finance?: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
 
   const from = searchParams.get("from") ?? "";
   const to = searchParams.get("to") ?? "";
-  const type = searchParams.get("type") ?? "";
+  const requestedType = searchParams.get("type") ?? "";
+  const type = finance && !FINANCE_TYPES.some((option) => option.id === requestedType) ? "MONEY_CONFIRMED" : requestedType;
   const state = searchParams.get("status") ?? "";
   const cursor = searchParams.get("cursor") ?? "";
   const returnTo = searchParams.get("returnTo") ?? "";
@@ -103,23 +108,25 @@ export function HistoryWorkspace() {
   }, [failure]);
 
   return (
-    <div className="content report-content" data-testid="history-workspace">
-      <header className="page-header">
+    <div className={finance ? "report-content history-embedded" : "content report-content"} data-testid="history-workspace">
+      {!finance && <header className="page-header">
         <div>
           <p className="eyebrow">Reporting · H09</p>
           <h1 className="page-title">Historial operativo</h1>
           <p>Hechos autorizados de dominios propios, con orden estable y retorno contextual.</p>
         </div>
         <span className="muted">Generado: {formatInstant(response?.generatedAt ?? null)}</span>
-      </header>
+      </header>}
 
       <form className="report-filters" aria-label="Filtros del historial" onSubmit={(event) => event.preventDefault()}>
         <Field label="Desde" type="date" value={from} onChange={(event) => setQuery({ from: event.target.value, cursor: "" })} />
         <Field label="Hasta (exclusivo)" type="date" value={to} onChange={(event) => setQuery({ to: event.target.value, cursor: "" })} />
         <Field label="Tipo de hecho">
           <select value={type} onChange={(event) => setQuery({ type: event.target.value, cursor: "" })}>
-            <option value="">Todos</option>
-            {HISTORY_TYPES.map((option) => <option key={option} value={option}>{option}</option>)}
+            {finance ? FINANCE_TYPES.map((option) => <option key={option.id} value={option.id}>{option.label}</option>) : <>
+              <option value="">Todos</option>
+              {HISTORY_TYPES.map((option) => <option key={option} value={option}>{option}</option>)}
+            </>}
           </select>
         </Field>
         <Field label="Estado">
@@ -142,10 +149,10 @@ export function HistoryWorkspace() {
         onCursor={(next) => setQuery({ cursor: next })}
         onRetry={() => setReloadToken((token) => token + 1)} />
 
-      <footer className="report-foot">
+      {!finance && <footer className="report-foot">
         <Link className="button ghost" href={safeReturnTo(returnTo, "/resumen")}>Volver al origen</Link>
         <Link className="button ghost" href={link("/resumen", { view: "RESUMEN" })}>Ir al resumen</Link>
-      </footer>
+      </footer>}
     </div>
   );
 }

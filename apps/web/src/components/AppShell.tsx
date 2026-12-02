@@ -1,64 +1,241 @@
 "use client";
 
 import Link from "next/link";
-import { Banknote, BriefcaseBusiness, CalendarClock, CalendarRange, CalendarX2, CircleHelp, ClipboardCheck, LayoutDashboard, LogOut, MoreHorizontal, Package, ReceiptText, RotateCcw, ShieldCheck, UserRound, Users, Wallet } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { api } from "@/lib/api/client";
+import { LogOut } from "lucide-react";
+import {
+  createContext, useContext, useEffect, useLayoutEffect, useRef, useState,
+  type PointerEvent, type ReactNode,
+} from "react";
+import { api, ApiError } from "@/lib/api/client";
 import { createClient } from "@/lib/supabase/client";
+import { BottomNavigation } from "./BottomNavigation";
+import { matchesRoute, roleName, staffLinks, staffRoots, type StaffAccess, type StaffContext } from "./staff-navigation";
 
-type Context={role:string;capabilities:string[]};
-type ContextItem={roleAssignmentId:string;role:string};
-const roleName=(role?:string)=>role==="OWNER"?"Dueño":role==="RECEPTIONIST"?"Recepción":role==="BARBER"?"Barbero":"Verificando acceso";
+const AccessContext = createContext<StaffAccess | null>(null);
 
-export function AppShell({children}:{children:React.ReactNode}){
-  const [context,setContext]=useState<Context|null>(null);
-  const [contextCount,setContextCount]=useState(0);
-  const [moreOpen,setMoreOpen]=useState(false);
-  const router=useRouter();
-  const pathname=usePathname();
-  const canSeeTeam=context?.capabilities.some(capability=>capability==="iam.staff.list"||capability==="professionals.read"||capability==="schedules.read")??false;
-  const canSeeCatalog=context?.capabilities.includes("catalog.read")??false;
-  const canSeeCourses=context?.capabilities.includes("courses.read")??false;
-  const canSeeOwnEconomy=(context?.role==="BARBER"&&context?.capabilities.includes("economy.self.read"))??false;
-  const canSeeEconomy=context?.capabilities.includes("economy.settlement.read")??false;
-  const canSeeClients=context?.capabilities.includes("clients.read")??false;
-  const canSeeAvailability=context?.capabilities.includes("availability.read")??false;
-  const canSeeAgenda=(context?.capabilities.includes("bookings.read")||context?.capabilities.includes("bookings.self.read"))??false;
-  // H03.U06 · Ausencias y atención real: los enlaces aparecen según la
-  // capability real del actor (el alcance por profesional lo decide el servidor).
-  const canSeeAbsences=(context?.capabilities.includes("absence.read"))??false;
-  const isInventory=pathname.startsWith("/inventario")||pathname.startsWith("/insumos");
-  const canSeeInventory=context?.capabilities.includes("inventory.read")??false;
-  const inventoryHref=context?.role==="BARBER"?"/insumos":"/inventario";
-  const canSeeAttendance=(context?.capabilities.includes("attendance.read"))??false;
-  // H05 · accesos financieros según capability efectiva. Un BARBER no ve
-  // ninguna superficie financiera; Receptionist ve caja, ventas y cobro.
-  const canSeeCash=(context?.capabilities.includes("cash.open")||context?.capabilities.includes("cash.close"))??false;
-  const canSeeSales=(context?.capabilities.includes("sales.create"))??false;
-  const canSeeCheckout=(context?.capabilities.includes("checkout.create"))??false;
-  const canSeeObligations=context?.capabilities.some((capability)=>capability==="obligations.manage"||capability==="obligations.pay")??false;
-  const canSeeCorrections=(context?.capabilities.includes("corrections.create")||context?.capabilities.includes("money.refund"))??false;
-  // H09 · Resumen: enlace único para OWNER; el gate de autoridad se aplica en el API.
-  const canSeeReporting=context?.role==="OWNER";
+export function useStaffAccess() {
+  return useContext(AccessContext);
+}
 
-  useEffect(()=>{
-    Promise.all([api<Context>("/v1/iam/context"),api<ContextItem[]>("/v1/iam/contexts")]).then(([active,items])=>{
-      setContext(active);setContextCount(items.length);
-      if(pathname.startsWith("/team")&&!active.capabilities.some(capability=>capability==="iam.staff.list"||capability==="professionals.read"||capability==="schedules.read"))router.replace("/account");
-      if(pathname.startsWith("/services")&&!active.capabilities.includes("catalog.read"))router.replace("/account");
-      if(pathname.startsWith("/availability")&&!active.capabilities.includes("availability.read"))router.replace("/account");
-      if(pathname.startsWith("/absences")&&!active.capabilities.includes("absence.read"))router.replace("/account");
-      if(pathname.startsWith("/attendance")&&!active.capabilities.includes("attendance.read"))router.replace("/account");
-      if(pathname.startsWith("/context")&&items.length<=1)router.replace("/account");
-       if(pathname.startsWith("/cursos")&&!pathname.startsWith("/cursos/publicos")&&!active.capabilities.includes("courses.read"))router.replace("/account");
-       if(pathname.startsWith("/account/economia")&&!active.capabilities.includes("economy.self.read"))router.replace("/account");
-    }).catch(()=>setContext(null));
-  },[pathname,router]);
+export function StaffLogout() {
+  const router = useRouter();
+  async function logout() {
+    await createClient().auth.signOut({ scope: "local" });
+    router.replace("/login");
+    router.refresh();
+  }
+  return <button className="button ghost" onClick={logout}><LogOut size={16} aria-hidden="true" />Cerrar sesión</button>;
+}
 
-  useEffect(()=>{const refresh=(event:StorageEvent)=>{if(event.key==="yk-context-revision")router.refresh();};window.addEventListener("storage",refresh);return()=>window.removeEventListener("storage",refresh);},[router]);
-  async function logout(){await createClient().auth.signOut({scope:"local"});router.replace("/login");router.refresh();}
-  const navClass=(path:string)=>pathname.startsWith(path)?"active":"";
+type AccessState = { status: "loading" | "error" } | { status: "ready"; data: StaffAccess };
 
-  return <div className={`app-shell ${isInventory?"inventory-shell":""}`}><aside className="sidebar"><Link href={canSeeTeam?"/team":canSeeCatalog?"/services":canSeeClients?"/clients":"/account"} className="brand-mark">Young<span>Kingz</span></Link><nav className="nav" aria-label="Navegación principal">{canSeeTeam&&<Link href="/team" className={navClass("/team")} aria-current={pathname.startsWith("/team")?"page":undefined} aria-label="Equipo"><Users size={18}/><span>Equipo</span></Link>}{canSeeEconomy&&<Link href="/team/economia" className={navClass("/team/economia")} aria-current={pathname.startsWith("/team/economia")?"page":undefined} aria-label="Economía del personal"><Wallet size={18}/><span>Economía</span></Link>}<Link href="/account" className={navClass("/account")} aria-current={pathname.startsWith("/account")?"page":undefined} aria-label="Mi cuenta"><UserRound size={18}/><span>Mi cuenta</span></Link>{canSeeOwnEconomy&&<Link href="/account/economia" className={navClass("/account/economia")} aria-current={pathname.startsWith("/account/economia")?"page":undefined} aria-label="Mi economía"><Wallet size={18}/><span>Mi economía</span></Link>}{contextCount>1&&<Link href="/context" className={navClass("/context")} aria-current={pathname.startsWith("/context")?"page":undefined} aria-label="Cambiar función"><ShieldCheck size={18}/><span>Cambiar función</span></Link>}{canSeeCatalog&&<><span className="nav-section" aria-hidden="true">Más</span><Link href="/services" className={navClass("/services")} aria-current={pathname.startsWith("/services")?"page":undefined} aria-label="Servicios"><BriefcaseBusiness size={18}/><span>Servicios</span></Link>{canSeeCourses&&<Link href="/cursos" className={navClass("/cursos")} aria-current={pathname.startsWith("/cursos")?"page":undefined} aria-label="Cursos"><CalendarRange size={18}/><span>Cursos</span></Link>}</>}{canSeeAgenda&&<Link href="/agenda" className={navClass("/agenda")} aria-current={pathname.startsWith("/agenda")?"page":undefined} aria-label="Agenda"><CalendarRange size={18}/><span>Agenda</span></Link>}{canSeeAvailability&&<Link href="/availability" className={navClass("/availability")} aria-current={pathname.startsWith("/availability")?"page":undefined} aria-label="Disponibilidad"><CalendarClock size={18}/><span>Disponibilidad</span></Link>}{canSeeClients&&<Link href="/clients" className={navClass("/clients")} aria-current={pathname.startsWith("/clients")?"page":undefined} aria-label="Clientes"><Users size={18}/><span>Clientes</span></Link>}{canSeeAbsences&&<Link href="/absences" className={navClass("/absences")} aria-current={pathname.startsWith("/absences")?"page":undefined} aria-label="Ausencias"><CalendarX2 size={18}/><span>Ausencias</span></Link>}{canSeeAttendance&&<Link href="/attendance" className={navClass("/attendance")} aria-current={pathname.startsWith("/attendance")?"page":undefined} aria-label="Atención real"><ClipboardCheck size={18}/><span>Atención</span></Link>}{canSeeInventory&&<Link href={inventoryHref} className={isInventory?"active":""} aria-current={isInventory?"page":undefined} aria-label={context?.role==="BARBER"?"Insumos":"Inventario"}><Package size={18}/><span>{context?.role==="BARBER"?"Insumos":"Inventario"}</span></Link>}{canSeeReporting&&<Link href="/resumen" className={navClass("/resumen")} aria-current={pathname.startsWith("/resumen")?"page":undefined} aria-label="Resumen"><LayoutDashboard size={18}/><span>Resumen</span></Link>}{(canSeeCash||canSeeSales||canSeeCheckout||canSeeObligations||canSeeCorrections)&&<span className="nav-section" aria-hidden="true">Finanzas</span>}{canSeeCash&&<Link href="/caja" className={navClass("/caja")} aria-current={pathname.startsWith("/caja")?"page":undefined} aria-label="Caja"><Wallet size={18}/><span>Caja</span></Link>}{canSeeSales&&<Link href="/ventas" className={navClass("/ventas")} aria-current={pathname.startsWith("/ventas")?"page":undefined} aria-label="Ventas"><ReceiptText size={18}/><span>Ventas</span></Link>}{canSeeCheckout&&<Link href="/cobro" className={navClass("/cobro")} aria-current={pathname.startsWith("/cobro")?"page":undefined} aria-label="Cobro"><Banknote size={18}/><span>Cobro</span></Link>}{canSeeObligations&&<Link href="/finanzas" className={navClass("/finanzas")} aria-current={pathname.startsWith("/finanzas")?"page":undefined} aria-label="Obligaciones"><CircleHelp size={18}/><span>Obligaciones</span></Link>}{canSeeCorrections&&<Link href="/correcciones" className={navClass("/correcciones")} aria-current={pathname.startsWith("/correcciones")?"page":undefined} aria-label="Correcciones"><RotateCcw size={18}/><span>Correcciones</span></Link>}{(canSeeCash||canSeeSales||canSeeCheckout)&&<Link href="/cobro-incierto" className={navClass("/cobro-incierto")} aria-current={pathname.startsWith("/cobro-incierto")?"page":undefined} aria-label="Cobro incierto"><CircleHelp size={18}/><span>Cobro incierto</span></Link>}</nav><div className="sidebar-foot"><button className="button ghost" onClick={logout} aria-label="Cerrar sesión"><LogOut size={16}/><span>Cerrar sesión</span></button></div></aside><main className="shell-main"><header className="topbar"><span className="topbar-label">Young Kingz</span>{contextCount>1?<Link href="/context" className="context-chip"><span className="context-dot"/>{roleName(context?.role)}<span className="context-change">Cambiar</span></Link>:<span className="context-chip"><span className="context-dot"/>{roleName(context?.role)}</span>}</header>{children}</main>{isInventory&&<nav className="inv-bottom-nav" aria-label="Navegación móvil">{canSeeAgenda&&<Link href="/agenda"><CalendarRange size={20}/><span>Agenda</span></Link>}{canSeeInventory&&context?.role==="BARBER"&&<Link href="/insumos" aria-current="page"><Package size={20}/><span>Insumos</span></Link>}<button className={context?.role==="BARBER"?"":"active"} aria-current={context?.role!=="BARBER"?"page":undefined} aria-expanded={moreOpen} onClick={()=>setMoreOpen(!moreOpen)}><MoreHorizontal size={20}/><span>Más</span></button></nav>}{isInventory&&moreOpen&&<div className="inv-more-sheet"><button className="button" onClick={()=>setMoreOpen(false)}>Cerrar menú</button>{canSeeInventory&&<Link href={inventoryHref} onClick={()=>setMoreOpen(false)}>{context?.role==="BARBER"?"Insumos":"Inventario"}</Link>}{canSeeTeam&&<Link href="/team">Equipo</Link>}{canSeeClients&&<Link href="/clients">Clientes</Link>}{canSeeAttendance&&<Link href="/attendance">Atención</Link>}<Link href="/account">Mi cuenta</Link></div>}</div>;
+export function AppShell({ children }: { children: ReactNode }) {
+  const [access, setAccess] = useState<AccessState>({ status: "loading" });
+  const [revision, setRevision] = useState(0);
+  const pathname = usePathname();
+  const router = useRouter();
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const options = { signal: controller.signal };
+    Promise.all([
+      api<StaffContext>("/v1/iam/context", options),
+      api<unknown[]>("/v1/iam/contexts", options),
+    ]).then(([context, contexts]) => {
+      if (!controller.signal.aborted) setAccess({ status: "ready", data: { context, contextCount: contexts.length } });
+    }).catch((error: unknown) => {
+      if (controller.signal.aborted) return;
+      if (error instanceof ApiError && error.status === 401) router.replace("/login?reason=expired");
+      setAccess({ status: "error" });
+    });
+    return () => controller.abort();
+  }, [revision, router]);
+
+  useEffect(() => {
+    const refresh = (event: StorageEvent) => {
+      if (event.key !== "yk-context-revision") return;
+      setAccess({ status: "loading" });
+      setRevision((value) => value + 1);
+      router.refresh();
+    };
+    window.addEventListener("storage", refresh);
+    return () => window.removeEventListener("storage", refresh);
+  }, [router]);
+
+  if (access.status !== "ready") {
+    return <main className="content">
+      {access.status === "loading"
+        ? <p role="status">Verificando tu función…</p>
+        : <><p role="alert">No pudimos verificar tu función.</p><button className="button secondary" onClick={() => {
+          setAccess({ status: "loading" });
+          setRevision((value) => value + 1);
+        }}>Volver a intentar</button><Link className="button ghost" href="/login">Ir al ingreso</Link></>}
+    </main>;
+  }
+
+  return <AccessContext.Provider value={access.data}>
+    <StaffSurface key={revision} access={access.data} pathname={pathname}>{children}</StaffSurface>
+  </AccessContext.Provider>;
+}
+
+function StaffSurface({ access, pathname, children }: { access: StaffAccess; pathname: string; children: ReactNode }) {
+  const links = staffLinks(access);
+  const roots = staffRoots(links, access.context.role);
+  const current = links.filter((link) => matchesRoute(pathname, link.href))
+    .sort((left, right) => right.href.length - left.href.length)[0];
+  const root = roots.find((link) => link.group === current?.group) ?? roots.at(-1);
+  const rootIndex = roots.findIndex((link) => link.href === root?.href);
+  const related = links.filter((link) => link.group === root?.group && link.group !== "more");
+  const guarded = ["/team", "/services", "/availability", "/absences", "/attendance", "/context", "/cursos", "/account/economia"];
+  const denied = guarded.some((prefix) => matchesRoute(pathname, prefix)
+    && !links.some((link) => link.href === prefix))
+    && !(matchesRoute(pathname, "/team") && current?.group === "team");
+  const router = useRouter();
+  const contentRef = useRef<HTMLDivElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const priorRoot = useRef(rootIndex);
+  const swipe = useRef<{ pointer: number; x: number; y: number; started: number; horizontal: boolean } | null>(null);
+  const scrollByRoute = useRef(new Map<string, number>());
+  const lastUrlByRoute = useRef(new Map<string, string>());
+  const restoringScroll = useRef(false);
+
+  function restoreHref(href: string) {
+    const path = window.location.pathname;
+    const url = path + window.location.search;
+    lastUrlByRoute.current.set(path, url);
+    scrollByRoute.current.set(url, window.scrollY);
+    return lastUrlByRoute.current.get(href) ?? href;
+  }
+
+  useLayoutEffect(() => {
+    const page = contentRef.current;
+    if (!page) return;
+    const key = pathname + window.location.search;
+    const position = scrollByRoute.current.get(key) ?? 0;
+    restoringScroll.current = true;
+    const observer = new ResizeObserver(restore);
+    const timer = window.setTimeout(finish, 2500);
+    function finish() {
+      restoringScroll.current = false;
+      observer.disconnect();
+      window.clearTimeout(timer);
+    }
+    function restore() {
+      window.scrollTo({ top: position, behavior: "instant" });
+      if (Math.abs(window.scrollY - position) < 2) finish();
+    }
+    observer.observe(page);
+    restore();
+    window.addEventListener("wheel", finish, { once: true, passive: true });
+    window.addEventListener("touchmove", finish, { once: true, passive: true });
+    return () => {
+      finish();
+      window.removeEventListener("wheel", finish);
+      window.removeEventListener("touchmove", finish);
+    };
+  }, [pathname]);
+
+  useEffect(() => {
+    function remember() {
+      if (restoringScroll.current || window.location.pathname !== pathname) return;
+      const url = pathname + window.location.search;
+      lastUrlByRoute.current.set(pathname, url);
+      scrollByRoute.current.set(url, window.scrollY);
+    }
+    window.addEventListener("scroll", remember, { passive: true });
+    return () => window.removeEventListener("scroll", remember);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (denied) router.replace("/account");
+  }, [denied, router]);
+
+  useLayoutEffect(() => {
+    const previous = priorRoot.current;
+    priorRoot.current = rootIndex;
+    const element = contentRef.current;
+    if (!element || previous === rootIndex || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const direction = rootIndex > previous ? 1 : -1;
+    const motion = element.animate(
+      [{ transform: `translateX(${direction * 32}px)`, opacity: .72 }, { transform: "translateX(0)", opacity: 1 }],
+      { duration: 650, easing: "cubic-bezier(.22,.8,.25,1)" },
+    );
+    return () => motion.cancel();
+  }, [rootIndex]);
+
+  function beginSwipe(event: PointerEvent<HTMLDivElement>) {
+    if (event.pointerType !== "touch" || !event.isPrimary || pathname !== root?.href || !(event.target instanceof Element)) return;
+    if (event.clientX < 24 || event.clientX > document.documentElement.clientWidth - 24) return;
+    if (event.target.closest("a, button, input, select, textarea, summary, label, [role=button], [role=tab], [role=dialog], [contenteditable], [data-no-root-swipe]")) return;
+    for (let element: Element | null = event.target; element && element !== event.currentTarget; element = element.parentElement) {
+      if (element.scrollWidth > element.clientWidth && /auto|scroll/.test(getComputedStyle(element).overflowX)) return;
+    }
+    swipe.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY, started: event.timeStamp, horizontal: false };
+  }
+
+  function moveSwipe(event: PointerEvent<HTMLDivElement>) {
+    const gesture = swipe.current;
+    if (gesture?.pointer !== event.pointerId) return;
+    const x = event.clientX - gesture.x;
+    const y = event.clientY - gesture.y;
+    if (!gesture.horizontal) {
+      if (Math.hypot(x, y) < 12) return;
+      if (Math.abs(x) < Math.abs(y) * 1.5) { swipe.current = null; return; }
+      gesture.horizontal = true;
+    }
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const atEdge = !roots[rootIndex + (x < 0 ? 1 : -1)];
+    const offset = Math.max(-32, Math.min(32, x * (atEdge ? .07 : .28)));
+    barRef.current?.style.setProperty("--nav-drag", `${-offset}px`);
+    event.currentTarget.style.setProperty("--route-drag", `${offset}px`);
+  }
+
+  function endSwipe(event: PointerEvent<HTMLDivElement>) {
+    const gesture = swipe.current;
+    if (gesture?.pointer !== event.pointerId) return;
+    swipe.current = null;
+    barRef.current?.style.removeProperty("--nav-drag");
+    event.currentTarget.style.removeProperty("--route-drag");
+    if (event.type !== "pointerup" || !gesture.horizontal) return;
+    const x = event.clientX - gesture.x;
+    const y = event.clientY - gesture.y;
+    const speed = Math.abs(x) / Math.max(1, event.timeStamp - gesture.started);
+    if (Math.abs(x) < (speed > .55 ? 36 : 64) || Math.abs(x) < Math.abs(y) * 1.5) return;
+    const next = roots[rootIndex + (x < 0 ? 1 : -1)];
+    if (next) barRef.current?.querySelector<HTMLAnchorElement>(`a[data-nav-href="${next.href}"]`)?.click();
+  }
+
+  return <div className="app-shell staff-shell" data-role={access.context.role}>
+    <a href="#staff-content" className="staff-skip-link">Ir al contenido</a>
+    <aside className="sidebar">
+      <Link href={roots[0]?.href ?? "/account"} className="brand-mark" aria-label="Inicio del equipo"><span className="prime-mark" aria-hidden="true" /></Link>
+      <nav className="nav" aria-label="Navegación del equipo">
+        {roots.map((link) => <Link key={link.href} href={link.href} prefetch={false} scroll={false}
+          onNavigate={(event) => {
+            if (link.href === pathname) return;
+            event.preventDefault();
+            router.push(restoreHref(link.href), { scroll: false });
+          }}
+          className={root?.href === link.href ? "active" : undefined}
+          aria-current={root?.href === link.href ? "page" : undefined}>{link.icon}<span>{link.label}</span></Link>)}
+      </nav>
+      <div className="sidebar-foot"><StaffLogout /></div>
+    </aside>
+    <main className="shell-main">
+      <header className="topbar">
+        {access.contextCount > 1
+          ? <Link href="/context" prefetch={false} className="context-chip"><span className="context-dot" />{roleName(access.context.role)}<span className="context-change">Cambiar función</span></Link>
+          : <span className="context-chip"><span className="context-dot" />{roleName(access.context.role)}</span>}
+      </header>
+      {(root?.group === "team" || root?.group === "agenda") && related.length > 1 && <nav className="staff-section-nav yk-segments" aria-label={`Secciones de ${root.label}`}>
+        {related.map((link) => <Link href={link.href} key={link.href} prefetch={false} aria-current={current?.href === link.href ? "page" : undefined}>{link.label}</Link>)}
+      </nav>}
+      <div ref={contentRef} id="staff-content" tabIndex={-1} className="staff-route" onPointerDown={beginSwipe} onPointerMove={moveSwipe}
+        onPointerUp={endSwipe} onPointerCancel={endSwipe} onLostPointerCapture={endSwipe}>
+        {denied ? <p className="content" role="status">Abriendo tu cuenta…</p> : children}
+      </div>
+    </main>
+    <div ref={barRef} className="staff-bottom"><BottomNavigation items={roots} active={root?.href} label="Navegación del equipo" restoreHref={restoreHref} /></div>
+  </div>;
 }

@@ -1,0 +1,37 @@
+.staff-more .staff-more-groups {
+  display: grid;
+  gap: 24px;
+}
+
+.staff-more-groups h2 {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: .875rem;
+  font-weight: 650;
+}
+
+.staff-more-groups ul {
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  list-style: none;
+}
+
+.staff-more .staff-more-groups a {
+  padding: 8px;
+  gap: 12px;
+  color: var(--text);
+  text-decoration: none;
+  transition: background-color var(--duration) var(--ease);
+}
+
+.staff-more .staff-more-groups li:last-child a { border-bottom: 0; }
+.staff-more .staff-more-groups a:hover { background: var(--raised); }
+.staff-more .staff-more-groups a:active { background: var(--surface-selected); }
+.staff-more-arrow { margin-inline-start: auto; }
+
+@media (prefers-reduced-motion: reduce) {
+  .staff-more .staff-more-groups a { transition: none; }
+}

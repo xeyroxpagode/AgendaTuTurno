@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Button, Field, StatusPill } from "@youngkingz/ui";
+import { Button, Field, SegmentedControl, StatusPill } from "@youngkingz/ui";
+import { DayRail } from "@/components/DayRail";
 import {
   reportingApi, validatePeriod,
   type Block, type CommercialResponse, type IndicatorDefinition, type IndicatorId,
@@ -32,8 +33,10 @@ const INDICATORS: IndicatorId[] = [
   "M10", "M11", "M12", "M13", "M14", "M15", "M16", "M17",
 ];
 const PAYMENT_METHODS = ["ALL", "CASH", "TRANSFER", "CARD"];
+const PAYMENT_LABELS: Record<string, string> = { ALL: "Todos", CASH: "Efectivo", TRANSFER: "Transferencia", CARD: "Tarjeta" };
 /** Valores aceptados por `reportingCommercialQuerySchema.status`. */
 const STATUSES = ["ALL", "CONFIRMED", "OPEN"];
+const STATUS_LABELS: Record<string, string> = { ALL: "Todos", CONFIRMED: "Confirmado", OPEN: "Abierto" };
 
 export function ReportingWorkspace() {
   const pathname = usePathname();
@@ -139,25 +142,41 @@ export function ReportingWorkspace() {
   const definitionBlock: Block<IndicatorDefinition> | undefined = definition
     ? { state: "SUCCESS", data: definition, completeness: "COMPLETE", asOf: null }
     : failureBlock<IndicatorDefinition>();
+  const views = (
+    <SegmentedControl
+      options={VIEWS.map((item) => ({ value: item, label: VIEW_LABEL[item] }))}
+      value={view}
+      onValueChange={(next) => setQuery({ view: next as View, cursor: "" })}
+      label="Vistas de reporting"
+    />
+  );
 
   return (
     <div className="content report-content" data-testid="reporting-workspace">
       <header className="page-header">
         <div>
-          <p className="eyebrow">Reporting · H09</p>
-          <h1 className="page-title">Resumen del Dueño</h1>
-          <p>Lecturas reales del Business, sin importes ni estados calculados en el navegador.</p>
+          <h1 className="page-title">{VIEW_LABEL[view]}</h1>
         </div>
         <div className="report-header-meta">
-          <StatusPill tone={failure?.state === "DENIED" ? "danger" : "neutral"}>
-            {failure?.state === "DENIED" ? "Acceso denegado por el servidor" : "Datos del servidor"}
-          </StatusPill>
-          <span className="muted">Generado: {formatInstant(generatedAt, summary?.businessTimezone)}</span>
+          {failure?.state === "DENIED" && <StatusPill tone="danger">Acceso denegado</StatusPill>}
+          {generatedAt && <span className="muted">Actualizado {formatInstant(generatedAt, summary?.businessTimezone)}</span>}
         </div>
       </header>
 
+      {view !== "RESUMEN" && views}
+
+      {view === "RESUMEN" && (
+        from || summary?.localDate
+          ? <DayRail anchor={from || summary?.localDate || ""} selected={from || summary?.localDate}
+            onSelect={(date) => setQuery({ from: date, cursor: "" })} />
+          : !failure && <div className="report-date-placeholder" aria-hidden="true" />
+      )}
+
+      <details className="report-filter-disclosure">
+      <summary>{view === "RESUMEN" ? "Ir a una fecha" : "Filtros"}{(from || to || (paymentMethod && paymentMethod !== "ALL") || (status && status !== "ALL"))
+        && <span>Activos</span>}</summary>
       <form className="report-filters" aria-label="Filtros de reporting" onSubmit={(event) => event.preventDefault()}>
-        <Field label={view === "RESUMEN" ? "Jornada (fecha local)" : "Desde"} type="date" value={from}
+        <Field label={view === "RESUMEN" ? "Jornada (fecha local)" : "Desde"} type="date" value={from || (view === "RESUMEN" ? summary?.localDate ?? "" : "")}
           onChange={(event) => setQuery({ from: event.target.value, cursor: "" })} />
         {view !== "RESUMEN" && (
           <Field label="Hasta (exclusivo)" type="date" value={to}
@@ -165,38 +184,33 @@ export function ReportingWorkspace() {
         )}
         <Field label="Medio de pago">
           <select value={paymentMethod || "ALL"} onChange={(event) => setQuery({ paymentMethod: event.target.value, cursor: "" })}>
-            {PAYMENT_METHODS.map((method) => <option key={method} value={method}>{method === "ALL" ? "Todos" : method}</option>)}
+            {PAYMENT_METHODS.map((method) => <option key={method} value={method}>{PAYMENT_LABELS[method]}</option>)}
           </select>
         </Field>
         <Field label="Estado">
           <select value={status || "ALL"} onChange={(event) => setQuery({ status: event.target.value, cursor: "" })}>
-            {STATUSES.map((option) => <option key={option} value={option}>{option === "ALL" ? "Todos" : option}</option>)}
+            {STATUSES.map((option) => <option key={option} value={option}>{STATUS_LABELS[option]}</option>)}
           </select>
         </Field>
-        <Button type="button" onClick={() => setQuery({ from: null, to: null, paymentMethod: null, status: null, cursor: null })}>
+        {(from || to || (paymentMethod && paymentMethod !== "ALL") || (status && status !== "ALL")) && <Button type="button" variant="ghost"
+          onClick={() => setQuery({ from: null, to: null, paymentMethod: null, status: null, cursor: null })}>
           Limpiar filtros
-        </Button>
+        </Button>}
       </form>
+      </details>
 
       {periodError && <p className="report-validation" role="alert">{periodError}</p>}
       {failure?.state === "DENIED" && (
         <p className="report-validation" role="alert">
-          [{failure.code}] {failure.message}. La negativa se resolvió en el servidor, no ocultando controles.
+          {failure.message}
         </p>
       )}
 
-      <nav className="subnav" aria-label="Vistas de reporting">
-        {VIEWS.map((item) => (
-          <button key={item} type="button" className={view === item ? "active" : ""}
-            aria-current={view === item ? "page" : undefined}
-            onClick={() => setQuery({ view: item, cursor: "" })}>
-            {VIEW_LABEL[item]}
-          </button>
-        ))}
-      </nav>
-
       {view === "RESUMEN" && (
-        <SummaryBlocks summary={summary} link={link} failureBlock={failureBlock} />
+        <>
+          <SummaryBlocks summary={summary} link={link} failureBlock={failureBlock} onRetry={retry} />
+          {views}
+        </>
       )}
       {view === "COMERCIAL" && (
         <CommercialBlocks response={commercial} link={link} failureBlock={failureBlock} />
@@ -220,7 +234,7 @@ export function ReportingWorkspace() {
 
       <footer className="report-foot">
         <Link className="button ghost" href={link("/historial", { view: "HISTORIAL" })}>Historial operativo</Link>
-        <Link className="button ghost" href={link("/resumen", { view: "RESUMEN", cursor: null })}>Volver al resumen</Link>
+        {view !== "RESUMEN" && <Link className="button ghost" href={link("/resumen", { view: "RESUMEN", cursor: null })}>Volver al resumen</Link>}
       </footer>
     </div>
   );

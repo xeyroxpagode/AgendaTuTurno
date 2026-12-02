@@ -8,7 +8,10 @@ export function useDirtyGuard(dirty: boolean) {
     const unload = (event: BeforeUnloadEvent) => { event.preventDefault(); };
     const navigate = (event: MouseEvent) => {
       const link = (event.target as HTMLElement | null)?.closest("a[href]");
-      if (link && !window.confirm("Hay cambios sin guardar. ¿Querés descartarlos?")) event.preventDefault();
+      if (link && !window.confirm("Hay cambios sin guardar. ¿Querés descartarlos?")) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
     };
     window.addEventListener("beforeunload", unload);
     document.addEventListener("click", navigate, true);

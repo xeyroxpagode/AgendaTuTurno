@@ -1,14 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { api, ApiError } from "@/lib/api/client";
+import { Button, EmptyState, Field, StatusPill } from "@youngkingz/ui";
+import { ModalSurface } from "@youngkingz/ui/interaction";
+import { useStaffAccess } from "@/components/AppShell";
+import { useDirtyGuard } from "@/features/catalog/useDirtyGuard";
+import { ApiError } from "@/lib/api/client";
+import { formatInstant } from "@/features/reporting/format";
 import {
-  financeApi, formatARS, releaseOperationId, stableOperationId,
-  type AttemptView, type CashSnapshot, type CheckoutView, type CorrectionView,
+  financeApi, formatARS, parseARS, releaseCheckoutAttempt, releaseOperationId, stableOperationId,
+  type AttemptView, type CashSnapshot, type CorrectionView,
   type MoneyView, type ObligationView, type SaleView
 } from "./api";
+import { CheckoutPanel } from "./CheckoutPanel";
 import "./finance.css";
 
 /**
@@ -24,17 +30,16 @@ import "./finance.css";
  */
 export type FinanceView = "CAJA" | "VENTAS" | "COBRO" | "OBLIGACIONES" | "CORRECCIONES" | "S33";
 
-type Context = { role: string; capabilities: string[] };
 type Status = { kind: "idle" | "loading" | "success" | "error" | "unknown"; message: string; operationId?: string };
 
 const VIEW_LABEL: Record<FinanceView, string> = {
-  CAJA: "Caja", VENTAS: "Ventas", COBRO: "Cobro y checkout",
+  CAJA: "Caja", VENTAS: "Ventas", COBRO: "Cobros",
   OBLIGACIONES: "Obligaciones", CORRECCIONES: "Correcciones", S33: "Cobro incierto"
 };
 
-export function FinanceWorkspace({ initialView = "CAJA" }: { initialView?: FinanceView }) {
+export function FinanceWorkspace({ initialView = "CAJA", embedded = false }: { initialView?: FinanceView; embedded?: boolean }) {
   const [view, setView] = useState<FinanceView>(initialView);
-  const [context, setContext] = useState<Context | null>(null);
+  const context = useStaffAccess()?.context;
   const [status, setStatus] = useState<Status>({ kind: "idle", message: "" });
   const [dirty, setDirty] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
@@ -42,19 +47,7 @@ export function FinanceWorkspace({ initialView = "CAJA" }: { initialView?: Finan
 
   const can = useCallback((capability: string) => Boolean(context?.capabilities.includes(capability)), [context]);
 
-  useEffect(() => {
-    api<Context>("/v1/iam/context").then(setContext).catch(() => setContext(null));
-  }, []);
-
-  useEffect(() => {
-    const guard = (event: BeforeUnloadEvent) => {
-      if (!dirty) return;
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", guard);
-    return () => window.removeEventListener("beforeunload", guard);
-  }, [dirty]);
+  useDirtyGuard(dirty);
 
   const changeView = (next: FinanceView) => {
     if (dirty && !window.confirm("Tenés cambios sin guardar. ¿Querés salir de esta pantalla?")) return;
@@ -75,9 +68,20 @@ export function FinanceWorkspace({ initialView = "CAJA" }: { initialView?: Finan
       setStatus({ kind: "unknown", message: "Resultado desconocido: consultá el intento original antes de reintentar.", operationId });
       return;
     }
-    const code = error instanceof ApiError ? error.code : "ERROR";
     const message = error instanceof Error ? error.message : "No se pudo completar la operación";
-    setStatus({ kind: "error", message: `[${code}] ${message}`, operationId });
+    setStatus({ kind: "error", message, operationId });
+  }
+
+  function reportUnconfirmed(operationId: string, message: string) {
+    window.sessionStorage.setItem("yk-h05-last-attempt", operationId);
+    setStatus({ kind: "unknown", message, operationId });
+  }
+
+  function consultAttempt(operationId: string) {
+    window.sessionStorage.setItem("yk-h05-last-attempt", operationId);
+    setView("S33");
+    setDirty(false);
+    router.push("/cobro-incierto");
   }
 
   const nav = (Object.keys(VIEW_LABEL) as FinanceView[]).filter((item) => {
@@ -90,37 +94,33 @@ export function FinanceWorkspace({ initialView = "CAJA" }: { initialView?: Finan
   });
 
   return (
-    <div className="finance" data-testid="finance-workspace">
-      <header className="finance-header">
-        <div><h1>Finanzas</h1><p>Ventas, dinero, caja y obligaciones sobre hechos reales.</p></div>
-        <span className="finance-role" data-testid="finance-role">{context?.role ?? "Verificando…"}</span>
+    <div className={embedded ? "finance-embedded" : "finance"} data-testid={embedded ? undefined : "finance-workspace"}>
+      {!embedded && <><header className="finance-header">
+        <h1>{context?.role === "OWNER" ? "Finanzas" : VIEW_LABEL[view]}</h1>
+        <span className="sr-only" data-testid="finance-role">{context?.role}</span>
       </header>
 
-      <nav className="finance-tabs" aria-label="Secciones financieras">
+      <nav className="yk-segments finance-tabs" aria-label="Secciones financieras">
         {nav.map((item) => (
           <button key={item} type="button" className={view === item ? "active" : ""}
             aria-current={view === item ? "page" : undefined} onClick={() => changeView(item)}>
             {VIEW_LABEL[item]}
           </button>
         ))}
-      </nav>
+      </nav></>}
 
       <div className={`finance-status ${status.kind}`} role="status" aria-live="polite" data-testid="finance-status">
         {status.kind !== "idle" && <span>{status.message}</span>}
         {status.operationId && status.kind === "unknown" && (
-          <button type="button" onClick={() => {
-            window.sessionStorage.setItem("yk-h05-last-attempt", status.operationId!);
-            setView("S33");
-            router.push("/cobro-incierto");
-          }}>
+          <Button type="button" variant="secondary" onClick={() => { if (status.operationId) consultAttempt(status.operationId); }}>
             Consultar intento original
-          </button>
+          </Button>
         )}
       </div>
 
       {view === "CAJA" && <CashPanel can={can} onChange={reportSuccess} onError={reportError} dirty={setDirty} token={reloadToken} />}
       {view === "VENTAS" && <SalesPanel can={can} onChange={reportSuccess} onError={reportError} dirty={setDirty} token={reloadToken} />}
-      {view === "COBRO" && <CheckoutPanel can={can} onChange={reportSuccess} onError={reportError} onUnknown={(id) => setStatus({ kind: "unknown", message: "Resultado desconocido: conservá el número de intento.", operationId: id })} dirty={setDirty} token={reloadToken} />}
+      {view === "COBRO" && <CheckoutPanel can={can} onChange={reportSuccess} onError={reportError} onUnconfirmed={reportUnconfirmed} onConsult={consultAttempt} dirty={setDirty} token={reloadToken} />}
       {view === "OBLIGACIONES" && <ObligationsPanel can={can} onChange={reportSuccess} onError={reportError} dirty={setDirty} token={reloadToken} />}
       {view === "CORRECCIONES" && <CorrectionsPanel can={can} onChange={reportSuccess} onError={reportError} dirty={setDirty} token={reloadToken} />}
       {view === "S33" && <UnknownPanel can={can} onError={reportError} />}
@@ -139,82 +139,187 @@ type PanelProps = {
 /* ─────────────────────────────── CAJA ─────────────────────────────── */
 
 function CashPanel({ can, onChange, onError, dirty, token }: PanelProps) {
-  const [sessions, setSessions] = useState<Array<CashSnapshot & { cashboxName: string; currentExpectedMinor: number }>>([]);
-  const [fund, setFund] = useState("10000");
-  const [counted, setCounted] = useState("");
-  const [reason, setReason] = useState("");
-  const [amount, setAmount] = useState("");
-  const [movementReason, setMovementReason] = useState("");
+  const context = useStaffAccess()?.context;
+  const [sessions, setSessions] = useState<Awaited<ReturnType<typeof financeApi.cashSessions>>>([]);
+  const [fund, setFund] = useState("");
+  const [drafts, setDrafts] = useState<Record<string, { counted?: string; reason?: string; amount?: string; concept?: string; type?: "INCOME" | "EXPENSE" }>>({});
+  const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
+  const [busy, setBusy] = useState(false);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const pending = useRef(false);
 
-  const load = useCallback(() => {
-    financeApi.cashSessions().then(setSessions).catch(() => setSessions([]));
+  const load = useCallback(async () => {
+    setLoadState("loading");
+    try {
+      setSessions(await financeApi.cashSessions());
+      setLoadState("ready");
+    } catch {
+      setLoadState("error");
+    }
   }, []);
-  useEffect(() => { load(); }, [load, token]);
+  useEffect(() => { void load(); }, [load, token]);
 
-  const openSession = async () => {
-    const operationId = stableOperationId("cash-open");
+  async function execute(key: string, action: (id: string) => Promise<string>) {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    const operationKey = `${context?.businessId}:${context?.roleAssignmentId}:${key}`;
+    let operationId: string | undefined;
     try {
-      const result = await financeApi.openCash({ openingAmountMinor: Number(fund) }, operationId);
-      onChange(result.replayed ? "Sesión de caja ya abierta (replay)." : "Caja abierta y confirmada.", operationId);
-      load();
-    } catch (error) { onError(error, operationId); }
+      operationId = stableOperationId(operationKey);
+      const result = await action(operationId);
+      releaseOperationId(operationKey);
+      onChange(result, operationId);
+    } catch (error) {
+      onError(error, operationId);
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  }
+
+  const openingMinor = parseARS(fund);
+  const hasOpen = sessions.some((session) => session.status === "OPEN");
+  const defaultOpen = sessions.some((session) => session.status === "OPEN" && session.cashboxName === "Caja principal");
+  const opened = sessions.filter((session) => session.status === "OPEN");
+  const history = sessions.filter((session) => session.status === "CLOSED");
+
+  const editDraft = (id: string, patch: (typeof drafts)[string]) => {
+    setDrafts((current) => ({ ...current, [id]: { ...current[id], ...patch } }));
+    dirty(true);
   };
 
-  const closeSession = async (session: CashSnapshot) => {
-    const operationId = stableOperationId(`cash-close-${session.cashSessionId}`);
-    try {
+  const openSession = () => {
+    if (openingMinor === null) return;
+    void execute("cash-open", async (operationId) => {
+      const result = await financeApi.openCash({ openingAmountMinor: openingMinor }, operationId);
+      setFund("");
+      return result.replayed ? "La caja ya estaba abierta." : "Caja abierta.";
+    });
+  };
+
+  const closeSession = (session: (typeof sessions)[number], countedMinor: number, reason: string) => {
+    void execute(`cash-close-${session.cashSessionId}-${session.revision}-${countedMinor}-${reason}`, async (operationId) => {
       const result = await financeApi.closeCash(session.cashSessionId, {
-        countedAmountMinor: Number(counted), expectedRevision: session.revision, reason: reason || undefined
+        countedAmountMinor: countedMinor, expectedRevision: session.revision, reason: reason || undefined
       }, operationId);
-      onChange(`Caja cerrada. Diferencia: ${formatARS(result.data.differenceMinor)}`, operationId);
-      setCounted(""); setReason(""); load();
-    } catch (error) { onError(error, operationId); }
+      setDrafts((current) => ({ ...current, [session.cashSessionId]: {} }));
+      return `Caja cerrada. ${cashDifference(result.data.differenceMinor)}.`;
+    });
   };
 
-  const addMovement = async (session: CashSnapshot) => {
-    const operationId = stableOperationId(`cash-movement-${session.cashSessionId}-${amount}-${movementReason}`);
-    try {
-      await financeApi.cashMovement({ cashSessionId: session.cashSessionId, type: "INCOME", amountMinor: Number(amount), reason: movementReason }, operationId);
-      onChange("Movimiento de efectivo confirmado.", operationId);
-      setAmount(""); setMovementReason(""); load();
-    } catch (error) { onError(error, operationId); }
+  const addMovement = (session: (typeof sessions)[number], movementMinor: number, type: "INCOME" | "EXPENSE", concept: string) => {
+    void execute(`cash-movement-${session.cashSessionId}-${type}-${movementMinor}-${concept}`, async (operationId) => {
+      await financeApi.cashMovement({ cashSessionId: session.cashSessionId, type, amountMinor: movementMinor, reason: concept }, operationId);
+      setDrafts((current) => ({ ...current, [session.cashSessionId]: { ...current[session.cashSessionId], amount: "", concept: "" } }));
+      return "Movimiento de efectivo registrado.";
+    });
   };
 
   return (
     <section className="finance-panel" data-testid="cash-panel">
-      <h2>Sesión de caja</h2>
-      {can("cash.open") && <div className="finance-form">
-        <label>Fondo inicial (ARS) <input inputMode="numeric" value={fund} onChange={(event) => { setFund(event.target.value); dirty(true); }} /></label>
-        <button type="button" onClick={openSession}>Abrir caja</button>
+      <h2>{loadState === "ready" ? hasOpen ? "Caja abierta" : "Caja cerrada" : "Sesión de caja"}</h2>
+      {loadState === "loading" && <p role="status">Consultando la caja…</p>}
+      {loadState === "error" && <p className="notice error" role="alert">No pudimos consultar la caja. <Button variant="ghost" type="button" onClick={() => void load()}>Reintentar</Button></p>}
+      {loadState === "ready" && !defaultOpen && can("cash.open") && <div className="finance-form">
+        <Field label="Fondo inicial (ARS)" inputMode="decimal" value={fund} disabled={busy} onChange={(event) => { setFund(event.target.value); dirty(true); }} />
+        <Button type="button" loading={busy} disabled={openingMinor === null} onClick={openSession}>Abrir caja</Button>
       </div>}
-      <div className="finance-list">
-        {sessions.length === 0 && <p className="finance-empty">Todavía no hay sesiones de caja.</p>}
-        {sessions.map((session) => (
-          <article key={session.cashSessionId} className="finance-card" data-testid="cash-session">
-            <header><strong>{session.cashboxName}</strong><span className={`pill ${session.status.toLowerCase()}`}>{session.status}</span></header>
-            <dl>
-              <div><dt>Fondo</dt><dd>{formatARS(session.openingAmountMinor)}</dd></div>
-              <div><dt>Esperado</dt><dd>{formatARS(session.currentExpectedMinor)}</dd></div>
-              <div><dt>Conteo</dt><dd>{formatARS(session.countedAmountMinor)}</dd></div>
-              <div><dt>Diferencia</dt><dd>{formatARS(session.differenceMinor)}</dd></div>
-            </dl>
-            {session.status === "OPEN" && (
-              <div className="finance-form">
-                <label>Conteo <input inputMode="numeric" value={counted} onChange={(event) => { setCounted(event.target.value); dirty(true); }} /></label>
-                <label>Motivo <input value={reason} onChange={(event) => { setReason(event.target.value); dirty(true); }} /></label>
-                {can("cash.close") && <button type="button" onClick={() => closeSession(session)}>Cerrar caja</button>}
-                {can("cash.movement.create") && <>
-                  <label>Ingreso <input inputMode="numeric" value={amount} onChange={(event) => { setAmount(event.target.value); dirty(true); }} /></label>
-                  <label>Concepto <input value={movementReason} onChange={(event) => { setMovementReason(event.target.value); dirty(true); }} /></label>
-                  <button type="button" onClick={() => addMovement(session)}>Registrar efectivo</button>
-                </>}
-              </div>
-            )}
-          </article>
-        ))}
-      </div>
+      {loadState === "ready" && opened.map((session) => {
+        const id = session.cashSessionId;
+        const draft = drafts[id];
+        const counted = parseARS(draft?.counted ?? "");
+        const movement = parseARS(draft?.amount ?? "");
+        const difference = counted === null ? null : counted - session.currentExpectedMinor;
+        const reasonRequired = counted === 0 || (difference !== null && difference !== 0);
+        const reason = draft?.reason?.trim() ?? "";
+        const concept = draft?.concept?.trim() ?? "";
+        return <article key={id} className="finance-card finance-cash-open" data-testid="cash-session">
+          <header><strong>{session.cashboxName}</strong><StatusPill tone="positive">Abierta</StatusPill></header>
+          <dl className="finance-summary">
+            <div><dt>Efectivo esperado</dt><dd>{formatARS(session.currentExpectedMinor)}</dd></div>
+            <div><dt>Fondo inicial</dt><dd>{formatARS(session.openingAmountMinor)}</dd></div>
+          </dl>
+          <Button type="button" variant="secondary" onClick={() => setDetailId(id)}>Ver movimientos</Button>
+          {can("cash.close") && <fieldset className="finance-form" disabled={busy}>
+            <legend>Conteo y cierre</legend>
+            <Field label="Conteo (ARS)" inputMode="decimal" value={draft?.counted ?? ""} onChange={(event) => editDraft(id, { counted: event.target.value })} />
+            <Field label={reasonRequired ? "Motivo obligatorio" : "Motivo (opcional)"} value={draft?.reason ?? ""} maxLength={500}
+              onChange={(event) => editDraft(id, { reason: event.target.value })} />
+            {difference !== null && <p className="finance-full finance-hint" role="status">{cashDifference(difference)}{counted === 0 ? ". El conteo en cero requiere un motivo." : ""}</p>}
+            <Button type="button" disabled={counted === null || ((reasonRequired || !!reason) && reason.length < 3)} onClick={() => { if (counted !== null) closeSession(session, counted, reason); }}>Cerrar caja</Button>
+          </fieldset>}
+          {can("cash.movement.create") && <fieldset className="finance-form" disabled={busy}>
+            <legend>Movimiento manual</legend>
+            <Field label="Tipo de movimiento"><select value={draft?.type ?? "INCOME"} onChange={(event) => editDraft(id, { type: event.target.value === "EXPENSE" ? "EXPENSE" : "INCOME" })}>
+              <option value="INCOME">Ingreso de efectivo</option><option value="EXPENSE">Salida de efectivo</option>
+            </select></Field>
+            <Field label="Importe del movimiento (ARS)" inputMode="decimal" value={draft?.amount ?? ""} onChange={(event) => editDraft(id, { amount: event.target.value })} />
+            <Field label="Concepto" value={draft?.concept ?? ""} maxLength={500} onChange={(event) => editDraft(id, { concept: event.target.value })} />
+            <Button type="button" variant="secondary" disabled={!movement || concept.length < 3} onClick={() => { if (movement) addMovement(session, movement, draft?.type ?? "INCOME", concept); }}>Registrar movimiento</Button>
+          </fieldset>}
+        </article>;
+      })}
+      {loadState === "ready" && <section className="finance-panel" aria-label="Historial de caja">
+        <h2>Historial de caja</h2>
+        {history.length === 0 && <p className="finance-empty">Todavía no hay sesiones cerradas.</p>}
+        <div className="finance-list">{history.map((session) => <article key={session.cashSessionId} className="finance-card" data-testid="cash-session">
+          <header><strong>{session.cashboxName}</strong><StatusPill>Cerrada</StatusPill></header>
+          <p className="finance-hint">{formatInstant(session.closedAt)}</p>
+          <p>{cashDifference(session.differenceMinor)}</p>
+          <Button type="button" variant="secondary" onClick={() => setDetailId(session.cashSessionId)}>Ver sesión</Button>
+        </article>)}</div>
+      </section>}
+      {detailId && <CashDetail id={detailId} onDismiss={() => setDetailId(null)} />}
     </section>
   );
+}
+
+function cashDifference(value: number | null) {
+  if (value === null) return "Diferencia sin informar";
+  if (value === 0) return "Sin diferencia";
+  return `${value > 0 ? "Sobrante" : "Faltante"} de ${formatARS(Math.abs(value))}`;
+}
+
+const cashMovementLabel: Record<string, string> = { INCOME: "Ingreso", EXPENSE: "Salida", CHANGE: "Vuelto", SALE_CASH: "Cobro en efectivo" };
+
+function CashDetail({ id, onDismiss }: { id: string; onDismiss: () => void }) {
+  const [snapshot, setSnapshot] = useState<CashSnapshot>();
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setFailed(false);
+    void financeApi.cashSnapshot(id).then((value) => { if (active) setSnapshot(value); }, () => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [id, retry]);
+  return <ModalSurface labelId="cash-detail-title" initialFocus="#cash-detail-title" className="yk-sheet finance-review" onDismiss={onDismiss}>
+    <h2 id="cash-detail-title" tabIndex={-1}>Detalle de caja</h2>
+    {failed && <p className="notice error" role="alert">No pudimos consultar la sesión. <Button type="button" variant="ghost" onClick={() => setRetry((value) => value + 1)}>Reintentar</Button></p>}
+    {!failed && !snapshot && <p role="status">Consultando movimientos…</p>}
+    {snapshot && <>
+      <dl className="finance-summary">
+        <div><dt>Apertura</dt><dd>{formatInstant(snapshot.openedAt)}</dd></div>
+        <div><dt>Fondo inicial</dt><dd>{formatARS(snapshot.openingAmountMinor)}</dd></div>
+        <div><dt>Efectivo esperado</dt><dd>{formatARS(snapshot.expectedAmountMinor)}</dd></div>
+        {snapshot.status === "CLOSED" && <>
+          <div><dt>Cierre</dt><dd>{formatInstant(snapshot.closedAt)}</dd></div>
+          <div><dt>Conteo</dt><dd>{formatARS(snapshot.countedAmountMinor)}</dd></div>
+          <div><dt>Diferencia</dt><dd>{cashDifference(snapshot.differenceMinor)}</dd></div>
+          {snapshot.reason && <div><dt>Motivo</dt><dd>{snapshot.reason}</dd></div>}
+        </>}
+      </dl>
+      <h3>Movimientos de efectivo</h3>
+      {snapshot.movements.length === 0 ? <p className="finance-hint">La sesión todavía no tiene movimientos.</p> : <ul className="finance-cash-movements">{snapshot.movements.map((movement) => {
+        const label = cashMovementLabel[movement.type] ?? "Movimiento";
+        return <li key={movement.id}>
+          <span><strong>{label}</strong><small>{movement.reason && movement.reason !== label ? `${movement.reason} · ` : ""}{formatInstant(movement.createdAt)}</small></span>
+          <strong>{formatARS(["INCOME", "SALE_CASH"].includes(movement.type) ? movement.amountMinor : -movement.amountMinor)}</strong>
+        </li>;
+      })}</ul>}
+    </>}
+    <Button type="button" variant="secondary" onClick={onDismiss}>Cerrar detalle</Button>
+  </ModalSurface>;
 }
 
 /* ─────────────────────────────── VENTAS ───────────────────────────── */
@@ -305,107 +410,6 @@ function SalesPanel({ can, onChange, onError, dirty, token }: PanelProps) {
   );
 }
 
-/* ────────────────────────── COBRO / CHECKOUT ───────────────────────── */
-
-function CheckoutPanel({ can, onChange, onError, onUnknown, dirty, token }: PanelProps & { onUnknown: (id: string) => void }) {
-  const [sales, setSales] = useState<SaleView[]>([]);
-  const [checkouts, setCheckouts] = useState<CheckoutView[]>([]);
-  const [cashSessions, setCashSessions] = useState<Array<{ cashSessionId: string; cashboxName: string; status: string }>>([]);
-  const [saleId, setSaleId] = useState("");
-  const [cashSessionId, setCashSessionId] = useState("");
-  const [cashAmount, setCashAmount] = useState("");
-  const [cardAmount, setCardAmount] = useState("");
-  const [cardOutcome, setCardOutcome] = useState<"CONFIRMED" | "UNKNOWN">("CONFIRMED");
-  const [cardReference, setCardReference] = useState("");
-  const [cardEvidence, setCardEvidence] = useState("");
-  const [deliver, setDeliver] = useState(true);
-
-  const load = useCallback(() => {
-    financeApi.sales().then((items) => {
-      const available = items.filter((sale) => sale.status === "CONFIRMED" && sale.balance !== "SETTLED");
-      const target = new URLSearchParams(window.location.search).get("sale");
-      setSales(available);
-      setSaleId((current) => available.some((sale) => sale.id === current) ? current
-        : available.find((sale) => sale.id === target)?.id ?? available[0]?.id ?? "");
-    }).catch(() => undefined);
-    financeApi.checkouts().then(setCheckouts).catch(() => undefined);
-    financeApi.cashSessions().then((items) => {
-      setCashSessions(items);
-      setCashSessionId((current) => current || items.find((session) => session.status === "OPEN")?.cashSessionId || "");
-    }).catch(() => undefined);
-  }, []);
-  useEffect(() => { load(); }, [load, token]);
-
-  const checkout = async () => {
-    const components: Array<Record<string, unknown>> = [];
-    if (Number(cashAmount) > 0) components.push({ method: "CASH", amountMinor: Number(cashAmount), changeMinor: 0 });
-    if (Number(cardAmount) > 0) components.push({ method: "CARD", amountMinor: Number(cardAmount), outcome: cardOutcome,
-      reference: cardReference || undefined, evidenceReference: cardEvidence || undefined });
-    if (components.length === 0) { onError(new Error("Ingresá un importe en efectivo o tarjeta.")); return; }
-    const operationId = stableOperationId(`checkout-${saleId}-${cashAmount}-${cardAmount}-${cardOutcome}-${cardReference}-${cardEvidence}`);
-    try {
-      const result = await financeApi.checkout({
-        saleId, components, cashSessionId: cashSessionId || undefined, deliver
-      }, operationId);
-      if (result.data.status === "UNKNOWN") { onUnknown(operationId); return; }
-      onChange(`Checkout ${result.data.status.toLowerCase()} y verificado.`, operationId);
-      load();
-    } catch (error) { onError(error, operationId); }
-  };
-
-  const resume = async (checkout: CheckoutView) => {
-    const operationId = stableOperationId(`checkout-resume-${checkout.id}`);
-    try {
-      const result = await financeApi.resumeCheckout(checkout.id, {
-        resolution: "DELIVER", reason: "Entrega reintentada desde la superficie operativa", expectedRevision: checkout.revision
-      }, operationId);
-      onChange(`Checkout ${result.data.status.toLowerCase()}.`, operationId); load();
-    } catch (error) { onError(error, operationId); }
-  };
-
-  return (
-    <section className="finance-panel" data-testid="checkout-panel">
-      <h2>Cobro y checkout</h2>
-      {can("checkout.create") && <div className="finance-form">
-        <label>Venta <select value={saleId} onChange={(event) => { setSaleId(event.target.value); dirty(true); }}>
-          {sales.length === 0 && <option value="">Sin ventas</option>}
-          {sales.map((sale) => <option key={sale.id} value={sale.id}>{sale.lines.map((line) => line.name).join(" + ")} · {formatARS(sale.totalMinor)} · {sale.balance}</option>)}
-        </select></label>
-        <label>Efectivo <input inputMode="numeric" value={cashAmount} onChange={(event) => { setCashAmount(event.target.value); dirty(true); }} /></label>
-        <label>Caja <select value={cashSessionId} onChange={(event) => { setCashSessionId(event.target.value); dirty(true); }}>
-          <option value="">Sin caja (sólo medios externos)</option>
-          {cashSessions.filter((session) => session.status === "OPEN").map((session) => <option key={session.cashSessionId} value={session.cashSessionId}>{session.cashboxName}</option>)}
-        </select></label>
-        <label>Tarjeta <input inputMode="numeric" value={cardAmount} onChange={(event) => { setCardAmount(event.target.value); dirty(true); }} /></label>
-        <label>Resultado tarjeta <select value={cardOutcome} onChange={(event) => { setCardOutcome(event.target.value as "CONFIRMED" | "UNKNOWN"); dirty(true); }}>
-          <option value="CONFIRMED">Confirmada</option><option value="UNKNOWN">Desconocido</option>
-        </select></label>
-        <label>Referencia real de terminal <input value={cardReference} onChange={(event) => { setCardReference(event.target.value); dirty(true); }} /></label>
-        <label>Evidencia de terminal <input value={cardEvidence} onChange={(event) => { setCardEvidence(event.target.value); dirty(true); }} /></label>
-        <label className="check"><input type="checkbox" checked={deliver} onChange={(event) => { setDeliver(event.target.checked); dirty(true); }} /> Entregar stock ahora</label>
-        <button type="button" onClick={checkout}>Ejecutar checkout</button>
-      </div>}
-      <div className="finance-list">
-        {checkouts.length === 0 && <p className="finance-empty">Todavía no hay checkouts.</p>}
-        {checkouts.map((checkout) => (
-          <article key={checkout.id} className="finance-card" data-testid="checkout-card">
-            <header><strong>{checkout.id.slice(0, 8)}</strong><span className={`pill ${checkout.status.toLowerCase()}`}>{checkout.status}</span></header>
-            <dl>
-              <div><dt>Total</dt><dd>{formatARS(checkout.totalMinor)}</dd></div>
-              <div><dt>Confirmado</dt><dd>{formatARS(checkout.confirmedMinor)}</dd></div>
-              <div><dt>Saldo</dt><dd>{checkout.balance}</dd></div>
-            </dl>
-            {checkout.incidentReason && <p className="incident" role="alert">Incidencia: {checkout.incidentReason}</p>}
-            {(checkout.status === "DELIVERY_PENDING" || checkout.status === "MONEY_CONFIRMED") && can("checkout.resume") && (
-              <button type="button" onClick={() => resume(checkout)}>Reintentar entrega</button>
-            )}
-          </article>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 /* ────────────────────────── OBLIGACIONES ───────────────────────────── */
 
 function ObligationsPanel({ can, onChange, onError, dirty, token }: PanelProps) {
@@ -415,12 +419,29 @@ function ObligationsPanel({ can, onChange, onError, dirty, token }: PanelProps) 
   const [counterparty, setCounterparty] = useState("");
   const [amount, setAmount] = useState("");
   const [paymentSources, setPaymentSources] = useState<Record<string, string>>({});
+  const [filter, setFilter] = useState<ObligationView["kind"] | "ALL">("ALL");
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
+  const [retry, setRetry] = useState(0);
 
-  const load = useCallback(() => {
-    financeApi.obligations().then(setObligations).catch(() => setObligations([]));
-    financeApi.moneyOperations().then((items) => { setMoney(items.filter((item) => item.kind === "PAYMENT" && item.status === "SUCCEEDED" && item.availableMinor > 0)); }).catch(() => undefined);
-  }, []);
-  useEffect(() => { load(); }, [load, token]);
+  useEffect(() => {
+    let active = true;
+    setLoadState("loading");
+    void financeApi.obligations(filter).then((items) => {
+      if (active) { setObligations(items); setLoadState("ready"); }
+    }, () => { if (active) setLoadState("error"); });
+    return () => { active = false; };
+  }, [filter, retry, token]);
+
+  const canReadMoney = can("money.create");
+  useEffect(() => {
+    if (!canReadMoney) return;
+    let active = true;
+    void financeApi.moneyOperations().then((items) => {
+      if (active) setMoney(items.filter((item) => item.kind === "PAYMENT" && item.status === "SUCCEEDED" && item.availableMinor > 0));
+    }, () => { if (active) setMoney([]); });
+    return () => { active = false; };
+  }, [canReadMoney, token]);
 
   const create = async () => {
     const operationId = stableOperationId(`obligation-${title}-${counterparty}-${amount}`);
@@ -430,7 +451,7 @@ function ObligationsPanel({ can, onChange, onError, dirty, token }: PanelProps) 
         ...(amount ? { amountMinor: Number(amount) } : {})
       }, operationId);
       onChange(amount ? "Obligación registrada." : "Obligación registrada con importe desconocido (no es cero).", operationId);
-      setTitle(""); setCounterparty(""); setAmount(""); load();
+      setTitle(""); setCounterparty(""); setAmount("");
     } catch (error) { onError(error, operationId); }
   };
 
@@ -442,30 +463,36 @@ function ObligationsPanel({ can, onChange, onError, dirty, token }: PanelProps) 
       if (!source) throw new Error("Elegí una operación de dinero confirmado.");
       const balance = obligation.balanceMinor ?? source.availableMinor;
       await financeApi.payObligation(obligation.id, { moneyOperationId: source.id, amountMinor: Math.min(balance, source.availableMinor) }, operationId);
-      onChange(obligation.kind === "RECEIVABLE" ? "Cobro aplicado sobre dinero ya confirmado." : "Pago aplicado sobre dinero ya confirmado.", operationId); load();
+      onChange(obligation.kind === "RECEIVABLE" ? "Cobro aplicado sobre dinero ya confirmado." : "Pago aplicado sobre dinero ya confirmado.", operationId);
     } catch (error) { onError(error, operationId); }
   };
 
   return (
     <section className="finance-panel" data-testid="obligations-panel">
       <h2>Obligaciones</h2>
+      <div className="yk-segments" role="group" aria-label="Filtrar obligaciones">
+        {obligationFilters.map(({ value, label }) => <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>)}
+      </div>
       {can("obligations.manage") && <div className="finance-form">
         <label>Concepto <input value={title} onChange={(event) => { setTitle(event.target.value); dirty(true); }} /></label>
         <label>Contraparte <input value={counterparty} onChange={(event) => { setCounterparty(event.target.value); dirty(true); }} /></label>
         <label>Importe (vacío = desconocido) <input inputMode="numeric" value={amount} onChange={(event) => { setAmount(event.target.value); dirty(true); }} /></label>
         <button type="button" onClick={create}>Registrar obligación</button>
       </div>}
-      <div className="finance-list">
-        {obligations.length === 0 && <p className="finance-empty">Todavía no hay obligaciones.</p>}
+      {loadState === "loading" && <p role="status">Consultando obligaciones…</p>}
+      {loadState === "error" && <p className="notice error" role="alert">No pudimos consultar las obligaciones. <Button type="button" variant="ghost" onClick={() => setRetry((value) => value + 1)}>Reintentar</Button></p>}
+      {loadState === "ready" && obligations.length === 0 && <EmptyState title="Sin obligaciones" detail="No hay cuentas para este filtro." />}
+      {loadState === "ready" && <div className="finance-list">
         {obligations.map((obligation) => (
           <article key={obligation.id} className="finance-card" data-testid="obligation-card">
-            <header><strong>{obligation.title}</strong><span className={`pill ${obligation.status.toLowerCase()}`}>{obligation.status}</span></header>
+            <header><strong>{obligation.title}</strong><StatusPill tone={obligation.status === "SETTLED" ? "positive" : "neutral"}>{obligationStatus[obligation.status] ?? "Estado sin informar"}</StatusPill></header>
             <dl>
               <div><dt>Tipo</dt><dd>{obligation.kind === "RECEIVABLE" ? "Por cobrar" : "Por pagar"}</dd></div>
               <div><dt>Contraparte</dt><dd>{obligation.counterpartyName}</dd></div>
-              <div><dt>Importe</dt><dd>{obligation.amountState === "UNKNOWN_AMOUNT" ? "Desconocido (≠ 0)" : formatARS(obligation.amountMinor)}</dd></div>
-              <div><dt>Saldo</dt><dd>{obligation.balanceMinor === null ? "Desconocido" : formatARS(obligation.balanceMinor)}</dd></div>
+              <div><dt>Vencimiento</dt><dd>{obligation.dueDate ?? "Sin fecha"}</dd></div>
+              <div><dt>Saldo</dt><dd>{obligation.balanceMinor === null ? "Por confirmar" : formatARS(obligation.balanceMinor)}</dd></div>
             </dl>
+            {can("obligations.manage") && <Button type="button" variant="secondary" onClick={() => setDetailId(obligation.id)}>Ver obligación</Button>}
             {can("obligations.pay") && ["OPEN", "PARTIAL"].includes(obligation.status) && <div className="finance-form">
               <label>Dinero confirmado <select value={paymentSources[obligation.id] ?? ""} onChange={(event) => { const id = event.target.value; setPaymentSources((sources) => ({ ...sources, [obligation.id]: id })); dirty(true); }}>
                 <option value="">Elegir operación</option>
@@ -475,9 +502,48 @@ function ObligationsPanel({ can, onChange, onError, dirty, token }: PanelProps) 
             </div>}
           </article>
         ))}
-      </div>
+      </div>}
+      {detailId && <ObligationDetail id={detailId} onDismiss={() => setDetailId(null)} />}
     </section>
   );
+}
+
+const obligationStatus: Record<string, string> = { OPEN: "Abierta", PARTIAL: "Pago parcial", SETTLED: "Saldada", CANCELLED: "Anulada" };
+const obligationFilters = [
+  { value: "ALL", label: "Todas" }, { value: "RECEIVABLE", label: "Por cobrar" }, { value: "PAYABLE", label: "Por pagar" },
+] as const;
+
+function ObligationDetail({ id, onDismiss }: { id: string; onDismiss: () => void }) {
+  const [detail, setDetail] = useState<Awaited<ReturnType<typeof financeApi.obligation>>>();
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setFailed(false);
+    void financeApi.obligation(id).then((value) => { if (active) setDetail(value); }, () => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [id, retry]);
+  return <ModalSurface labelId="obligation-title" initialFocus="#obligation-title" className="yk-sheet finance-review" onDismiss={onDismiss}>
+    <h2 id="obligation-title" tabIndex={-1}>Detalle de obligación</h2>
+    {!failed && !detail && <p role="status">Consultando obligación…</p>}
+    {failed && <p className="notice error" role="alert">No pudimos consultar el detalle. <Button type="button" variant="ghost" onClick={() => setRetry((value) => value + 1)}>Reintentar</Button></p>}
+    {detail && <>
+      <h3>{detail.title}</h3>
+      <p>{detail.counterpartyName} · {detail.kind === "RECEIVABLE" ? "Por cobrar" : "Por pagar"}</p>
+      <dl className="finance-summary">
+        <div><dt>Importe</dt><dd>{detail.amountMinor === null ? "Por confirmar" : formatARS(detail.amountMinor)}</dd></div>
+        <div><dt>Importe aplicado</dt><dd>{formatARS(detail.settledMinor)}</dd></div>
+        <div><dt>Saldo</dt><dd>{detail.balanceMinor === null ? "Por confirmar" : formatARS(detail.balanceMinor)}</dd></div>
+        <div><dt>Vencimiento</dt><dd>{detail.dueDate ?? "Sin fecha"}</dd></div>
+      </dl>
+      {detail.note && <p>{detail.note}</p>}
+      <h3>Operaciones aplicadas</h3>
+      {detail.payments.length === 0 ? <p>La obligación todavía no tiene operaciones aplicadas.</p> : <ul className="finance-cash-movements">
+        {detail.payments.map((item) => <li key={item.id}><span>{formatInstant(item.createdAt)}</span><strong>{formatARS(item.amountMinor)}</strong></li>)}
+      </ul>}
+    </>}
+    <Button type="button" variant="secondary" onClick={onDismiss}>Cerrar detalle</Button>
+  </ModalSurface>;
 }
 
 /* ─────────────────────────── CORRECCIONES ──────────────────────────── */
@@ -572,34 +638,49 @@ function CorrectionsPanel({ can, onChange, onError, dirty, token }: PanelProps) 
 /* ──────────────────────────── S33 UNKNOWN ──────────────────────────── */
 
 function UnknownPanel({ can, onError }: { can: (capability: string) => boolean; onError: (error: unknown) => void }) {
+  const context = useStaffAccess()?.context;
   const [operationId, setOperationId] = useState(() => {
     if (typeof window === "undefined") return "";
     return window.sessionStorage.getItem("yk-h05-last-attempt") ?? "";
   });
   const [attempt, setAttempt] = useState<AttemptView | null>(null);
   const [evidence, setEvidence] = useState("");
-  const [verdict, setVerdict] = useState<"SUCCEEDED" | "PROVEN_FAILED">("SUCCEEDED");
+  const [verdict, setVerdict] = useState<"" | "SUCCEEDED" | "PROVEN_FAILED">("");
+  const [busy, setBusy] = useState(false);
+  const pending = useRef(false);
+
+  async function readAttempt(id: string) {
+    const result = await financeApi.operationStatus(id);
+    if (result.status === "SUCCEEDED" || result.status === "FAILED") {
+      releaseCheckoutAttempt(`${context?.businessId}:${context?.roleAssignmentId}`, id);
+    }
+    setAttempt(result);
+  }
 
   const query = async () => {
-    if (!operationId) { onError(new Error("Ingresá el identificador del intento original.")); return; }
-    try { setAttempt(await financeApi.operationStatus(operationId)); }
+    if (pending.current || !operationId.trim()) return;
+    pending.current = true;
+    setBusy(true);
+    try { await readAttempt(operationId.trim()); }
     catch (error) { onError(error); }
+    finally { pending.current = false; setBusy(false); }
   };
 
   const resolve = async () => {
-    if (!attempt) return;
-    // El response_body del checkout es { data, replayed }; el de un cobro
-    // directo es el snapshot de la operación de dinero.
-    const body = attempt.responseBody as { id?: string; data?: { moneyOperationId?: string; id?: string } } | null;
-    const moneyOperationId = body?.data?.moneyOperationId ?? body?.id ?? body?.data?.id;
+    if (pending.current || !attempt || !verdict) return;
+    // El intento de checkout guarda la referencia al cobro en los datos persistidos por el servidor.
+    const body = attempt.responseBody as { moneyOperationId?: string; id?: string; data?: { moneyOperationId?: string; id?: string } } | null;
+    const moneyOperationId = body?.moneyOperationId ?? body?.data?.moneyOperationId ?? body?.id ?? body?.data?.id;
     if (!moneyOperationId) { onError(new Error("El intento no expone una operación de dinero resoluble.")); return; }
-    const id = stableOperationId(`resolve-${operationId}`);
+    const key = `resolve-${attempt.operationId}`;
+    pending.current = true;
+    setBusy(true);
     try {
-      await financeApi.resolve(moneyOperationId, { outcome: verdict, evidenceReference: evidence }, id);
-      releaseOperationId(id);
-      window.sessionStorage.removeItem("yk-h05-last-attempt");
-      await query();
+      await financeApi.resolve(moneyOperationId, { outcome: verdict, evidenceReference: evidence }, stableOperationId(key));
+      releaseOperationId(key);
+      await readAttempt(attempt.operationId);
     } catch (error) { onError(error); }
+    finally { pending.current = false; setBusy(false); }
   };
 
   const semantic = useMemo(() => {
@@ -612,30 +693,31 @@ function UnknownPanel({ can, onError }: { can: (capability: string) => boolean; 
 
   return (
     <section className="finance-panel" data-testid="unknown-panel">
-      <h2>S33 · Cobro incierto</h2>
-      <p className="finance-hint">Consultá el resultado ORIGINAL por su operation_id. Esta consulta NO dispara un nuevo cobro.</p>
+      <h2>Consultar un cobro</h2>
+      <p className="finance-hint">Usá el identificador del intento para recuperar el resultado.</p>
       <div className="finance-form">
-        <label>Identificador del intento <input value={operationId} onChange={(event) => setOperationId(event.target.value)} placeholder="UUID del operation_id" /></label>
-        <button type="button" onClick={query}>Consultar resultado original</button>
+        <Field label="Identificador del intento" disabled={busy} value={operationId} onChange={(event) => {
+          setOperationId(event.target.value); setAttempt(null); setVerdict(""); setEvidence("");
+        }} />
+        <Button type="button" disabled={!operationId.trim() || busy} onClick={query}>Consultar resultado original</Button>
       </div>
       {attempt && <article className="finance-card" data-testid="attempt-card">
-        <header><strong>{semantic}</strong><span className="pill">intento conservado</span></header>
+        <header><strong>{semantic}</strong><StatusPill>Intento conservado</StatusPill></header>
         <dl>
-          <div><dt>Estado durable</dt><dd>{attempt.status}</dd></div>
-          <div><dt>Respuesta</dt><dd>{attempt.responseStatus ?? "—"}</dd></div>
-          <div><dt>Finalizado</dt><dd>{attempt.completedAt ?? "No"}</dd></div>
+          <div><dt>Finalizado</dt><dd>{attempt.completedAt ? formatInstant(attempt.completedAt) : "Aún pendiente"}</dd></div>
         </dl>
         {attempt.status !== "SUCCEEDED" && attempt.status !== "FAILED" && (
           <p className="incident" role="alert">No se asumió fallo por tiempo de espera. La resolución requiere evidencia.</p>
         )}
         {can("operations.resolve") && attempt.status !== "SUCCEEDED" && attempt.status !== "FAILED" && (
           <div className="finance-form">
-            <label>Resultado <select value={verdict} onChange={(event) => setVerdict(event.target.value as "SUCCEEDED" | "PROVEN_FAILED")}>
+            <Field label="Resultado"><select value={verdict} onChange={(event) => setVerdict(event.target.value as "" | "SUCCEEDED" | "PROVEN_FAILED")}>
+              <option value="">Elegí un resultado verificado</option>
               <option value="SUCCEEDED">Confirmado con evidencia</option>
               <option value="PROVEN_FAILED">Fallo probado con evidencia</option>
-            </select></label>
-            <label>Evidencia <input value={evidence} onChange={(event) => setEvidence(event.target.value)} /></label>
-            <button type="button" onClick={resolve}>Resolver intento original</button>
+            </select></Field>
+            <Field label="Evidencia" maxLength={500} value={evidence} onChange={(event) => setEvidence(event.target.value)} />
+            <Button type="button" disabled={busy || !verdict || evidence.trim().length < 3} onClick={resolve}>Resolver intento original</Button>
           </div>
         )}
       </article>}

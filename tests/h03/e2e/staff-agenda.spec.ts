@@ -72,7 +72,7 @@ async function login(page: Page, email: string, password = "YoungKingz-E2E!26") 
   await page.getByLabel("Correo").fill(email);
   await page.getByLabel("Contraseña").fill(password);
   await page.getByRole("button", { name: "Ingresar" }).click();
-  await expect(page).toHaveURL(/\/team|\/agenda|\/account/);
+  await expect(page).toHaveURL(/\/(resumen|team|agenda|account)(\?|$)/);
 }
 
 const loginOwner = (page: Page) => login(page, ctx.email, ctx.password);
@@ -105,14 +105,15 @@ test("H03.U05 E2E-01 Owner entra a la agenda compartida y ve el filtro por profe
   await loginOwner(page);
   await page.goto("/agenda");
   await expect(page.getByRole("heading", { name: "Agenda" })).toBeVisible();
-  await expect(page.getByText("Turnos del negocio por profesional.")).toBeVisible();
+  await page.getByRole("button", { name: "Filtros de agenda" }).click();
   await expect(page.getByLabel("Filtro de profesional")).toBeVisible();
 });
 
 test("H03.U05 E2E-02 Recepción ve la agenda compartida con el filtro de estado NO_SHOW", async ({ page }) => {
   await loginReceptionist(page);
   await page.goto("/agenda");
-  await expect(page.getByRole("heading", { name: "Agenda" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^(Hoy|Agenda)$/ })).toBeVisible();
+  await page.getByRole("button", { name: "Filtros de agenda" }).click();
   await expect(page.getByLabel("Filtro de profesional")).toBeVisible();
   await expect(page.getByLabel("Filtro de estado")).toContainText("No se presentaron");
 });
@@ -121,7 +122,7 @@ test("H03.U05 E2E-03 Barbero entra a su agenda PROPIA: sin filtro por profesiona
   await loginBarber(page);
   await page.goto("/agenda");
   await expect(page.getByRole("heading", { name: "Agenda" })).toBeVisible();
-  await expect(page.getByText("Tus turnos del día.")).toBeVisible();
+  await page.getByRole("button", { name: "Filtros de agenda" }).click();
   await expect(page.getByLabel("Filtro de profesional")).toHaveCount(0);
 });
 
@@ -131,15 +132,19 @@ test("H03.U05 E2E-04 La agenda del barbero NO muestra reservas de otros profesio
 
   await loginBarber(page);
   await page.goto("/agenda");
+  await page.getByRole("button", { name: "Filtros de agenda" }).click();
   await page.getByLabel("Desde").fill(today);
   await page.getByLabel("Hasta").fill(today);
+  await page.getByRole("button", { name: "Ver turnos" }).click();
   await expect(page.getByText("Reserva De Otro")).toHaveCount(0);
 
   // El OWNER sí ve esa reserva en su agenda compartida.
   await loginOwner(page);
   await page.goto("/agenda");
+  await page.getByRole("button", { name: "Filtros de agenda" }).click();
   await page.getByLabel("Desde").fill(today);
   await page.getByLabel("Hasta").fill(today);
+  await page.getByRole("button", { name: "Ver turnos" }).click();
   await expect(page.getByText("Reserva De Otro")).toBeVisible();
 });
 
@@ -151,10 +156,12 @@ test("H03.U05 E2E-05 Recepción registra llegada y no-show sobre la agenda, con 
 
   await loginReceptionist(page);
   await page.goto("/agenda");
+  await page.getByRole("button", { name: "Filtros de agenda" }).click();
   await page.getByLabel("Desde").fill(yesterday);
   await page.getByLabel("Hasta").fill(yesterday);
+  await page.getByRole("button", { name: "Ver turnos" }).click();
 
-  await page.getByRole("button", { name: /Abrir reserva de Cliente E2E U05/ }).click();
+  await page.getByRole("button", { name: /Cliente E2E U05/ }).click();
   await expect(page.getByRole("heading", { name: "Cliente E2E U05" })).toBeVisible();
 
   // Llegada: no cambia el estado ni libera la allocation.
@@ -166,8 +173,8 @@ test("H03.U05 E2E-05 Recepción registra llegada y no-show sobre la agenda, con 
   expect(arrivalEvents[0]!.count).toBe(1);
 
   // No-show: estado terminal y allocation liberada.
-  await page.getByRole("button", { name: "Confirmar no-show" }).click();
-  await expect(page.getByRole("status")).toContainText("No-show confirmado");
+  await page.getByRole("button", { name: "Confirmar inasistencia" }).click();
+  await expect(page.getByRole("dialog").getByRole("status")).toContainText("Inasistencia confirmada");
   const afterNoShow = await ctx.db`select status, revision, no_show_at from booking.reservations where id=${reservationId}`;
   expect(afterNoShow[0]!.status).toBe("NO_SHOW");
   expect(afterNoShow[0]!.no_show_at).toBeTruthy();

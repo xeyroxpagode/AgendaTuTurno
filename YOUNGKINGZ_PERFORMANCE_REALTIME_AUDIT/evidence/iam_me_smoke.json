@@ -1,0 +1,40 @@
+{
+  "label": "IAM_ME_AUTH_SMOKE",
+  "url": "https://youngkingz-api-staging.onrender.com/v1/iam/me",
+  "startedAt": "2026-11-27T02:22:54.024Z",
+  "finishedAt": "2026-11-27T02:22:57.161Z",
+  "config": {
+    "samples": 1,
+    "concurrency": 1,
+    "timeoutMs": 90000,
+    "delayMs": 0,
+    "keepAlive": false,
+    "method": "GET"
+  },
+  "stats": {
+    "requested": 1,
+    "completed": 1,
+    "successes": 1,
+    "errors": 0,
+    "http4xx5xx": 0,
+    "medianMs": 3135.8,
+    "p95Ms": 3135.8,
+    "maxMs": 3135.8,
+    "ttfbMedianMs": 3134.6,
+    "ttfbP95Ms": 3134.6,
+    "connectMedianMs": 31.3,
+    "tlsMedianMs": 37,
+    "bytesMedian": 172
+  },
+  "rows": [
+    {
+      "status": 200,
+      "bytes": 172,
+      "connectMs": 31.3,
+      "tlsMs": 37,
+      "ttfbMs": 3134.6,
+      "totalMs": 3135.8,
+      "error": null
+    }
+  ]
+}

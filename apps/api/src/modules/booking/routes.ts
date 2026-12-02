@@ -21,6 +21,7 @@ import { reassignStaffReservation } from "./commands/reassign.js";
 import { getStaffReservationDetail, listStaffAgenda } from "./queries.js";
 import { issueQuote, verifyQuote } from "./domain/quote.js";
 import { resolveSlot } from "../availability/queries.js";
+import { addLocalDays, businessLocalDate } from "../availability/temporal.js";
 import { clientContactSnapshot, resolveClientIdentity } from "./security/client-principal.js";
 import { database } from "../../lib/runtime.js";
 import { rows, sql } from "../../lib/sql.js";
@@ -268,10 +269,22 @@ export async function registerBookingRoutes(app: FastifyInstance) {
   /* ─── PUBLIC: catálogo de servicios publicados por nombre (sin UUID manual) ─── */
   app.get("/v1/public/businesses/:businessId/catalog/services", async request => {
     const { businessId } = businessParam.parse(request.params);
-    const [business] = await rows<any>(sql`select id,status from business.businesses where id=${businessId}`);
+    const [business] = await rows<{ status: string; timezone: string; horizon: number | null }>(sql`
+      select b.status, b.timezone, policy.horizon_calendar_dates horizon
+      from business.businesses b
+      left join business.booking_policy_states state on state.business_id=b.id
+      left join business.booking_policy_versions policy on policy.business_id=b.id
+        and policy.id=state.current_version_id and policy.public_booking_enabled
+      where b.id=${businessId}`);
     if (!business || business.status !== "ACTIVE") throw new DomainError("BUSINESS_NOT_BOOKABLE", "Business is not bookable", 409);
-    const items = await rows<any>(sql`select s.id, s.name, v.price_minor "priceMinor", v.duration_minutes "durationMinutes", v.pre_buffer_minutes "preBufferMinutes", v.post_buffer_minutes "postBufferMinutes", v.conditions "conditions" from catalog.services s join catalog.service_terms_versions v on v.business_id=s.business_id and v.service_id=s.id and v.id=s.current_terms_version_id where s.business_id=${businessId} and s.lifecycle='ACTIVE' and s.publication='PUBLISHED' order by s.name`);
+    const items = await rows<any>(sql`select s.id, s.name, v.price_minor "priceMinor", v.duration_minutes "durationMinutes", v.pre_buffer_minutes "preBufferMinutes", v.post_buffer_minutes "postBufferMinutes", v.conditions "conditions" from catalog.services s join catalog.service_categories c on c.business_id=s.business_id and c.id=s.category_id and c.lifecycle='ACTIVE' join catalog.service_terms_versions v on v.business_id=s.business_id and v.service_id=s.id and v.id=s.current_terms_version_id where s.business_id=${businessId} and s.lifecycle='ACTIVE' and s.publication='PUBLISHED' order by s.name`);
+    const today = businessLocalDate(new Date(), business.timezone);
     return {
+      bookingWindow: business.horizon ? {
+        timezone: business.timezone,
+        firstDate: today,
+        lastDate: addLocalDays(today, business.horizon - 1),
+      } : null,
       services: items.map((i: any) => ({
         id: i.id,
         name: i.name,
@@ -289,11 +302,23 @@ export async function registerBookingRoutes(app: FastifyInstance) {
     const { businessId } = businessParam.parse(request.params);
     const [business] = await rows<any>(sql`select id,status from business.businesses where id=${businessId}`);
     if (!business || business.status !== "ACTIVE") throw new DomainError("BUSINESS_NOT_BOOKABLE", "Business is not bookable", 409);
-    const items = await rows<any>(sql`select distinct sm.id, p.first_name "firstName", p.last_name "last_name" from team.staff_members sm join iam.persons p on p.id=sm.person_id where sm.business_id=${businessId} and sm.employment_status='ACTIVE' and sm.access_status='ACTIVE' order by p.first_name, p.last_name`);
+    const items = await rows<{ id: string; firstName: string; lastName: string; serviceIds: string[] }>(sql`
+      select sm.id, p.first_name "firstName", p.last_name "lastName", array_agg(distinct service.id) "serviceIds"
+      from team.staff_members sm
+      join iam.persons p on p.id=sm.person_id
+      join team.staff_service_sets sets on sets.business_id=sm.business_id and sets.staff_member_id=sm.id
+      join team.staff_service_assignments assignment on assignment.business_id=sets.business_id and assignment.staff_service_set_id=sets.id
+      join catalog.services service on service.business_id=assignment.business_id and service.id=assignment.service_id
+        and service.lifecycle='ACTIVE' and service.publication='PUBLISHED' and service.current_terms_version_id is not null
+      join catalog.service_categories category on category.business_id=service.business_id and category.id=service.category_id and category.lifecycle='ACTIVE'
+      where sm.business_id=${businessId} and sm.employment_status='ACTIVE' and sm.access_status='ACTIVE'
+      group by sm.id, p.first_name, p.last_name
+      order by p.first_name, p.last_name, sm.id`);
     return {
-      professionals: items.map((i: any) => ({
+      professionals: items.map((i) => ({
         id: i.id,
-        name: [i.firstName, i.last_name].filter(Boolean).join(" ") || "Profesional",
+        name: [i.firstName, i.lastName].filter(Boolean).join(" ") || "Profesional",
+        serviceIds: i.serviceIds,
       })),
     };
   });

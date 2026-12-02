@@ -1,0 +1,301 @@
+{
+  "label": "DOMAIN_HEALTH_WARM",
+  "url": "https://agendatuturno.qd.je/health",
+  "startedAt": "2026-11-27T02:22:27.081Z",
+  "finishedAt": "2026-11-27T02:22:39.045Z",
+  "config": {
+    "samples": 30,
+    "concurrency": 1,
+    "timeoutMs": 90000,
+    "delayMs": 120,
+    "keepAlive": false,
+    "method": "GET"
+  },
+  "stats": {
+    "requested": 30,
+    "completed": 30,
+    "successes": 30,
+    "errors": 0,
+    "http4xx5xx": 0,
+    "medianMs": 207.6,
+    "p95Ms": 692.3,
+    "maxMs": 1211.1,
+    "ttfbMedianMs": 207.5,
+    "ttfbP95Ms": 692,
+    "connectMedianMs": 5.1,
+    "tlsMedianMs": 12.4,
+    "bytesMedian": 76
+  },
+  "rows": [
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 226.3,
+      "tlsMs": 235.9,
+      "ttfbMs": 436.6,
+      "totalMs": 437.5,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 5.5,
+      "tlsMs": 12.3,
+      "ttfbMs": 292.9,
+      "totalMs": 293.2,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 5.2,
+      "tlsMs": 12.1,
+      "ttfbMs": 209.9,
+      "totalMs": 210.2,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 6,
+      "tlsMs": 14.1,
+      "ttfbMs": 312.7,
+      "totalMs": 313.1,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 5,
+      "tlsMs": 18.7,
+      "ttfbMs": 217.6,
+      "totalMs": 218.3,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 4.3,
+      "tlsMs": 13.8,
+      "ttfbMs": 692,
+      "totalMs": 692.3,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 5.6,
+      "tlsMs": 12.8,
+      "ttfbMs": 207.1,
+      "totalMs": 207.4,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 4.8,
+      "tlsMs": 13.4,
+      "ttfbMs": 186.8,
+      "totalMs": 187.1,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 4.6,
+      "tlsMs": 11.4,
+      "ttfbMs": 205.6,
+      "totalMs": 205.9,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 5.4,
+      "tlsMs": 19.5,
+      "ttfbMs": 208.8,
+      "totalMs": 209.1,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 5.6,
+      "tlsMs": 19.5,
+      "ttfbMs": 213.2,
+      "totalMs": 213.4,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 4.7,
+      "tlsMs": 12.4,
+      "ttfbMs": 209.5,
+      "totalMs": 209.8,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 4.6,
+      "tlsMs": 18.3,
+      "ttfbMs": 266.2,
+      "totalMs": 266.3,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 6.8,
+      "tlsMs": 15.5,
+      "ttfbMs": 274,
+      "totalMs": 274.2,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 4.7,
+      "tlsMs": 11.3,
+      "ttfbMs": 207.5,
+      "totalMs": 207.6,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 5.3,
+      "tlsMs": 12,
+      "ttfbMs": 191.9,
+      "totalMs": 192.2,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 5.1,
+      "tlsMs": 12.1,
+      "ttfbMs": 188.7,
+      "totalMs": 189,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 12.2,
+      "tlsMs": 25,
+      "ttfbMs": 230.2,
+      "totalMs": 230.4,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 4.4,
+      "tlsMs": 10.4,
+      "ttfbMs": 207.6,
+      "totalMs": 207.8,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 5.2,
+      "tlsMs": 10.7,
+      "ttfbMs": 205.1,
+      "totalMs": 205.3,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 4.6,
+      "tlsMs": 11.2,
+      "ttfbMs": 206.5,
+      "totalMs": 206.7,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 4.8,
+      "tlsMs": 16.3,
+      "ttfbMs": 215.4,
+      "totalMs": 215.9,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 5.3,
+      "tlsMs": 15.9,
+      "ttfbMs": 193.2,
+      "totalMs": 193.6,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 4.7,
+      "tlsMs": 12.1,
+      "ttfbMs": 190.7,
+      "totalMs": 190.9,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 1013,
+      "tlsMs": 1018.6,
+      "ttfbMs": 1210.9,
+      "totalMs": 1211.1,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 7.7,
+      "tlsMs": 13.8,
+      "ttfbMs": 192.9,
+      "totalMs": 193.1,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 3.9,
+      "tlsMs": 10.4,
+      "ttfbMs": 188.9,
+      "totalMs": 189.1,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 4.9,
+      "tlsMs": 11.8,
+      "ttfbMs": 195.8,
+      "totalMs": 195.9,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 5.5,
+      "tlsMs": 10.5,
+      "ttfbMs": 186.2,
+      "totalMs": 186.4,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 76,
+      "connectMs": 4.9,
+      "tlsMs": 10.7,
+      "ttfbMs": 185.2,
+      "totalMs": 185.4,
+      "error": null
+    }
+  ]
+}
