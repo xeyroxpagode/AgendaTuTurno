@@ -40,8 +40,8 @@ export function BottomNavigation({ items, active, label, restoreHref }: {
         {items.map((item) => (
            <Link key={item.label} href={item.href} prefetch={false} data-nav-href={item.href} aria-label={item.label}
             className={item.action ? "bottom-navigation-action" : undefined}
-            data-selected={target === item.href}
-             aria-current={target === item.href ? "page" : undefined}
+             data-selected={target === item.href}
+              aria-current={target === item.href ? "page" : undefined}
             onNavigate={(event) => {
               if (item.action) return;
               event.preventDefault();
