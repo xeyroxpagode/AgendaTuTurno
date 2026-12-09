@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarDays, ChevronRight, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import { CalendarDays, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { useState } from "react";
-import { AgendaRow, Button, EmptyState, ErrorState, FilterControl, LoadingState, StatusPill, SuccessState } from "@youngkingz/ui";
+import { AgendaRow, Button, ErrorState, FilterControl, LoadingState, SuccessState } from "@youngkingz/ui";
 import { ModalSurface } from "@youngkingz/ui/interaction";
 import { DayRail } from "@/components/DayRail";
 import { BookingCalendar } from "@/features/booking/BookingControls";

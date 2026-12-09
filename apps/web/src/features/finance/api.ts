@@ -21,6 +21,7 @@ export type CashSnapshot = {
 
 export type SaleView = {
   id: string; status: string; source: string; totalMinor: number; settledMinor: number;
+  attendanceId?: string | null;
   balance: "PENDING" | "PARTIAL" | "SETTLED"; revision: number;
   createdAt: string; lines: Array<{ name: string; kind: string; quantity: number; unitPriceMinor: number; lineTotalMinor: number }>;
 };
@@ -56,8 +57,26 @@ export type AttemptView = {
   responseBody: unknown; errorCode: string | null; completedAt: string | null;
 };
 
+type FinanceCursor = { before?: string; beforeId?: string };
+function queryString(query: Record<string, string | number | undefined>) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) if (value !== undefined) params.set(key, String(value));
+  return params.size ? `?${params}` : "";
+}
+export async function readFinancePages<T>(load: (cursor: FinanceCursor) => Promise<T[]>, cursorOf: (item: T) => { before: string; beforeId: string }): Promise<T[]> {
+  const items: T[] = [];
+  let cursor: FinanceCursor = {};
+  while (true) {
+    const page = await load(cursor); items.push(...page);
+    if (page.length < 100) return items;
+    const next = cursorOf(page[page.length - 1]!);
+    if (next.before === cursor.before && next.beforeId === cursor.beforeId) throw Error("La lectura no pudo avanzar de página.");
+    cursor = next;
+  }
+}
+
 export const financeApi = {
-  cashSessions: () => api<Array<Omit<CashSnapshot, "movements" | "reason"> & { cashboxName: string; currentExpectedMinor: number }>>("/v1/cash/sessions"),
+  cashSessions: (query: FinanceCursor & { status?: "OPEN" | "CLOSED" | "ALL"; limit?: number } = {}) => api<Array<Omit<CashSnapshot, "movements" | "reason"> & { cashboxName: string; currentExpectedMinor: number }>>(`/v1/cash/sessions${queryString(query)}`),
   cashSnapshot: (id: string) => api<CashSnapshot>(`/v1/cash/sessions/${id}/snapshot`),
   openCash: (body: unknown, operationId: string) =>
     api<H05Result<CashSnapshot>>("/v1/cash/sessions", { method: "POST", body: JSON.stringify(body), operationId }),
@@ -66,7 +85,8 @@ export const financeApi = {
   cashMovement: (body: unknown, operationId: string) =>
     api<H05Result<CashSnapshot>>("/v1/cash/movements", { method: "POST", body: JSON.stringify(body), operationId }),
 
-  sales: () => api<Array<SaleView & { settledMinor: number }>>("/v1/sales?limit=100"),
+  sales: (query: FinanceCursor & { status?: string; balance?: string; attendanceId?: string } = {}) => api<Array<SaleView & { settledMinor: number }>>(`/v1/sales${queryString({ limit: 100, ...query })}`),
+  sale: (id: string) => api<SaleView>(`/v1/sales/${id}`),
   createSale: (body: unknown, operationId: string) =>
     api<H05Result<SaleView>>("/v1/sales", { method: "POST", body: JSON.stringify(body), operationId }),
   confirmSale: (id: string, body: unknown, operationId: string) =>
@@ -74,7 +94,7 @@ export const financeApi = {
   cancelSale: (id: string, body: unknown, operationId: string) =>
     api<H05Result<SaleView>>(`/v1/sales/${id}/cancel`, { method: "POST", body: JSON.stringify(body), operationId }),
 
-  checkouts: () => api<CheckoutView[]>("/v1/checkout?limit=100"),
+  checkouts: (query: FinanceCursor & { status?: string; saleId?: string } = {}) => api<CheckoutView[]>(`/v1/checkout${queryString({ limit: 100, ...query })}`),
   checkout: (body: CreateCheckoutInput, operationId: string) =>
     api<H05Result<CheckoutSnapshot>>("/v1/checkout", { method: "POST", body: JSON.stringify(body), operationId }),
   resumeCheckout: (id: string, body: unknown, operationId: string) =>
@@ -123,11 +143,14 @@ export function storedOperationId(key: string): string | null {
 export function releaseCheckoutAttempt(scope: string, operationId: string): void {
   const storage = window.sessionStorage;
   const prefix = `yk-h05-op:${scope}:checkout:`;
-  for (let index = 0; index < storage.length; index += 1) {
+  const durablePrefix = `ykz-c02-operation:${scope}:checkout:`;
+  for (let index = storage.length - 1; index >= 0; index -= 1) {
     const key = storage.key(index);
     if (key?.startsWith(prefix) && storage.getItem(key) === operationId) {
       storage.removeItem(key);
-      return;
+    } else if (key?.startsWith(durablePrefix)) {
+      try { if ((JSON.parse(storage.getItem(key) ?? "null") as { id?: string } | null)?.id === operationId) storage.removeItem(key); }
+      catch { /* No descartar un intento que no pudo identificarse. */ }
     }
   }
 }

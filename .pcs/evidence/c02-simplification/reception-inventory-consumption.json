@@ -1,0 +1,20 @@
+{
+  "date": "2026-12-04T16:08:32.920Z",
+  "checks": [
+    {
+      "name": "detalle-de-articulo-desde-raiz-recepcion",
+      "status": "verified"
+    },
+    {
+      "name": "consumo-declarado-desde-detalle-reception-ui-api-db",
+      "status": "verified",
+      "attendanceLinked": true,
+      "automaticSale": false
+    }
+  ],
+  "errors": [],
+  "limits": [
+    "Consumo sintético QA declarado, no inferido del tiempo",
+    "Sin movimiento financiero ni venta automática"
+  ]
+}

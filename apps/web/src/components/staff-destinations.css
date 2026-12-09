@@ -35,3 +35,11 @@
 @media (prefers-reduced-motion: reduce) {
   .staff-more .staff-more-groups a { transition: none; }
 }
+.reception-more{max-width:900px}
+.reception-more h1{font-size:26px;letter-spacing:-.025em;margin-bottom:24px}
+.reception-more ul{list-style:none;padding:0;margin:0;background:var(--panel);border-radius:20px;overflow:hidden}
+.reception-more nav a{justify-content:space-between;min-height:74px;padding:18px;font-size:15px;border-bottom:1px solid var(--line-subtle)}
+.reception-more nav li:last-child a{border-bottom:0}
+.reception-more details{margin-top:24px;font-size:13px;color:var(--muted)}
+.reception-more summary{min-height:44px;align-content:center;cursor:pointer}
+@media(min-width:1024px){.reception-more h1{font-size:32px}.reception-more nav a{min-height:82px}}

@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { EmptyState, ErrorState, LoadingState, StatusPill, SuccessState } from "@youngkingz/ui";
+import { ErrorState, LoadingState, StatusPill } from "@youngkingz/ui";
 import { ApiError } from "@/lib/api/client";
 import type { WeeklyScheduleWeek } from "@youngkingz/contracts";
 import { getMySchedule } from "./api";

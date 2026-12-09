@@ -4,9 +4,9 @@ import "./inventory.css";
 import { cloneElement, useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, Box, Check, ChevronRight, MoreHorizontal, PackagePlus, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Box, ChevronRight, MoreHorizontal, PackagePlus, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { ModalSurface } from "@youngkingz/ui/interaction";
-import { Button, EmptyState, ErrorState, LoadingState, StatusPill, SuccessState, UnknownState } from "@youngkingz/ui";
+import { Button, ErrorState, StatusPill, SuccessState, UnknownState } from "@youngkingz/ui";
 import { api, ApiError } from "@/lib/api/client";
 import { inventoryItemSchema, inventoryMovementSchema, inventoryValidationMessage, MAX_STOCK } from "@youngkingz/contracts";
 import { loadInventory, loadMovements, mutateInventory, operationStatus, type InventorySnapshot, type PendingInventoryOperation, type StockCount, type StockItem, type StockLocation, type StockMovement, type StockPosition } from "./api";
@@ -72,7 +72,7 @@ export function InventoryWorkspace({supplies=false,initialView='ROOT',initialIte
   const [loading,setLoading]=useState(true);const [error,setError]=useState('');const [message,setMessage]=useState('');const [offline,setOffline]=useState(false);
   const [view,setView]=useState<'ROOT'|'CATALOG'|'HISTORY'|'LOCATIONS'|'COUNTS'|'PEDIDOS'>(initialView);const [query,setQuery]=useState('');const [menu,setMenu]=useState(false);const [filters,setFilters]=useState(false);const [attentionOnly,setAttentionOnly]=useState(false);const [filterLocation,setFilterLocation]=useState('');const [useFilter,setUseFilter]=useState('ALL');
   const [selected,setSelected]=useState<StockItem|null>(null);const [flow,setFlow]=useState<Flow|null>(null);const [draft,setDraft]=useState<Draft|null>(null);const [dirty,setDirty]=useState(false);const [preview,setPreview]=useState(false);const [formError,setFormError]=useState('');const [busy,setBusy]=useState(false);const submitting=useRef(false);
-  const [createdItem,setCreatedItem]=useState<StockItem|null>(null);
+  const [_createdItem,setCreatedItem]=useState<StockItem|null>(null);
   const [pending,setPending]=useState<PendingInventoryOperation|null>(null);const [canReplay,setCanReplay]=useState(false);const [movement,setMovement]=useState<StockMovement|null>(null);const [count,setCount]=useState<StockCount|null>(null);const [editLocation,setEditLocation]=useState<StockLocation|null>(null);
   const [history,setHistory]=useState<StockMovement[]>([]);const [nextCursor,setNextCursor]=useState<string|null>(null);const [historySku,setHistorySku]=useState('');const [historyLoading,setHistoryLoading]=useState(false);
   const [attendances,setAttendances]=useState<AttendanceSummary[]>([]);
@@ -81,7 +81,7 @@ export function InventoryWorkspace({supplies=false,initialView='ROOT',initialIte
   const entryAttendanceId = params.get('attendance');
   const can=(c:string)=>context?.capabilities.includes(c)??false;const barber=context?.role==='BARBER';const canOperate=can('inventory.operate');const canManage=can('inventory.manage');const canAdjust=can('inventory.adjust');
   const operational = supplies || barber || (context?.role==='RECEPTIONIST'&&receptionPurpose==='INTERNAL');
-  const [consumptionReturn, setConsumptionReturn] = useState<string | null>(null);
+  const [_consumptionReturn, setConsumptionReturn] = useState<string | null>(null);
   const storageKey=context?`ykz-h04-draft:${context.businessId}:${context.staffMemberId}:${context.roleAssignmentId}`:'';const pendingKey=context?`ykz-h04-pending:${context.businessId}:${context.staffMemberId}`:'';
   const load=useCallback(async()=>{
     const [c,s]=await Promise.all([api<Context>('/v1/iam/context'),loadInventory()]);setContext(c);setData(s);setSelected(old=>old?s.items.find(i=>i.id===old.id)??null:null);return s;

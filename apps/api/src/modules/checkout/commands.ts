@@ -75,7 +75,11 @@ export async function createCheckout(actor: Actor, body: unknown, operationId: s
   requireCapability(actor, "checkout.create");
   const input = createCheckoutSchema.parse(body);
   assertExternalEvidence(input.components as MoneyComponent[]);
-  const checkoutId = randomUUID();
+  // El identificador del recurso se deriva del intento: la misma identidad y
+  // el mismo payload producen el mismo hash y devuelven el checkout ya
+  // persistido. Un checkoutId aleatorio aquí convertía un replay legítimo en
+  // IDEMPOTENCY_CONFLICT. Sigue siendo generado por el servidor.
+  const checkoutId = operationId;
   // Origen de verdad del sourceReference: servidor. El valor interno sólo
   // puede ser una referencia `order:<uuid-v4>`; nunca viene del request HTTP.
   const supplied = internal?.sourceReference;
@@ -170,27 +174,31 @@ export async function createCheckout(actor: Actor, body: unknown, operationId: s
     return { checkoutId, moneyOperationId, commitmentIds, status: nextStatus, totalMinor, confirmedMinor, operationId, moneyStatus };
   });
 
-  // S33: el estado durable del intento refleja el resultado REAL del cobro,
-  // no el éxito local del comando de checkout. Un cobro externo UNKNOWN no
-  // puede presentarse como SUCCEEDED por el solo hecho de que el checkout
-  // haya persistido sus hechos locales.
-  if (prepared.data.moneyStatus !== "SUCCEEDED") {
-    const durableStatus = prepared.data.moneyStatus === "UNKNOWN" ? "UNKNOWN" : "STARTED";
-    await database.client`
-      update system.operation_attempts
-         set status = ${durableStatus}, completed_at = null
-       where operation_id = ${operationId} and business_id = ${actor.businessId} and status = 'SUCCEEDED'`;
+  if (!prepared.replayed) {
+    // S33: el estado durable del intento refleja el resultado REAL del cobro,
+    // no el éxito local del comando de checkout. Un cobro externo UNKNOWN no
+    // puede presentarse como SUCCEEDED por el solo hecho de que el checkout
+    // haya persistido sus hechos locales.
+    if (prepared.data.moneyStatus !== "SUCCEEDED") {
+      const durableStatus = prepared.data.moneyStatus === "UNKNOWN" ? "UNKNOWN" : "STARTED";
+      await database.client`
+        update system.operation_attempts
+           set status = ${durableStatus}, completed_at = null
+         where operation_id = ${operationId} and business_id = ${actor.businessId} and status = 'SUCCEEDED'`;
+    }
+
+    // 4 · Entrega física: efecto POSTERIOR, pero SÓLO con cobertura monetaria.
+    // D16/F31: un checkout ordinario no se entrega si el dinero externo no fue
+    // confirmado. La reserva queda activa y el checkout permanece UNKNOWN para
+    // su recuperación por el mismo operation_id.
+    const moneyFullyConfirmed = prepared.data.moneyStatus === "SUCCEEDED" && prepared.data.confirmedMinor >= prepared.data.totalMinor;
+    if (input.deliver && moneyFullyConfirmed && prepared.data.commitmentIds.length) {
+      await attemptDelivery(actor, prepared.data.checkoutId, prepared.data.commitmentIds);
+    }
   }
 
-  // 4 · Entrega física: efecto POSTERIOR, pero SÓLO con cobertura monetaria.
-  // D16/F31: un checkout ordinario no se entrega si el dinero externo no fue
-  // confirmado. La reserva queda activa y el checkout permanece UNKNOWN para
-  // su recuperación por el mismo operation_id.
-  const moneyFullyConfirmed = prepared.data.moneyStatus === "SUCCEEDED" && prepared.data.confirmedMinor >= prepared.data.totalMinor;
-  if (input.deliver && moneyFullyConfirmed && prepared.data.commitmentIds.length) {
-    await attemptDelivery(actor, prepared.data.checkoutId, prepared.data.commitmentIds);
-  }
-
+  // Un replay no repite efectos posteriores: devuelve el estado actual del
+  // mismo recurso, nunca una segunda entrega ni una segunda transición.
   const snapshot = await database.client.begin(async (tx) => checkoutSnapshot(tx, actor.businessId, prepared.data.checkoutId));
   return { data: snapshot, replayed: prepared.replayed };
 }

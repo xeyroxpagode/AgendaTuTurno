@@ -13,19 +13,33 @@ const optionalNullableTrimmed = (maximum: number) => z.preprocess(
 );
 const expectedRevisionSchema = z.number().int().positive();
 
+const publicImage = z.preprocess(
+  (value) => typeof value === "string" && value.trim() === "" ? null : value,
+  z.string().trim().max(2000).refine((value) => value.startsWith("https://") || value.startsWith("/"), {
+    message: "Usá una URL HTTPS o una ruta interna"
+  }).nullable()
+);
+
 export const createProfessionalProfileSchema = z.object({
   staffMemberId: z.string().uuid(),
   professionalDisplayName: nullableTrimmed(80).optional(),
   bio: nullableTrimmed(500).optional(),
-  publicTitle: nullableTrimmed(80).optional()
+  publicTitle: nullableTrimmed(80).optional(),
+  photoUrl: publicImage.optional(),
+  workUrl: publicImage.optional(),
+  workLabel: nullableTrimmed(80).optional()
 }).strict();
 
 export const updateProfessionalProfileSchema = z.object({
   expectedRevision: expectedRevisionSchema,
   professionalDisplayName: optionalNullableTrimmed(80),
   bio: optionalNullableTrimmed(500),
-  publicTitle: optionalNullableTrimmed(80)
-}).strict().refine((value) => value.professionalDisplayName !== undefined || value.bio !== undefined || value.publicTitle !== undefined, {
+  publicTitle: optionalNullableTrimmed(80),
+  photoUrl: publicImage.optional(),
+  workUrl: publicImage.optional(),
+  workLabel: optionalNullableTrimmed(80)
+}).strict().refine((value) => value.professionalDisplayName !== undefined || value.bio !== undefined || value.publicTitle !== undefined
+  || value.photoUrl !== undefined || value.workUrl !== undefined || value.workLabel !== undefined, {
   message: "At least one professional presentation field is required"
 });
 

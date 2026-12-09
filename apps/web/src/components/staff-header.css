@@ -1,0 +1,14 @@
+.reception-staff-header{position:sticky;top:0;z-index:20;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px;min-height:56px;padding:env(safe-area-inset-top) 14px 0;background:var(--canvas);border-bottom:1px solid var(--line-subtle)}
+.reception-profile{display:flex;align-items:center;gap:9px;min-width:0;min-height:48px;justify-self:start;padding:0;border:0;border-radius:var(--radius-sm);background:transparent;color:var(--text);text-align:left}
+.reception-avatar{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;font-size:12px;font-weight:750;background:var(--raised);color:var(--accent-text)}
+.reception-profile>span:last-child{display:flex;flex-direction:column;min-width:0;gap:2px}
+.reception-profile strong,.reception-business strong{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.reception-profile small,.reception-business small{font-size:11px;line-height:14px;color:var(--ink-tertiary)}
+.reception-business{display:flex;flex-direction:column;align-items:center;min-width:0;max-width:160px;gap:2px}.reception-business strong{max-width:100%;font-size:14px}
+.reception-staff-header>.store-icon{justify-self:end}
+.staff-header-panel{width:min(480px,calc(100% - 24px));max-height:90dvh;padding:20px}
+.staff-header-panel>header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px}.staff-header-panel h2{font-size:20px;margin:0}
+.staff-header-panel nav{display:flex;flex-direction:column;margin-top:16px}.staff-header-panel nav>a{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:60px;border-bottom:1px solid var(--line-subtle)}
+.staff-header-panel nav>a>span{display:flex;flex-direction:column;gap:5px}.staff-header-panel nav small{font-size:12px;color:var(--muted)}
+.staff-shell[data-role=RECEPTIONIST] .staff-section-nav{display:none}
+@media(min-width:768px){.reception-staff-header{padding-inline:32px;min-height:68px}.reception-business{max-width:240px}.reception-profile strong{font-size:14px}}

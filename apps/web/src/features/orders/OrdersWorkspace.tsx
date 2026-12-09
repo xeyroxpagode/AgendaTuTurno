@@ -5,7 +5,10 @@ import "./orders.css";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api/client";
 import { formatARS, ordersApi, type OrderStatus, type OrderView } from "./api";
+import { ModalSurface } from "@youngkingz/ui/interaction";
+import { Button, Field } from "@youngkingz/ui";
 import { OrderPrimaryAction } from "./OrderPrimaryAction";
+import { X } from "lucide-react";
 
 type Context = { businessId: string; role: string; capabilities: string[] };
 
@@ -14,6 +17,52 @@ const statusLabel: Record<OrderStatus, string> = {
   REQUESTED: "Solicitado", CONFIRMED: "Confirmado", PREPARING: "En preparación",
   READY: "Listo para retiro", DELIVERED: "Entregado", REJECTED: "Rechazado", CANCELLED: "Cancelado"
 };
+
+function DeliverDialog({ open, onClose, onConfirm, _order, busy }: {
+  open: boolean; onClose: () => void; onConfirm: (data: { receiver: string; cashSessionId: string }) => void; _order: OrderView | null; busy: boolean;
+}) {
+  const [receiver, setReceiver] = useState("");
+  const [cashSessionId, setCashSessionId] = useState("");
+  return open && <ModalSurface labelId="ord-deliver-title" initialFocus="#ord-deliver-receiver" className="ord-deliver-dialog yk-sheet" onDismiss={onClose}>
+    <header><h2 id="ord-deliver-title" tabIndex={-1}>Registrar retiro</h2><button type="button" className="store-icon" aria-label="Cerrar" onClick={onClose}><X size={20} /></button></header>
+    <div className="ord-deliver-form">
+      <Field label="Nombre de quien retira" id="ord-deliver-receiver" required>
+        <input autoFocus value={receiver} onChange={(e) => setReceiver(e.target.value)} />
+      </Field>
+      <Field label="ID de la sesión de caja abierta" id="ord-deliver-cash" required>
+        <input value={cashSessionId} onChange={(e) => setCashSessionId(e.target.value)} />
+      </Field>
+      <div className="ord-deliver-actions">
+        <Button variant="ghost" onClick={onClose}>Cancelar</Button>
+        <Button onClick={() => {
+          if (!receiver.trim() || !cashSessionId.trim()) return;
+          onConfirm({ receiver: receiver.trim(), cashSessionId: cashSessionId.trim() });
+        }} disabled={busy}>Registrar retiro</Button>
+      </div>
+    </div>
+  </ModalSurface>;
+}
+
+function ReasonDialog({ open, onClose, onConfirm, title, _order, _busy }: {
+  open: boolean; onClose: () => void; onConfirm: (reason: string) => void; title: string; _order: OrderView | null; _busy: boolean;
+}) {
+  const [reason, setReason] = useState("");
+  return open && <ModalSurface labelId="ord-reason-title" initialFocus="#ord-reason-input" className="ord-reason-dialog yk-sheet" onDismiss={onClose}>
+    <header><h2 id="ord-reason-title" tabIndex={-1}>{title}</h2><button type="button" className="store-icon" aria-label="Cerrar" onClick={onClose}><X size={20} /></button></header>
+    <div className="ord-reason-form">
+      <Field label="Motivo" id="ord-reason-input" required>
+        <textarea autoFocus rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
+      </Field>
+      <div className="ord-reason-actions">
+        <Button variant="ghost" onClick={onClose}>Cancelar</Button>
+        <Button onClick={() => {
+          if (!reason.trim()) return;
+          onConfirm(reason.trim());
+        }}>Confirmar</Button>
+      </div>
+    </div>
+  </ModalSurface>;
+}
 
 /**
  * T065–T069 · Recorridos de Recepción y Owner, anclados bajo Inventario
@@ -30,6 +79,10 @@ export function OrdersWorkspace() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [audit, setAudit] = useState<Array<{ action: string; outcome: string; occurredAt: string; resourceId: string | null; changes: unknown }>>([]);
+  const [deliverOpen, setDeliverOpen] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [rejectOpen, setRejectOpen] = useState(false);
+  const busyState = busy || deliverOpen || cancelOpen || rejectOpen;
 
   const load = useCallback(async (filter: string) => {
     setLoading(true);
@@ -51,46 +104,80 @@ export function OrdersWorkspace() {
 
   useEffect(() => { void load(status); }, [load, status]);
 
-  async function act(action: "confirm" | "prepare" | "ready" | "deliver" | "cancel" | "reject") {
+  async function completeDeliver(data: { receiver: string; cashSessionId: string }) {
     if (!selected) return;
+    setDeliverOpen(false);
     setBusy(true);
     setNotice("");
     try {
-      if (action === "confirm") await ordersApi.confirm(selected.id, selected.revision);
-      if (action === "prepare") await ordersApi.prepare(selected.id, selected.revision);
-      if (action === "ready") {
-        await ordersApi.ready(selected.id, selected.revision, selected.lines.map((line) => ({
-          sku: line.sku, quantity: line.confirmedQuantity ?? line.quantity
-        })));
-      }
-      if (action === "deliver") {
-        const name = window.prompt("Nombre de quien retira:", "") ?? "";
-        if (!name.trim()) throw new Error("El receptor es obligatorio.");
-        const cashSessionId = window.prompt("ID de la sesión de caja abierta:", "") ?? "";
-        if (!cashSessionId.trim()) throw new Error("La sesión de caja es obligatoria para el cobro presencial.");
-        const total = selected.totalConfirmedMinor ?? selected.totalRequestedMinor;
-        await ordersApi.deliver(selected.id, {
-          expectedRevision: selected.revision,
-          receiver: { kind: "CUSTOMER", name: name.trim(), verificationMethod: "DOCUMENT" },
-          // El frontend sólo conoce el importe y el medio: servidor deriva
-          // `sourceReference` y decide `reuseCommitments` (CORR-04).
-          components: [{ method: "CASH", amountMinor: total, outcome: "CONFIRMED" }],
-          cashSessionId: cashSessionId.trim()
-        });
-      }
-      if (action === "cancel") {
-        const reason = window.prompt("Motivo de la cancelación:", "") ?? "";
-        await ordersApi.cancel(selected.id, selected.revision, reason);
-      }
-      if (action === "reject") {
-        const reason = window.prompt("Motivo del rechazo:", "") ?? "";
-        await ordersApi.reject(selected.id, selected.revision, reason);
-      }
+      const total = selected.totalConfirmedMinor ?? selected.totalRequestedMinor;
+      await ordersApi.deliver(selected.id, {
+        expectedRevision: selected.revision,
+        receiver: { kind: "CUSTOMER", name: data.receiver, verificationMethod: "DOCUMENT" },
+        components: [{ method: "CASH", amountMinor: total, outcome: "CONFIRMED" }],
+        cashSessionId: data.cashSessionId
+      });
+      setNotice("Retiro registrado.");
+      await load(status);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No se pudo completar el retiro.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function completeReason(action: "cancel" | "reject", reason: string) {
+    if (!selected) return;
+    setCancelOpen(false);
+    setRejectOpen(false);
+    setBusy(true);
+    setNotice("");
+    try {
+      if (action === "cancel") await ordersApi.cancel(selected.id, selected.revision, reason);
+      if (action === "reject") await ordersApi.reject(selected.id, selected.revision, reason);
       setNotice("Operación registrada.");
       await load(status);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo completar la operación.");
     } finally {
+      setBusy(false);
+    }
+  }
+
+  function act(action: "confirm" | "prepare" | "ready" | "deliver" | "cancel" | "reject") {
+    if (!selected) return;
+    setBusy(true);
+    setNotice("");
+    try {
+      if (action === "confirm") {
+        ordersApi.confirm(selected.id, selected.revision).then(() => {
+          setNotice("Pedido confirmado.");
+          return load(status);
+        }).catch((cause) => setError(cause instanceof Error ? cause.message : "No se pudo confirmar el pedido.")).finally(() => setBusy(false));
+      } else if (action === "prepare") {
+        ordersApi.prepare(selected.id, selected.revision).then(() => {
+          setNotice("Preparación iniciada.");
+          return load(status);
+        }).catch((cause) => setError(cause instanceof Error ? cause.message : "No se pudo iniciar la preparación.")).finally(() => setBusy(false));
+      } else if (action === "ready") {
+        ordersApi.ready(selected.id, selected.revision, selected.lines.map((line) => ({
+          sku: line.sku, quantity: line.confirmedQuantity ?? line.quantity
+        }))).then(() => {
+          setNotice("Listo para retiro.");
+          return load(status);
+        }).catch((cause) => setError(cause instanceof Error ? cause.message : "No se pudo marcar como listo.")).finally(() => setBusy(false));
+      } else if (action === "deliver") {
+        setDeliverOpen(true);
+        setBusy(false);
+      } else if (action === "cancel") {
+        setCancelOpen(true);
+        setBusy(false);
+      } else if (action === "reject") {
+        setRejectOpen(true);
+        setBusy(false);
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No se pudo completar la operación.");
       setBusy(false);
     }
   }
@@ -172,14 +259,14 @@ export function OrdersWorkspace() {
               status={selected.status}
               role={context?.role}
               capabilities={context?.capabilities}
-              busy={busy}
+              busy={busyState}
               onAction={primaryAction}
             />
             <div className="ord-secondary">
               {context?.capabilities.includes("orders.cancel") && !["DELIVERED", "CANCELLED"].includes(selected.status) &&
-                <button className="button" disabled={busy} onClick={() => void act("cancel")}>Cancelar</button>}
+                <button className="button" disabled={busyState} onClick={() => void act("cancel")}>Cancelar</button>}
               {context?.capabilities.includes("orders.reject") && selected.status === "REQUESTED" &&
-                <button className="button" disabled={busy} onClick={() => void act("reject")}>Rechazar</button>}
+                <button className="button" disabled={busyState} onClick={() => void act("reject")}>Rechazar</button>}
               <button className="button" onClick={() => void showHistory()}>Historial y incidencias</button>
             </div>
             {audit.length > 0 && (
@@ -193,6 +280,10 @@ export function OrdersWorkspace() {
           </article>
         )}
       </div>
+
+      {deliverOpen && <DeliverDialog open={deliverOpen} onClose={() => setDeliverOpen(false)} onConfirm={completeDeliver} _order={selected} busy={busyState} />}
+      {cancelOpen && <ReasonDialog open={cancelOpen} onClose={() => setCancelOpen(false)} onConfirm={(r) => completeReason("cancel", r)} title="Cancelar pedido" _order={selected} _busy={busyState} />}
+      {rejectOpen && <ReasonDialog open={rejectOpen} onClose={() => setRejectOpen(false)} onConfirm={(r) => completeReason("reject", r)} title="Rechazar pedido" _order={selected} _busy={busyState} />}
     </section>
   );
 }

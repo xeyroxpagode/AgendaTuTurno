@@ -10,6 +10,7 @@ import {
 import { api, ApiError } from "@/lib/api/client";
 import { createClient } from "@/lib/supabase/client";
 import { BottomNavigation } from "./BottomNavigation";
+import { StaffHeader } from "./StaffHeader";
 import { matchesRoute, roleName, staffLinks, staffRoots, type StaffAccess, type StaffContext } from "./staff-navigation";
 
 const AccessContext = createContext<StaffAccess | null>(null);
@@ -159,7 +160,7 @@ function StaffSurface({ access, pathname, children }: { access: StaffAccess; pat
     const direction = rootIndex > previous ? 1 : -1;
     const motion = element.animate(
       [{ transform: `translateX(${direction * 32}px)`, opacity: .72 }, { transform: "translateX(0)", opacity: 1 }],
-      { duration: 650, easing: "cubic-bezier(.22,.8,.25,1)" },
+      { duration: 250, easing: "cubic-bezier(.22,.8,.25,1)" },
     );
     return () => motion.cancel();
   }, [rootIndex]);
@@ -215,7 +216,7 @@ function StaffSurface({ access, pathname, children }: { access: StaffAccess; pat
           onNavigate={(event) => {
             if (link.href === pathname) return;
             event.preventDefault();
-            router.push(restoreHref(link.href), { scroll: false });
+            router.replace(restoreHref(link.href), { scroll: false });
           }}
           className={root?.href === link.href ? "active" : undefined}
           aria-current={root?.href === link.href ? "page" : undefined}>{link.icon}<span>{link.label}</span></Link>)}
@@ -223,12 +224,12 @@ function StaffSurface({ access, pathname, children }: { access: StaffAccess; pat
       <div className="sidebar-foot"><StaffLogout /></div>
     </aside>
     <main className="shell-main">
-      <header className="topbar">
+      {access.context.role === "RECEPTIONIST" ? <StaffHeader access={access} /> : <header className="topbar">
         {access.contextCount > 1
           ? <Link href="/context" prefetch={false} className="context-chip"><span className="context-dot" />{roleName(access.context.role)}<span className="context-change">Cambiar función</span></Link>
           : <span className="context-chip"><span className="context-dot" />{roleName(access.context.role)}</span>}
-      </header>
-      {(root?.group === "team" || root?.group === "agenda") && related.length > 1 && <nav className="staff-section-nav yk-segments" aria-label={`Secciones de ${root.label}`}>
+      </header>}
+      {access.context.role !== "RECEPTIONIST" && (root?.group === "team" || root?.group === "agenda") && related.length > 1 && <nav className="staff-section-nav yk-segments" aria-label={`Secciones de ${root.label}`}>
         {related.map((link) => <Link href={link.href} key={link.href} prefetch={false} aria-current={current?.href === link.href ? "page" : undefined}>{link.label}</Link>)}
       </nav>}
       <div ref={contentRef} id="staff-content" tabIndex={-1} className="staff-route" onPointerDown={beginSwipe} onPointerMove={moveSwipe}

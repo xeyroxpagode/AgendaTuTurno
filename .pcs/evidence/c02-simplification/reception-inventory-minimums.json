@@ -1,0 +1,24 @@
+{
+  "date": "2026-12-04T16:03:03.341Z",
+  "checks": [
+    {
+      "name": "criticidad-backend-global-y-por-ubicacion-en-finalidades-mixtas",
+      "status": "verified",
+      "skus": [
+        "C02MINLOWMX96A91F",
+        "C02MINSUFMX96A91F",
+        "C02MINLOCMX96A91F"
+      ]
+    }
+  ],
+  "errors": [],
+  "fixtures": {
+    "skuLow": "C02MINLOWMX96A91F",
+    "skuOk": "C02MINSUFMX96A91F",
+    "skuLoc": "C02MINLOCMX96A91F"
+  },
+  "limits": [
+    "Datos QA sintéticos creados por API Owner autenticada",
+    "Una sola ubicación con mínimo local"
+  ]
+}

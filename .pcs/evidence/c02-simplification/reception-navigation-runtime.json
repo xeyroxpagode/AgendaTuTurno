@@ -1,0 +1,36 @@
+{
+  "date": "2026-12-03T23:34:23.792Z",
+  "checks": [
+    {
+      "name": "agenda-raiz-recepcion",
+      "status": "observed"
+    },
+    {
+      "name": "mas-raiz-cuatro-destinos",
+      "status": "observed",
+      "destinos": [
+        "Clientes",
+        "Servicios",
+        "Cursos",
+        "Mi cuenta"
+      ]
+    },
+    {
+      "name": "mas-clientes-alta-y-reserva-contextual",
+      "status": "verified",
+      "identityNotReentered": true,
+      "contactoNoPedido": true
+    },
+    {
+      "name": "retorno-caja-desde-agenda",
+      "status": "observed"
+    },
+    {
+      "name": "retorno-inventario-desde-agenda",
+      "status": "observed"
+    }
+  ],
+  "errors": [],
+  "qaFixture": "C02 Cliente QA mx86ystr",
+  "limitation": "Emulado, no dispositivo físico"
+}

@@ -1,0 +1,25 @@
+{
+  "date": "2026-12-04T04:34:51.302Z",
+  "checks": [
+    {
+      "name": "replay-aceptado-incierto-bloquea-nueva-revision-con-lista-atrasada",
+      "status": "verified",
+      "postCount": 2,
+      "acceptedCheckoutCount": 1,
+      "confirmedMinor": 0
+    },
+    {
+      "name": "fixture-incierto-resuelto-con-autoridad-y-evidencia-qa",
+      "status": "verified",
+      "attempt": "FAILED",
+      "money": "PROVEN_FAILED",
+      "checkout": "FAILED"
+    }
+  ],
+  "errors": [],
+  "limits": [
+    "Tarjeta QA sintetica; no red bancaria ni terminal real",
+    "Lista atrasada inyectada para aislar bloqueo local",
+    "No certifica permisos de cierre sin apertura"
+  ]
+}

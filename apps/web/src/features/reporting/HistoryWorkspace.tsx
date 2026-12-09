@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Button, Field } from "@youngkingz/ui";
+import { Button, ErrorState, Field } from "@youngkingz/ui";
 import {
   reportingApi, validatePeriod,
   type Block, type HistoryResponse, type ReportingQuery,
@@ -140,10 +140,8 @@ export function HistoryWorkspace({ finance = false }: { finance?: boolean }) {
         </Button>
       </form>
 
-      {periodError && <p className="report-validation" role="alert">{periodError}</p>}
-      {failure?.state === "DENIED" && (
-        <p className="report-validation" role="alert">[{failure.code}] {failure.message}</p>
-      )}
+      {periodError && <ErrorState title="Error de período" message={periodError} />}
+      {failure?.state === "DENIED" && <ErrorState title="Acceso denegado" message={`[${failure.code}] ${failure.message}`} />}
 
       <HistoryTable response={response} link={link} failureBlock={failureBlock}
         onCursor={(next) => setQuery({ cursor: next })}

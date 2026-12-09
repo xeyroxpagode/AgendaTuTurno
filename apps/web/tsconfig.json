@@ -35,7 +35,9 @@
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts",
     ".next/c02-close/types/**/*.ts",
-    ".next/c02-close/dev/types/**/*.ts"
+    ".next/c02-close/dev/types/**/*.ts",
+    ".next/c02-simplification-build/types/**/*.ts",
+    ".next/c02-simplification-build/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

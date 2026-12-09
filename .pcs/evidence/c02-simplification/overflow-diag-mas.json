@@ -1,0 +1,42 @@
+{
+  "320": {
+    "width": 320,
+    "scroll": 320,
+    "overflow": []
+  },
+  "360": {
+    "width": 360,
+    "scroll": 360,
+    "overflow": []
+  },
+  "390": {
+    "width": 390,
+    "scroll": 390,
+    "overflow": []
+  },
+  "430": {
+    "width": 430,
+    "scroll": 430,
+    "overflow": []
+  },
+  "768": {
+    "width": 768,
+    "scroll": 768,
+    "overflow": []
+  },
+  "1024": {
+    "width": 1024,
+    "scroll": 1024,
+    "overflow": []
+  },
+  "1280": {
+    "width": 1280,
+    "scroll": 1280,
+    "overflow": []
+  },
+  "1440": {
+    "width": 1440,
+    "scroll": 1440,
+    "overflow": []
+  }
+}

@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, Check, ChevronLeft, ChevronRight, Clock3, CalendarCheck, Scissors, UserRound } from "lucide-react";
+import { ArrowLeft, ChevronRight, CalendarCheck } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Button, EmptyState, Field } from "@youngkingz/ui";
+import { BookingStep, Button, EmptyState, Field } from "@youngkingz/ui";
 import { QuantityStepper } from "@youngkingz/ui/interaction";
 import { ApiError } from "@/lib/api/client";
 import { createClient } from "@/lib/supabase/client";
 import { clientApi } from "@/features/client-auth/api";
 import { ordersApi, type PublicProduct } from "@/features/orders/api";
+import { BookingChoice as Choice, BookingReviewRow as ReviewRow, BookingAvailability as Availability } from "@/features/booking/BookingControls";
 import "./client-store.css";
 import {
   businessHref, formatPrice, localClock, publicStore, type BookingWindow, type GuestOperation, type Preference,
@@ -356,7 +357,9 @@ export function BookingFlow({ businessId, serviceId, professionalId, resume, ser
         aria-label={`Paso ${steps.indexOf(step) + 1} de ${bookingStepCount}`}>{steps.indexOf(step) + 1} / {bookingStepCount}</span>}
     </header>
     {step !== "result" && <div className="booking-progress-track" aria-hidden="true">
-      {steps.slice(0, bookingStepCount).map((stage, index) => <span key={stage} data-current={index <= steps.indexOf(step)} />)}
+      {steps.slice(0, bookingStepCount).map((stage, index) => (
+        <BookingStep key={stage} step={index + 1} total={bookingStepCount} label={titles[stage]} completed={index < steps.indexOf(step)} active={index === steps.indexOf(step)} />
+      ))}
     </div>}
 
     <section key={step} ref={stage} data-direction={direction} className="booking-stage" aria-labelledby="booking-heading">
@@ -462,116 +465,4 @@ export function BookingFlow({ businessId, serviceId, professionalId, resume, ser
       </Button>
     </div>}
   </main>;
-}
-
-function Choice({ label, detail, end, selected, onSelect, disabled }: {
-  label: string; detail?: string; end?: string; selected: boolean; onSelect: () => void; disabled?: boolean;
-}) {
-  const Icon = end ? Scissors : UserRound;
-  return <button className="booking-choice" type="button" aria-pressed={selected} disabled={disabled} onClick={onSelect}>
-    <Icon size={20} aria-hidden="true" />
-    <span><strong>{label}</strong>{detail && <small>{detail}</small>}</span>
-    {end && <span className="booking-choice-price">{end}</span>}
-    <span className="booking-check" aria-hidden="true">{selected && <Check size={14} />}</span>
-  </button>;
-}
-
-function ReviewRow({ step, label, value, disabled, onEdit }: { step: Step; label: string; value: string; disabled: boolean; onEdit: (step: Step) => void }) {
-  return <div className="booking-review-row">
-    <div><span>{label}</span><strong>{value}</strong></div>
-    <Button type="button" variant="ghost" disabled={disabled} onClick={() => onEdit(step)} data-review-step={step} aria-label={`Editar ${label.toLowerCase()}`}>Editar</Button>
-  </div>;
-}
-
-function Availability({ businessId, draft, bookingWindow, onDate, onSlot }: {
-  businessId: string; draft: Draft; bookingWindow?: BookingWindow;
-  onDate: (date: string) => void; onSlot: (slot: Slot, timezone: string) => void;
-}) {
-  const [slots, setSlots] = useState<Slot[] | null>(null);
-  const [timezone, setTimezone] = useState(draft.timezone);
-  const [error, setError] = useState("");
-  const [invalidDate, setInvalidDate] = useState(false);
-  const [bounds, setBounds] = useState({ firstDate: bookingWindow?.firstDate, lastDate: bookingWindow?.lastDate });
-  const [retry, setRetry] = useState(0);
-  const { date, professional, serviceIds } = draft;
-  const now = new Date();
-  const today = bounds.firstDate ?? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-
-  useEffect(() => {
-    setSlots(null);
-    setError("");
-    setInvalidDate(false);
-    if (!date || !serviceIds.length) return;
-    const controller = new AbortController();
-    void publicStore.availability(businessId, serviceIds, preference(professional), date, controller.signal).then(
-      (response) => {
-        if (controller.signal.aborted) return;
-        setTimezone(response.business.timezone);
-        setSlots(response.days.find((day) => day.date === date)?.slots ?? []);
-      },
-      (error: unknown) => {
-        if (controller.signal.aborted) return;
-        if (error instanceof ApiError && error.code === "OUTSIDE_BOOKING_HORIZON") {
-          const details = error.details as { firstDate?: string; lastDate?: string } | undefined;
-          if (details?.firstDate && details.lastDate) setBounds({ firstDate: details.firstDate, lastDate: details.lastDate });
-          setInvalidDate(true);
-          setError("Elegí una fecha dentro del período de reservas de la barbería.");
-        } else {
-          setError(errorMessage(error, "No pudimos cargar los horarios."));
-        }
-      },
-    );
-    return () => controller.abort();
-  }, [businessId, date, serviceIds, professional, retry]);
-
-  return <div className="booking-availability">
-    <BookingCalendar today={today} lastDate={bounds.lastDate} date={date} onDate={onDate} />
-    {!date && <p className="muted">Elegí una fecha para consultar los horarios.</p>}
-    {date && !slots && !error && <p role="status">Buscando horarios…</p>}
-    {error && <div className="notice error" role="alert">{error} {!invalidDate && <Button type="button" variant="ghost" onClick={() => setRetry((count) => count + 1)}>Reintentar</Button>}</div>}
-    {slots?.length === 0 && <EmptyState title="Sin horarios disponibles" detail="Elegí otra fecha o probá con otro profesional." />}
-    {Boolean(slots?.length) && <div className="booking-slots" role="group" aria-label="Horarios disponibles">
-      {slots?.map((slot) => <button key={slot.start} type="button" aria-pressed={draft.slot?.start === slot.start} onClick={() => onSlot(slot, timezone)}>
-        <Clock3 size={15} aria-hidden="true" />{localClock(slot.start, timezone)}
-      </button>)}
-    </div>}
-  </div>;
-}
-
-function BookingCalendar({ today, lastDate, date, onDate }: { today: string; lastDate?: string; date: string; onDate: (date: string) => void }) {
-  const [month, setMonth] = useState((date || today).slice(0, 7));
-  const [year, monthNumber] = month.split("-").map(Number);
-  const start = new Date(Date.UTC(year!, monthNumber! - 1, 1));
-  const padding = (start.getUTCDay() + 6) % 7;
-  const dayCount = new Date(Date.UTC(year!, monthNumber!, 0)).getUTCDate();
-  const monthLabel = new Intl.DateTimeFormat("es-AR", { month: "long", year: "numeric", timeZone: "UTC" }).format(start);
-  const dayLabel = new Intl.DateTimeFormat("es-AR", { dateStyle: "full", timeZone: "UTC" });
-  function shift(amount: number) {
-    setMonth(new Date(Date.UTC(year!, monthNumber! - 1 + amount, 1)).toISOString().slice(0, 7));
-  }
-  return <div className="booking-calendar">
-    <div className="booking-calendar-header">
-      <button className="store-icon" type="button" aria-label="Mes anterior" disabled={month <= today.slice(0, 7)} onClick={() => shift(-1)}><ChevronLeft size={18} /></button>
-      <strong aria-live="polite">{monthLabel}</strong>
-      <button className="store-icon" type="button" aria-label="Mes siguiente" disabled={Boolean(lastDate && month >= lastDate.slice(0, 7))} onClick={() => shift(1)}><ChevronRight size={18} /></button>
-    </div>
-    <div className="booking-calendar-days" role="group" aria-label={`Fechas de ${monthLabel}`}>
-      {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((day) => <span key={day} aria-hidden="true">{day}</span>)}
-      {Array.from({ length: padding }, (_, index) => <i key={`pad-${index}`} aria-hidden="true" />)}
-      {Array.from({ length: dayCount }, (_, index) => {
-        const day = index + 1;
-        const value = `${month}-${String(day).padStart(2, "0")}`;
-        return <button key={value} type="button" aria-label={dayLabel.format(new Date(`${value}T12:00:00Z`))}
-          aria-pressed={date === value} disabled={value < today || Boolean(lastDate && value > lastDate)} onClick={() => onDate(value)}>{day}</button>;
-      })}
-    </div>
-    <details className="booking-calendar-jump">
-      <summary>Ir a una fecha</summary>
-      <Field label="Fecha" type="date" min={today} max={lastDate} value={date} onChange={(event) => {
-        const value = event.target.value;
-        if (value) setMonth(value.slice(0, 7));
-        onDate(value);
-      }} />
-    </details>
-  </div>;
 }

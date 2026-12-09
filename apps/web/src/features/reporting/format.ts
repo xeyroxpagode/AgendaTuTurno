@@ -50,7 +50,7 @@ export function stateLabel(state: ReadState): string {
   const labels: Record<ReadState, string> = {
     LOADING: "Cargando",
     SUCCESS: "Correcto",
-    ZERO: "Cero real",
+    ZERO: "Sin importes",
     EMPTY: "Sin registros",
     NOT_APPLICABLE: "No aplicable",
     NOT_CONFIGURED: "Sin configurar",

@@ -54,7 +54,7 @@ for (const profile of profiles) {
           longtasks: window.__p01?.longtasks || []
         };
       }).catch(() => null);
-      out.runs.push({ profile: profile.name, path: p, sample: i + 1, wallMs: Date.now() - t0, error: err, ...(data || {}) });
+      out.runs.push({ profile: profile.name, path: p, sample: i + 1, wallMs: Date.now() - t0, error: err, ...data });
       console.log(`${profile.name} ${p} #${i + 1} ttfb=${data?.ttfbMs} load=${data?.loadMs} lcp=${data?.lcpMs} res=${data?.resources} err=${err ? 'yes' : 'no'}`);
       await page.close();
     }

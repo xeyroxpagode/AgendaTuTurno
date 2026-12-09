@@ -6,20 +6,25 @@ import type { Actor } from "../iam/authorization.js";
 import { audit, executeOperation, type Tx } from "../system/operations.js";
 import { sameProfessionalPresentation } from "./domain.js";
 
-type ProfileRow = { id: string; staffMemberId: string; status: "ACTIVE" | "INACTIVE"; professionalDisplayName: string | null; bio: string | null; publicTitle: string | null; revision: number | string };
+type ProfileRow = {
+  id: string; staffMemberId: string; status: "ACTIVE" | "INACTIVE";
+  professionalDisplayName: string | null; bio: string | null; publicTitle: string | null;
+  photoUrl: string | null; workUrl: string | null; workLabel: string | null;
+  revision: number | string;
+};
 
 function stale(profile: ProfileRow, expectedRevision: number) {
   if (Number(profile.revision) !== expectedRevision) throw new DomainError("STALE_REVISION", "Professional Profile revision is stale", 409);
 }
 
 async function lockProfile(tx: Tx, actor: Actor, professionalProfileId: string): Promise<ProfileRow> {
-  const [profile] = await tx`select id,staff_member_id "staffMemberId",status::text status,professional_display_name "professionalDisplayName",bio,public_title "publicTitle",revision from team.professional_profiles where business_id=${actor.businessId} and id=${professionalProfileId} for update` as unknown as ProfileRow[];
+  const [profile] = await tx`select id,staff_member_id "staffMemberId",status::text status,professional_display_name "professionalDisplayName",bio,public_title "publicTitle",photo_url "photoUrl",work_url "workUrl",work_label "workLabel",revision from team.professional_profiles where business_id=${actor.businessId} and id=${professionalProfileId} for update` as unknown as ProfileRow[];
   if (!profile) throw new DomainError("NOT_FOUND", "Professional Profile not found", 404);
   return profile;
 }
 
 async function lockMyProfile(tx: Tx, actor: Actor): Promise<ProfileRow> {
-  const [profile] = await tx`select id,staff_member_id "staffMemberId",status::text status,professional_display_name "professionalDisplayName",bio,public_title "publicTitle",revision from team.professional_profiles where business_id=${actor.businessId} and staff_member_id=${actor.staffMemberId} for update` as unknown as ProfileRow[];
+  const [profile] = await tx`select id,staff_member_id "staffMemberId",status::text status,professional_display_name "professionalDisplayName",bio,public_title "publicTitle",photo_url "photoUrl",work_url "workUrl",work_label "workLabel",revision from team.professional_profiles where business_id=${actor.businessId} and staff_member_id=${actor.staffMemberId} for update` as unknown as ProfileRow[];
   if (!profile) throw new DomainError("NOT_FOUND", "Professional Profile not found", 404);
   return profile;
 }
@@ -32,22 +37,25 @@ export async function createProfessionalProfile(actor: Actor, raw: unknown, oper
     if (staff.employmentStatus !== "ACTIVE") throw new DomainError("PROFESSIONAL_STAFF_NOT_ACTIVE", "Professional Profile requires active Staff", 409);
     const existing = await tx`select id from team.professional_profiles where business_id=${actor.businessId} and staff_member_id=${input.staffMemberId}`;
     if (existing.length) throw new DomainError("PROFESSIONAL_PROFILE_EXISTS", "Staff member already has a Professional Profile", 409);
-    const [profile] = await tx`insert into team.professional_profiles(business_id,staff_member_id,professional_display_name,bio,public_title)
-      values (${actor.businessId},${input.staffMemberId},${input.professionalDisplayName ?? null},${input.bio ?? null},${input.publicTitle ?? null})
+    const [profile] = await tx`insert into team.professional_profiles(business_id,staff_member_id,professional_display_name,bio,public_title,photo_url,work_url,work_label)
+      values (${actor.businessId},${input.staffMemberId},${input.professionalDisplayName ?? null},${input.bio ?? null},${input.publicTitle ?? null},${input.photoUrl ?? null},${input.workUrl ?? null},${input.workLabel ?? null})
       returning id,status::text status,revision` as unknown as {id:string;status:"ACTIVE";revision:number|string}[];
     await audit(tx,{actor,operationId,action:"professionals.profile.created",capability:"professionals.create",resourceType:"PROFESSIONAL_PROFILE",resourceId:profile!.id,changes:{staffMemberId:input.staffMemberId}});
     return { professionalProfileId: profile!.id, staffMemberId: input.staffMemberId, status: profile!.status, revision: Number(profile!.revision), changed: true };
   });
 }
 
-async function updatePresentation(input: { actor: Actor; operationId: string; profile: ProfileRow; tx: Tx; values: { professionalDisplayName?: string|null; bio?: string|null; publicTitle?: string|null }; capability: string }) {
+async function updatePresentation(input: { actor: Actor; operationId: string; profile: ProfileRow; tx: Tx; values: { professionalDisplayName?: string|null; bio?: string|null; publicTitle?: string|null; photoUrl?: string|null; workUrl?: string|null; workLabel?: string|null }; capability: string }) {
   const next = {
     professionalDisplayName: input.values.professionalDisplayName === undefined ? input.profile.professionalDisplayName : input.values.professionalDisplayName,
     bio: input.values.bio === undefined ? input.profile.bio : input.values.bio,
-    publicTitle: input.values.publicTitle === undefined ? input.profile.publicTitle : input.values.publicTitle
+    publicTitle: input.values.publicTitle === undefined ? input.profile.publicTitle : input.values.publicTitle,
+    photoUrl: input.values.photoUrl === undefined ? input.profile.photoUrl ?? null : input.values.photoUrl,
+    workUrl: input.values.workUrl === undefined ? input.profile.workUrl ?? null : input.values.workUrl,
+    workLabel: input.values.workLabel === undefined ? input.profile.workLabel ?? null : input.values.workLabel
   };
   if (sameProfessionalPresentation(input.profile,next)) return { professionalProfileId: input.profile.id, revision: Number(input.profile.revision), changed: false };
-  const [updated] = await input.tx`update team.professional_profiles set professional_display_name=${next.professionalDisplayName},bio=${next.bio},public_title=${next.publicTitle},revision=revision+1,updated_at=now() where id=${input.profile.id} returning revision` as unknown as {revision:number|string}[];
+  const [updated] = await input.tx`update team.professional_profiles set professional_display_name=${next.professionalDisplayName},bio=${next.bio},public_title=${next.publicTitle},photo_url=${next.photoUrl},work_url=${next.workUrl},work_label=${next.workLabel},revision=revision+1,updated_at=now() where id=${input.profile.id} returning revision` as unknown as {revision:number|string}[];
   await audit(input.tx,{actor:input.actor,operationId:input.operationId,action:"professionals.profile.updated",capability:input.capability,resourceType:"PROFESSIONAL_PROFILE",resourceId:input.profile.id,changes:{fields:Object.keys(input.values).filter((key)=>input.values[key as keyof typeof input.values]!==undefined)}});
   return { professionalProfileId: input.profile.id, revision: Number(updated!.revision), changed: true };
 }
@@ -56,7 +64,7 @@ export async function updateProfessionalProfile(actor: Actor, professionalProfil
   const input = updateProfessionalProfileSchema.parse(raw);
   return executeOperation({operationId,command:"professionals.profile.update",actor,payload:{professionalProfileId,...input}},async(tx)=>{
     const profile=await lockProfile(tx,actor,professionalProfileId);stale(profile,input.expectedRevision);
-    return updatePresentation({actor,operationId,profile,tx,values:{professionalDisplayName:input.professionalDisplayName,bio:input.bio,publicTitle:input.publicTitle},capability:"professionals.update"});
+    return updatePresentation({actor,operationId,profile,tx,values:{professionalDisplayName:input.professionalDisplayName,bio:input.bio,publicTitle:input.publicTitle,photoUrl:input.photoUrl,workUrl:input.workUrl,workLabel:input.workLabel},capability:"professionals.update"});
   });
 }
 

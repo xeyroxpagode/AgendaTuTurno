@@ -3,7 +3,7 @@
 import { ChevronRight, Plus, Receipt, Wallet, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Button, EmptyState, ErrorState, Field, LoadingState, PendingState, RecoveryState, SelectionRow, StatusPill, SuccessState, UnknownState } from "@youngkingz/ui";
+import { Button, ErrorState, Field, LoadingState, PendingState, RecoveryState, StatusPill, SuccessState, UnknownState } from "@youngkingz/ui";
 import { ModalSurface, QuantityStepper } from "@youngkingz/ui/interaction";
 import { useStaffAccess } from "@/components/AppShell";
 import { loadInventory, type InventorySnapshot } from "@/features/inventory/api";

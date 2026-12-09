@@ -142,7 +142,7 @@ describe("H03.U06 · IAM con sesiones reales (proveedor local)", () => {
 
     // Puede solicitar una ausencia para cualquier profesional del Business.
     const requested = await api("POST", "/v1/absences", accessToken, {
-      staffMemberId: seed.barberStaff, localDate: "2026-12-02", startMinute: 60, endMinute: 120, reason: "Solicitud del Owner"
+      staffMemberId: seed.barberStaff, localDate: "2026-12-16", startMinute: 60, endMinute: 120, reason: "Solicitud del Owner"
     });
     expect(requested.status).toBe(200);
     expect(requested.body?.status).toBe("PENDING");

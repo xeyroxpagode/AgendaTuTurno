@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createCheckoutSchema, type CheckoutSnapshot, type CreateCheckoutInput } from "@youngkingz/contracts/checkout";
 import { sumConfirmedAmounts } from "@youngkingz/contracts/money";
-import { Button, DisabledState, EmptyState, ErrorState, Field, LoadingState, PaymentMethodSelector, PaymentSummary, SegmentedControl, StaleState, StatusPill, Summary, ValidationState } from "@youngkingz/ui";
+import { Button, DisabledState, ErrorState, Field, LoadingState, PaymentMethodSelector, PaymentSummary, StatusPill, Summary, ValidationState } from "@youngkingz/ui";
 import { ModalSurface } from "@youngkingz/ui/interaction";
 import { useStaffAccess } from "@/components/AppShell";
 import { ApiError } from "@/lib/api/client";

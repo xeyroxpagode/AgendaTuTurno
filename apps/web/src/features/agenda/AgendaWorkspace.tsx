@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ChevronRight, Search, SlidersHorizontal, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Button, EmptyState, EntityRow, ErrorState, Field, LoadingState, StatusPill, SuccessState } from "@youngkingz/ui";
+import { Button, EmptyState, EntityRow, ErrorState, LoadingState, StatusPill, SuccessState } from "@youngkingz/ui";
 import { ModalSurface } from "@youngkingz/ui/interaction";
 import { ApiError } from "@/lib/api/client";
 import { useStaffAccess } from "@/components/AppShell";
@@ -22,7 +22,7 @@ import "./agenda.css";
 type DateRange = { from: string; to: string };
 
 const DAY_MS = 86_400_000;
-const shortDay = new Intl.DateTimeFormat("es-AR", { day: "numeric", month: "short" });
+const _shortDay = new Intl.DateTimeFormat("es-AR", { day: "numeric", month: "short" });
 
 function todayLocal(): string {
   const now = new Date();

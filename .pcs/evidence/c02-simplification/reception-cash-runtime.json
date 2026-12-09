@@ -1,0 +1,33 @@
+{
+  "date": "2026-12-04T04:05:26.684Z",
+  "checks": [
+    {
+      "name": "caja-qa-nueva-apertura-egreso-ui-api-db",
+      "status": "verified",
+      "expenseRows": 1
+    },
+    {
+      "name": "atencion-a-venta-a-cobro-mixto-ui-api-db",
+      "status": "verified",
+      "cashOnlyDelta": true,
+      "bankTransferAffectsCash": false,
+      "saleCountForAttendance": 1
+    },
+    {
+      "name": "arqueo-cierre-qa-ui-api-db",
+      "status": "verified",
+      "differenceMinor": 0
+    },
+    {
+      "name": "inventario-productos-insumos-sin-retorno-a-cuenta",
+      "status": "observed"
+    }
+  ],
+  "errors": [],
+  "fixture": "Caja QA creada por este recorrido; cerrada con diferencia cero",
+  "limitations": [
+    "Emulado, no teléfono físico",
+    "Pago y evidencia bancaria sintéticos de QA, sin red bancaria real",
+    "No certifica timeout financiero ni devolución ni stock físico"
+  ]
+}

@@ -25,3 +25,10 @@ logs/
 # beside it.
 /.plugins/
 /.opencode-skills/
+
+# PAW + PCS: temporales y secretos; el contexto curado sí se versiona.
+/.tmp/
+/.pcs/sessions/logs/
+*.credential
+*.secret
+credentials.json

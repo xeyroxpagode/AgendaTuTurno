@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { EmptyState, ErrorState, Field, FilterControl, LoadingState, StatusPill, Summary } from "@youngkingz/ui";
+import { EmptyState, ErrorState, LoadingState, StatusPill, Summary } from "@youngkingz/ui";
 import { ApiError, api } from "@/lib/api/client";
 import { getCategories, getServices, type Category, type ServiceSummary } from "./api";
 

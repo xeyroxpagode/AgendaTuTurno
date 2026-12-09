@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Button, DetailGroup, EmptyState, ErrorState, Field, LoadingState, PendingState, StatusPill, Summary, ValidationState } from "@youngkingz/ui";
+import { Button, EmptyState, ErrorState, Field, LoadingState, SegmentedControl, StatusPill, Summary } from "@youngkingz/ui";
 import { ModalSurface } from "@youngkingz/ui/interaction";
 import { useStaffAccess } from "@/components/AppShell";
 import { useDirtyGuard } from "@/features/catalog/useDirtyGuard";
@@ -104,14 +104,23 @@ export function FinanceWorkspace({ initialView = "CAJA", embedded = false }: { i
         <span className="sr-only" data-testid="finance-role">{context?.role}</span>
       </header>
 
-      {context?.role === "RECEPTIONIST" ? <Link className="button ghost" href="/caja">Volver a Caja</Link> : <nav className="yk-segments finance-tabs" aria-label="Secciones financieras">
-        {nav.map((item) => (
-          <button key={item} type="button" className={view === item ? "active" : ""}
-            aria-current={view === item ? "page" : undefined} onClick={() => changeView(item)}>
-            {VIEW_LABEL[item]}
-          </button>
-        ))}
-      </nav>}</>}
+      {context?.role === "RECEPTIONIST" ? (
+        <Link className="button ghost" href="/caja">Volver a Caja</Link>
+      ) : (
+        <>
+          <SegmentedControl mode="tabs" label="Secciones financieras" value={view} onValueChange={(value) => changeView(value as FinanceView)} options={nav.map((item) => ({ value: item, label: VIEW_LABEL[item], panelId: `finance-panel-${item}` }))} activation="automatic" />
+          {nav.map((item) => (
+            <div key={item} role="tabpanel" id={`finance-panel-${item}`} aria-labelledby={`finance-panel-${item}-tab`} hidden={view !== item} tabIndex={view === item ? 0 : -1}>
+              {item === "CAJA" && <CashPanel can={can} onChange={reportSuccess} onError={reportError} dirty={setDirty} token={reloadToken} />}
+              {item === "VENTAS" && <SalesPanel can={can} onChange={reportSuccess} onError={reportError} dirty={setDirty} token={reloadToken} />}
+              {item === "COBRO" && <CheckoutPanel can={can} onChange={reportSuccess} onError={reportError} onUnconfirmed={reportUnconfirmed} onConsult={consultAttempt} dirty={setDirty} token={reloadToken} />}
+              {item === "OBLIGACIONES" && <ObligationsPanel can={can} onChange={reportSuccess} onError={reportError} dirty={setDirty} token={reloadToken} />}
+              {item === "CORRECCIONES" && <CorrectionsPanel can={can} onChange={reportSuccess} onError={reportError} dirty={setDirty} token={reloadToken} />}
+              {item === "S33" && <UnknownPanel can={can} onError={reportError} />}
+            </div>
+          ))}
+        </>
+      )}</>}
 
       <div className={`finance-status ${status.kind}`} role="status" aria-live="polite" data-testid="finance-status">
         {status.kind !== "idle" && <span>{status.message}</span>}
@@ -121,13 +130,6 @@ export function FinanceWorkspace({ initialView = "CAJA", embedded = false }: { i
           </Button>
         )}
       </div>
-
-      {view === "CAJA" && <CashPanel can={can} onChange={reportSuccess} onError={reportError} dirty={setDirty} token={reloadToken} />}
-      {view === "VENTAS" && <SalesPanel can={can} onChange={reportSuccess} onError={reportError} dirty={setDirty} token={reloadToken} />}
-      {view === "COBRO" && <CheckoutPanel can={can} onChange={reportSuccess} onError={reportError} onUnconfirmed={reportUnconfirmed} onConsult={consultAttempt} dirty={setDirty} token={reloadToken} />}
-      {view === "OBLIGACIONES" && <ObligationsPanel can={can} onChange={reportSuccess} onError={reportError} dirty={setDirty} token={reloadToken} />}
-      {view === "CORRECCIONES" && <CorrectionsPanel can={can} onChange={reportSuccess} onError={reportError} dirty={setDirty} token={reloadToken} />}
-      {view === "S33" && <UnknownPanel can={can} onError={reportError} />}
     </div>
   );
 }

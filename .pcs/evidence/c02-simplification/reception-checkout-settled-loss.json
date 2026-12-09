@@ -1,0 +1,17 @@
+{
+  "date": "2026-12-04T14:58:09.179Z",
+  "checks": [
+    {
+      "name": "respuesta-perdida-cobro-completo-consulta-recupera-sin-segundo-post",
+      "status": "verified",
+      "postCount": 1,
+      "checkoutCount": 1,
+      "confirmed": 2500000
+    }
+  ],
+  "errors": [],
+  "limits": [
+    "Transferencia y evidencia sintéticas de QA, sin red bancaria",
+    "Recuperación en la misma sesión sin recarga de la hoja"
+  ]
+}

@@ -1,0 +1,19 @@
+.booking-direct{display:flex;flex-direction:column;gap:20px;width:100%;max-width:640px;margin-inline:auto;min-width:0;padding:20px}
+.booking-direct-header{display:flex;align-items:center;gap:10px}
+.booking-direct-header h2{margin:0;flex:1;font-size:20px;letter-spacing:-.025em}
+.booking-direct-ticket{background:var(--panel);border-radius:var(--radius-lg);overflow:hidden}
+.booking-direct-ticket .booking-review-row{border-radius:0;background:transparent;margin:0;padding:18px;border:0;border-bottom:1px solid var(--line-subtle)}
+.booking-direct-when{position:relative;display:flex;flex-direction:column;gap:8px;padding:22px 18px;border-bottom:1px solid var(--line-subtle)}
+.booking-direct-when>span,.booking-direct-total>span{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.booking-direct-when>strong{font-size:16px;padding-right:60px}
+.booking-direct-when>b{font-size:30px;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.booking-direct-when>button{position:absolute;top:12px;right:8px}
+.booking-direct-total{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px 18px}
+.booking-direct-total strong{font-size:26px;font-variant-numeric:tabular-nums}
+.booking-direct-client{display:grid;gap:14px}
+.booking-direct-client .booking-choice{min-height:56px}
+.booking-direct-client details summary{padding-block:12px;color:var(--accent-text);cursor:pointer}
+.booking-direct-products{display:grid;gap:0}.booking-product-row{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:64px;padding:10px 0;border-bottom:1px solid var(--line-subtle)}.booking-product-row>span{display:flex;flex-direction:column;gap:5px;min-width:0;font-size:14px}.booking-product-row small{font-size:12px;color:var(--muted)}
+.booking-direct-footer{position:sticky;bottom:0;z-index:2;background:var(--canvas);padding-block:12px;padding-bottom:max(12px,env(safe-area-inset-bottom));margin-top:auto}
+.booking-direct-footer>button{width:100%;min-height:48px}
+@media(min-width:1024px){.booking-direct{padding:28px;gap:24px}.booking-direct-footer{position:static}}

@@ -258,7 +258,7 @@ export async function registerBookingRoutes(app: FastifyInstance) {
 
   app.get("/v1/public/booking-businesses", async () => ({
     businesses: await rows<{ id: string; name: string }>(sql`
-      select b.id, b.display_name name
+      select b.id, b.display_name name, b.tagline, b.cover_url "coverUrl", b.location_label "location", b.public_phone "phone", b.public_whatsapp "whatsapp", b.public_instagram "instagram"
       from business.businesses b
       join business.booking_policy_states ps on ps.business_id=b.id
       join business.booking_policy_versions v on v.business_id=b.id and v.id=ps.current_version_id
@@ -302,23 +302,30 @@ export async function registerBookingRoutes(app: FastifyInstance) {
     const { businessId } = businessParam.parse(request.params);
     const [business] = await rows<any>(sql`select id,status from business.businesses where id=${businessId}`);
     if (!business || business.status !== "ACTIVE") throw new DomainError("BUSINESS_NOT_BOOKABLE", "Business is not bookable", 409);
-    const items = await rows<{ id: string; firstName: string; lastName: string; serviceIds: string[] }>(sql`
-      select sm.id, p.first_name "firstName", p.last_name "lastName", array_agg(distinct service.id) "serviceIds"
+    const items = await rows<{ id: string; firstName: string; lastName: string; serviceIds: string[]; publicTitle: string | null; bio: string | null; photoUrl: string | null; workUrl: string | null; workLabel: string | null }>(sql`
+      select sm.id, p.first_name "firstName", p.last_name "lastName", array_agg(distinct service.id) "serviceIds",
+        pp.public_title "publicTitle", pp.bio, pp.photo_url "photoUrl", pp.work_url "workUrl", pp.work_label "workLabel"
       from team.staff_members sm
       join iam.persons p on p.id=sm.person_id
+      left join team.professional_profiles pp on pp.business_id=sm.business_id and pp.staff_member_id=sm.id and pp.status='ACTIVE'
       join team.staff_service_sets sets on sets.business_id=sm.business_id and sets.staff_member_id=sm.id
       join team.staff_service_assignments assignment on assignment.business_id=sets.business_id and assignment.staff_service_set_id=sets.id
       join catalog.services service on service.business_id=assignment.business_id and service.id=assignment.service_id
         and service.lifecycle='ACTIVE' and service.publication='PUBLISHED' and service.current_terms_version_id is not null
       join catalog.service_categories category on category.business_id=service.business_id and category.id=service.category_id and category.lifecycle='ACTIVE'
       where sm.business_id=${businessId} and sm.employment_status='ACTIVE' and sm.access_status='ACTIVE'
-      group by sm.id, p.first_name, p.last_name
+      group by sm.id, p.first_name, p.last_name, pp.public_title, pp.bio, pp.photo_url, pp.work_url, pp.work_label
       order by p.first_name, p.last_name, sm.id`);
     return {
       professionals: items.map((i) => ({
         id: i.id,
         name: [i.firstName, i.lastName].filter(Boolean).join(" ") || "Profesional",
         serviceIds: i.serviceIds,
+        publicTitle: i.publicTitle,
+        bio: i.bio,
+        photoUrl: i.photoUrl,
+        workUrl: i.workUrl,
+        workLabel: i.workLabel,
       })),
     };
   });

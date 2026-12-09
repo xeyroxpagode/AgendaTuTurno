@@ -1,0 +1,16 @@
+{
+  "date": "2026-12-04T16:00:13.463Z",
+  "checks": [
+    {
+      "name": "varios-intentos-durables-listados-y-recuperados-segun-eleccion",
+      "status": "verified",
+      "postCount": 2,
+      "checkoutCount": 2
+    }
+  ],
+  "errors": [],
+  "limits": [
+    "Transferencias y evidencias sintéticas de QA",
+    "Respuestas perdidas inyectadas; sin red bancaria"
+  ]
+}

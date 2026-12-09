@@ -1,0 +1,29 @@
+{
+  "project": "AgendaTuTurno",
+  "root": "C:\\Users\\thega\\Desktop\\YoungKingZ-H09-Implementation",
+  "initializedAt": "2026-12-03",
+  "system": "PAW + PCS",
+  "decisions": [
+    {
+      "id": "CES-AUTH-001",
+      "title": "Contrato CES Campaña 01 V1.0 ratificado, autoridad y alcance íntegros",
+      "status": "aprobada",
+      "authority": "Actor A — autorización explícita del 2026-12-07",
+      "path": "../design/ces-campaign-01.md"
+    },
+    {
+      "id": "REC-D001",
+      "title": "Fidelity First y autoridad de C02-RECOVERY V3.0",
+      "status": "aprobada",
+      "authority": "Actor A — contrato explícito de esta sesión",
+      "path": "REC-D001-fidelity-first.md"
+    },
+    {
+      "id": "REC-D002",
+      "title": "Correcciones vinculantes con procedencia Hex y contrato actual",
+      "status": "aprobada",
+      "authority": "Actor A — solo instrucciones explícitas; propuestas técnicas diferenciadas",
+      "path": "REC-D002-feedback-binding.md"
+    }
+  ]
+}

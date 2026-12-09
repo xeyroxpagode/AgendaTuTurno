@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-07",
+  "project": "AgendaTuTurno",
+  "root": "C:\\Users\\thega\\Desktop\\YoungKingZ-H09-Implementation",
+  "branch": "feature/h09-global-reporting-implementation",
+  "initialHead": "85db6012eb250eab6f73325a80c7ac68d0832361",
+  "ledger": ".pcs/design/c02-recovery-ledger.md",
+  "activeGate": "S-G01",
+  "gates": { "REC-G01": "PASS", "REC-G02": "PASS", "REC-G03": "REVIEW_REQUIRED", "REC-G04": "REVIEW_REQUIRED", "REC-G05": "REVIEW_REQUIRED", "REC-G06": "REVIEW_REQUIRED" },
+  "preexistingBackup": ".tmp/c02-recovery/preexisting/",
+  "backupScope": ["apps/web/src/app/globals.css", "supabase/config.toml"],
+  "backupLimitation": "Copia local ignorada; no backup externo ni restauración automática. No aplicar parches sobre cambios posteriores sin comparar.",
+  "media": "Ambas fuentes Hex localizadas; transcripciones y 166 muestras procesadas. No escucha WAV ni reproducción continua.",
+  "applicationChanges": "Reception sustituida en Agenda/Caja/Inventario/Más; reserva contextual y selectores compartidos Client; atención vinculada; navegación/tinta; lecturas Staff/agenda/clientes y cursores financieros ISO exactos. Verificados checkout404+replay original, parcial respuesta perdida+reload+consulta+nuevo saldo, cobro total con respuesta perdida, reanudación contextual tras recarga y replay incierto bloqueado, múltiples intentos durables, mínimos mixtos/globales, consumo profundo vinculado, Productos intención en reserva y venta desde atención, apertura/egreso recovery, borradores, ingreso e historial. 100 unit tests, 126 H05 en base QA vigente, types/lint focalizados y builds API/Web exitosos. Lectura para cierre sin abrir autorizada. No extender otros POV antes del gate Reception.",
+  "physicalDevice": "PHYSICAL_DEVICE_NOT_TESTED",
+  "next": "Tercera crítica externa recibida: octavo hallazgo P1 cerrado; S-G01/S-G09 R1_REQUIRED por P2. Corregidos contradicción documental de cash.close y sincronización checkout.confirmed_minor al resolver dinero, con regresión f46 ampliada. Pendiente ejecutar QA con PostgreSQL/GoTrue (no disponibles tras reinicio), cerrar P2 restantes y obtener aceptación humana. No C03 ni publicación.",
+  "handoff": ".pcs/sessions/HANDOFF_C02_RECOVERY.md"
+}

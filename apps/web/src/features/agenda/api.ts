@@ -18,6 +18,9 @@ export type AgendaItem = {
   serviceNames: string[];
   arrivedAt: string | null;
   noShowAt: string | null;
+  attendanceKnown?: boolean;
+  attendanceId?: string | null;
+  attendanceStatus?: string | null;
 };
 export type AgendaCourse = { id: string; staffMemberId: string; startsAt: string; endsAt: string; localDate: string; title: string };
 export type AgendaDetail = {
@@ -28,6 +31,7 @@ export type AgendaDetail = {
     customerName: string | null; noShowAt: string | null; cancelledAt: string | null;
     contact: { name: string | null; phone: string | null; email: string | null };
     serviceNames: string[]; arrivedAt: string | null;
+    attendanceKnown?: boolean; attendanceId?: string | null; attendanceStatus?: string | null;
   };
   items: Array<{ position: number; serviceId: string; serviceName: string; durationMinutes: number; priceMinor: number; currency: string }>;
   events: Array<{ sequence: number; eventType: string; principalType: string; actorAccountId: string | null; occurredAt: string; beforeRevision: number | null; afterRevision: number | null; changes: Record<string, unknown>; reasonCode: string | null }>;
@@ -63,9 +67,9 @@ export const createAgendaReservation = (body: {
   professionalPreference: { type: "ANY" } | { type: "SPECIFIC"; staffMemberId: string };
   contact: { name: string; phone: string; email?: string };
   reason?: string;
-}) => api<{ reservationId: string; status: string; startsAt: string; endsAt: string; staffMemberId: string; commercialTotalMinor: number }>("/v1/staff/bookings", {
+}, operationId = crypto.randomUUID()) => api<{ reservationId: string; status: string; startsAt: string; endsAt: string; staffMemberId: string; commercialTotalMinor: number }>("/v1/staff/bookings", {
   method: "POST",
-  operationId: crypto.randomUUID(),
+  operationId,
   body: JSON.stringify(body),
 });
 

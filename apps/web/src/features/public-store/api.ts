@@ -2,11 +2,29 @@ import { ApiError } from "@/lib/api/client";
 
 const base = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:4100";
 
-export type PublicBusiness = { id: string; name: string };
 export type PublicService = {
   id: string; name: string; priceMinor: number; durationMinutes: number; conditions: string | null;
 };
-export type PublicProfessional = { id: string; name: string; serviceIds?: string[] };
+export type PublicProfessional = {
+  id: string;
+  name: string;
+  serviceIds?: string[];
+  publicTitle?: string | null;
+  bio?: string | null;
+  photoUrl?: string | null;
+  workUrl?: string | null;
+  workLabel?: string | null;
+};
+export type PublicBusiness = {
+  id: string;
+  name: string;
+  tagline?: string | null;
+  coverUrl?: string | null;
+  location?: string | null;
+  phone?: string | null;
+  whatsapp?: string | null;
+  instagram?: string | null;
+};
 export type BookingWindow = { timezone: string; firstDate: string; lastDate: string };
 export type Slot = { start: string; end: string; occupiedMinutes: number; visibleMinutes: number };
 export type Preference = { type: "ANY" } | { type: "SPECIFIC"; staffMemberId: string };

@@ -1,1 +1,1 @@
-{"extends":"../config/tsconfig.json","compilerOptions":{"jsx":"react-jsx","composite":true,"declaration":true,"noEmit":true},"include":["src/**/*.tsx"]}
+{"extends":"../config/tsconfig.json","compilerOptions":{"jsx":"react-jsx","composite":true,"declaration":true,"noEmit":true,"module":"ESNext","moduleResolution":"Bundler"},"include":["src/**/*.tsx"]}

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Retrato de prueba QA">
+  <defs><linearGradient id="g" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#302a3a"/><stop offset="1" stop-color="#15121f"/></linearGradient></defs>
+  <rect width="240" height="240" rx="120" fill="url(#g)"/>
+  <circle cx="120" cy="92" r="38" fill="#d4c5ea" opacity=".68"/>
+  <path d="M50 210c10-42 34-64 70-64s60 22 70 64" fill="#d4c5ea" opacity=".68"/>
+  <text x="120" y="232" text-anchor="middle" fill="#d4c5ea" font-family="DM Sans, sans-serif" font-size="12">QA</text>
+</svg>

@@ -5,6 +5,7 @@ import { rows, sql } from "../../lib/sql.js";
 type ProfileRow = {
   professionalProfileId: string; staffMemberId: string; status: "ACTIVE" | "INACTIVE"; revision: number | string;
   professionalDisplayName: string | null; effectiveDisplayName: string; bio: string | null; publicTitle: string | null;
+  photoUrl: string | null; workUrl: string | null; workLabel: string | null;
   staffEmploymentStatus: "ONBOARDING" | "ACTIVE" | "INACTIVE"; professionallyEnabled: boolean;
   createdAt: Date; updatedAt: Date;
 };
@@ -16,7 +17,7 @@ function mapProfile(row: ProfileRow) {
 const selection = sql`pp.id "professionalProfileId",pp.staff_member_id "staffMemberId",pp.status::text status,pp.revision,
   pp.professional_display_name "professionalDisplayName",
   coalesce(pp.professional_display_name,concat_ws(' ',p.first_name,p.last_name)) "effectiveDisplayName",
-  pp.bio,pp.public_title "publicTitle",sm.employment_status::text "staffEmploymentStatus",
+  pp.bio,pp.public_title "publicTitle",pp.photo_url "photoUrl",pp.work_url "workUrl",pp.work_label "workLabel",sm.employment_status::text "staffEmploymentStatus",
   (pp.status='ACTIVE' and sm.employment_status='ACTIVE') "professionallyEnabled",
   pp.created_at "createdAt",pp.updated_at "updatedAt"`;
 

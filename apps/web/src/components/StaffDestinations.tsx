@@ -15,6 +15,15 @@ export function StaffMore() {
   const access = useStaffAccess();
   if (!access) return null;
   const links = staffLinks(access);
+  if (access.context.role === "RECEPTIONIST") {
+    const destinations = ["/clients", "/services", "/cursos", "/account"].flatMap((href) => links.filter((link) => link.href === href));
+    const contextual = new Set(["/account/schedule", "/account/services", "/context", "/absences"]);
+    const additional = links.filter((link) => link.group === "more" && !destinations.some((destination) => destination.href === link.href) && !contextual.has(link.href));
+    return <section className="content staff-more reception-more" data-testid="reception-root-mas"><h1 className="page-title">Más</h1>
+      <nav aria-label="Herramientas de recepción"><ul>{destinations.map((link) => <li key={link.href}><Link href={link.href} prefetch={false}><span>{link.label}</span><ChevronRight size={18} aria-hidden="true" /></Link></li>)}</ul></nav>
+      {additional.length > 0 && <details><summary>Más herramientas</summary><nav aria-label="Responsabilidades delegadas">{additional.map((link) => <Link key={link.href} href={link.href} prefetch={false}><span>{link.label}</span><ChevronRight size={18} aria-hidden="true" /></Link>)}</nav></details>}
+    </section>;
+  }
   const tools = links.filter(({ group, href }) => group === "more" && href !== "/account/professional");
   const attendance = access.context.role === "BARBER" && links.find(({ href }) => href === "/attendance");
   if (attendance) tools.push({ ...attendance, label: "Mis atenciones" });

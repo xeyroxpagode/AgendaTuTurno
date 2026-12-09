@@ -58,6 +58,8 @@
 .staff-more nav a svg { color: var(--ink-tertiary); flex: none; }
 .staff-bottom { display: none; }
 .context-workspace { max-width: 640px; }
+.c02-team-landing{display:grid;gap:var(--space-4);min-width:0}
+.c02-team-landing>.yk-segmented-control{width:fit-content;max-width:100%}
 .context-workspace .context-options { list-style: none; display: grid; padding: 0; margin: 0 0 var(--space-4); gap: 0; }
 .context-options li {
   min-height: 64px;
@@ -91,23 +93,39 @@
   position: absolute;
   z-index: -1;
   pointer-events: none;
-  inset: auto auto 0 0;
+   inset: 0 auto 0 0;
   width: calc(100% / var(--nav-count));
-  height: 28px;
   transform: translateX(calc(100% * var(--nav-index) + var(--nav-drag, 0px)));
   transition: transform var(--duration-spatial) var(--ease), opacity var(--duration-fast) ease;
 }
 .bottom-navigation-indicator::after {
   content: "";
   display: block;
-  width: 40px;
-  height: 100%;
-  margin: var(--space-1) auto 0;
-  border-radius: var(--radius-sm);
+   width: 52px;
+   height: 52px;
+   margin: 0 auto;
+   border-radius: 50%;
   background: var(--brand);
 }
 .bottom-navigation-indicator[data-visible="false"] { opacity: 0; }
 .staff-bottom[style*="--nav-drag"] .bottom-navigation-indicator { transition: none; }
+/* C02 · La tinta activa sigue a la píldora, no al evento semántico. La capa
+   duplicada se recorta con la misma geometría y duración que el indicador. */
+.bottom-navigation-color-layer {
+  position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  display: grid; grid-template-columns: repeat(var(--nav-count), minmax(0, 1fr));
+   color: var(--on-brand);
+   clip-path: circle(26px at calc((100% / var(--nav-count)) * (var(--nav-index) + .5) + var(--nav-drag, 0px)) 50%);
+  transition: clip-path var(--duration-spatial) var(--ease), opacity var(--duration-fast) ease;
+}
+.bottom-navigation-color-cell {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: var(--space-1); min-width: 0; font-size: clamp(.625rem, 2.75vw, .75rem);
+   font-weight: 650; line-height: 1.1;
+}
+.bottom-navigation-color-cell > svg { width: 20px; height: 20px; flex-shrink: 0; }
+.bottom-navigation-color-layer[data-visible="false"] { opacity: 0; }
+.staff-bottom[style*="--nav-drag"] .bottom-navigation-color-layer { transition: none; }
 .bottom-navigation a {
   display: flex;
   flex-direction: column;
@@ -124,7 +142,18 @@
   transition: color var(--duration-fast) ease, scale var(--duration-fast) var(--ease);
 }
 .bottom-navigation a > svg { width: 20px; height: 20px; flex-shrink: 0; }
-.bottom-navigation a[data-selected="true"] { color: var(--accent-text); font-weight: 750; }
+/* El estado accesible se marca de inmediato; el color visible lo aporta
+   únicamente la capa recortada que viaja con el indicador. */
+.bottom-navigation a[data-selected="true"] { color: var(--muted); }
+.staff-bottom .bottom-navigation a>span,.staff-bottom .bottom-navigation-color-cell>span{display:none}
+/* CES: una sola duración espacial para indicador, tinta y contenido (650 ms).
+   Antes este archivo fijaba 300 ms y desincronizaba el thumb del view transition. */
+.yk-segment-thumb{transition:transform var(--duration-spatial) var(--ease),width var(--duration-spatial) var(--ease)}
+.yk-segment--pressed{color:var(--muted)}
+.yk-segment-ink{position:absolute;inset:0;z-index:2;display:flex;gap:var(--space-1);padding:var(--space-1);pointer-events:none;color:var(--on-brand);clip-path:inset(var(--space-1) calc(100% - var(--seg-x,0px) - var(--seg-w,0px)) var(--space-1) var(--seg-x,0px) round var(--radius-sm));transition:clip-path var(--duration-spatial) var(--ease)}
+.yk-segment-ink .yk-segment{color:inherit}
+.yk-segment-thumb[data-settled=false],.yk-segment-ink[data-settled=false]{transition:none}
+@media(prefers-reduced-motion:reduce){.yk-segment-thumb,.yk-segment-ink{transition:none}}
 .bottom-navigation a:active { color: var(--text); scale: .96; }
 .bottom-navigation a:focus-visible, .staff-more a:focus-visible, .staff-section-nav a:focus-visible {
   outline: 2px solid var(--focus-ring);
@@ -147,7 +176,7 @@
   .staff-shell .sidebar { height: 100dvh; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .bottom-navigation-indicator, .bottom-navigation a, .yk-segments > :is(a, button), .staff-route { transition: none; }
+  .bottom-navigation-indicator, .bottom-navigation-color-layer, .bottom-navigation a, .yk-segments > :is(a, button), .staff-route { transition: none; }
   .bottom-navigation a:active { scale: 1; }
 }
 

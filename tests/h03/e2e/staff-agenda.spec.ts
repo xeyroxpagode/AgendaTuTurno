@@ -113,9 +113,9 @@ test("H03.U05 E2E-02 Recepción ve la agenda compartida con el filtro de estado 
   await loginReceptionist(page);
   await page.goto("/agenda");
   await expect(page.getByRole("heading", { name: /^(Hoy|Agenda)$/ })).toBeVisible();
-  await page.getByRole("button", { name: "Filtros de agenda" }).click();
-  await expect(page.getByLabel("Filtro de profesional")).toBeVisible();
-  await expect(page.getByLabel("Filtro de estado")).toContainText("No se presentaron");
+  await page.getByRole("button", { name: /Filtros/ }).click();
+  await expect(page.getByLabel("Profesional")).toBeVisible();
+  await expect(page.getByLabel("Estado")).toContainText("Ausentes");
 });
 
 test("H03.U05 E2E-03 Barbero entra a su agenda PROPIA: sin filtro por profesional", async ({ page }) => {
@@ -132,7 +132,7 @@ test("H03.U05 E2E-04 La agenda del barbero NO muestra reservas de otros profesio
 
   await loginBarber(page);
   await page.goto("/agenda");
-  await page.getByRole("button", { name: "Filtros de agenda" }).click();
+  await page.getByRole("button", { name: /Filtros/ }).click();
   await page.getByLabel("Desde").fill(today);
   await page.getByLabel("Hasta").fill(today);
   await page.getByRole("button", { name: "Ver turnos" }).click();
@@ -141,7 +141,7 @@ test("H03.U05 E2E-04 La agenda del barbero NO muestra reservas de otros profesio
   // El OWNER sí ve esa reserva en su agenda compartida.
   await loginOwner(page);
   await page.goto("/agenda");
-  await page.getByRole("button", { name: "Filtros de agenda" }).click();
+  await page.getByRole("button", { name: /Filtros/ }).click();
   await page.getByLabel("Desde").fill(today);
   await page.getByLabel("Hasta").fill(today);
   await page.getByRole("button", { name: "Ver turnos" }).click();
@@ -156,25 +156,34 @@ test("H03.U05 E2E-05 Recepción registra llegada y no-show sobre la agenda, con 
 
   await loginReceptionist(page);
   await page.goto("/agenda");
-  await page.getByRole("button", { name: "Filtros de agenda" }).click();
+  await page.getByRole("button", { name: /Filtros/ }).click();
   await page.getByLabel("Desde").fill(yesterday);
   await page.getByLabel("Hasta").fill(yesterday);
-  await page.getByRole("button", { name: "Ver turnos" }).click();
+  await page.getByRole("button", { name: "Ver jornada" }).click();
 
   await page.getByRole("button", { name: /Cliente E2E U05/ }).click();
-  await expect(page.getByRole("heading", { name: "Cliente E2E U05" })).toBeVisible();
+  const detail = page.getByRole("dialog", { name: "Cliente E2E U05", exact: true });
+  await expect(detail.getByRole("heading", { name: "Cliente E2E U05" })).toBeVisible();
 
   // Llegada: no cambia el estado ni libera la allocation.
-  await page.getByRole("button", { name: "Registrar llegada" }).click();
-  await expect(page.getByRole("status")).toContainText("Llegada registrada");
+  await detail.getByRole("button", { name: "Registrar llegada", exact: true }).click();
+  await expect(detail.getByRole("status")).toHaveText("Operación registrada.");
+  await expect(detail.getByText("Presente", { exact: true })).toBeVisible();
+  await expect(detail.getByRole("button", { name: "Registrar llegada", exact: true })).toHaveCount(0);
   const afterArrival = await ctx.db`select status, revision from booking.reservations where id=${reservationId}`;
   expect(afterArrival[0]!.status).toBe("CONFIRMED");
+  const allocationAfterArrival = await ctx.db`select status::text from availability.resource_allocations where source_id=${reservationId} and source_type='RESERVATION'`;
+  expect(allocationAfterArrival.map((row) => row.status)).toEqual(["ACTIVE"]);
   const arrivalEvents = await ctx.db`select count(*)::int count from booking.reservation_events where reservation_id=${reservationId} and event_type='ARRIVAL_REGISTERED'`;
   expect(arrivalEvents[0]!.count).toBe(1);
 
-  // No-show: estado terminal y allocation liberada.
-  await page.getByRole("button", { name: "Confirmar inasistencia" }).click();
-  await expect(page.getByRole("dialog").getByRole("status")).toContainText("Inasistencia confirmada");
+  // No-show desde la interfaz: abrir la revisión y confirmar la operación.
+  await detail.getByRole("button", { name: "No se presentó", exact: true }).click();
+  await expect(detail.getByRole("heading", { name: "Registrar inasistencia" })).toBeVisible();
+  await detail.getByLabel("Motivo (opcional)").fill("Inasistencia comprobada en la jornada de prueba");
+  await detail.getByRole("button", { name: "Confirmar", exact: true }).click();
+  await expect(detail.getByRole("status")).toHaveText("Operación registrada.");
+  await expect(detail.getByText("Ausente", { exact: true })).toBeVisible();
   const afterNoShow = await ctx.db`select status, revision, no_show_at from booking.reservations where id=${reservationId}`;
   expect(afterNoShow[0]!.status).toBe("NO_SHOW");
   expect(afterNoShow[0]!.no_show_at).toBeTruthy();
@@ -190,6 +199,7 @@ test("H03.U05 E2E-06 El barbero NO alcanza una reserva ajena por la API", async 
 
   await loginBarber(page);
   await page.goto("/agenda");
+  await page.getByRole("button", { name: /Filtros/ }).click();
   await page.getByLabel("Desde").fill(today);
   await page.getByLabel("Hasta").fill(today);
   await expect(page.getByText("Reserva Ajena")).toHaveCount(0);

@@ -17,7 +17,7 @@ const attendanceSelect = sql`
          at.attended_by_staff_member_id "attendedByStaffMemberId",
          (p.first_name || coalesce(' ' || p.last_name, '')) "attendedByStaffMemberName",
          at.client_profile_id "clientProfileId", at.walk_in "walkIn", at.status::text status,
-         at.started_at "startedAt", at.finished_at "finishedAt",
+          to_char(at.started_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') "startedAt", at.finished_at "finishedAt",
          at.contact_snapshot "contactSnapshot", at.services_performed_snapshot "servicesPerformedSnapshot",
          at.notes, at.revision::int revision, at.created_at "createdAt", at.updated_at "updatedAt",
          (select count(*)::int from attendance.attendance_corrections c
@@ -46,12 +46,14 @@ export async function listAttendances(actor: Actor, query: AttendanceQuery): Pro
   const toFilter = query.toDate ? sql`and (at.started_at at time zone (select timezone from business.businesses where id = ${actor.businessId}))::date <= ${query.toDate}` : sql``;
   const walkInFilter = query.walkIn === "ONLY" ? sql`and at.walk_in = true`
     : query.walkIn === "EXCLUDE" ? sql`and at.walk_in = false` : sql``;
+  const unbilledFilter = query.unbilled ? sql`and at.status<>'IN_PROGRESS' and not exists(select 1 from sales.sales sale where sale.business_id=at.business_id and sale.attendance_id=at.id and sale.status<>'CANCELLED')` : sql``;
+  const cursorFilter = query.before ? query.beforeId ? sql`and (at.started_at,at.id)<(${query.before}::timestamptz,${query.beforeId}::uuid)` : sql`and at.started_at<${query.before}::timestamptz` : sql``;
 
   const items = await rows<RawAttendance>(sql`
     ${attendanceSelect}
     where at.business_id = ${actor.businessId}
-      ${staffFilter} ${statusFilter} ${clientFilter} ${reservationFilter} ${fromFilter} ${toFilter} ${walkInFilter}
-    order by at.started_at desc
+      ${staffFilter} ${statusFilter} ${clientFilter} ${reservationFilter} ${fromFilter} ${toFilter} ${walkInFilter} ${unbilledFilter} ${cursorFilter}
+    order by at.started_at desc,at.id desc
     limit ${query.limit}`);
 
   return items.map((item) => decorate(item));

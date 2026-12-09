@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "campaign": "H010-CES-CAMPAIGN-01",
+  "date": "2026-12-08",
+  "authority": "Actor A ratifica contrato maestro V1.0 completo; Actor B mandato R02/R03/R04",
+  "root": "C:\\Users\\thega\\Desktop\\YoungKingZ-H09-Implementation",
+  "branch": "feature/h09-global-reporting-implementation",
+  "initialHead": "85db6012eb250eab6f73325a80c7ac68d0832361",
+  "currentHead": "85db6012eb250eab6f73325a80c7ac68d0832361",
+  "ledger": ".pcs/design/ces-campaign-01.md",
+  "preexistingBaseline": ".tmp/ces-campaign-01/baseline/manifest.json",
+  "status": "IN_PROGRESS",
+  "g01": "R1_REQUIRED_PENDIENTE_REVISIÓN_POST_CORRECTIVOS",
+  "tasks": {
+    "T01.01": "COMPLETADO",
+    "T01.02": "COMPLETADO",
+    "T01.03": "COMPLETADO",
+    "T01.04": "COMPLETADO",
+    "T01.05": "COMPLETADO",
+    "T01.06": "COMPLETADO_PARCIAL",
+    "T01.07": "COMPLETADO",
+    "T01.08": "COMPLETADO",
+    "T01.09": "COMPLETADO",
+    "T01.10": "EN_CURSO"
+  },
+  "evidence": {
+    "unitTests": "68/68 PASS (sesión) + 155/155 PASS (histórico)",
+    "cesComponentTests": "28/28 PASS (17 originales + 11 nuevas sobre harness React real)",
+    "e2eH03U05Mobile390Headed": "9/9 PASS (6 Reception + 3 four-pov Owner/Barber/Client)",
+    "nextBuild": "PASS",
+    "typecheckUi": "PASS",
+    "typecheckWeb": "PASS",
+    "oxlint": "PASS",
+    "css39Components": "PASS (apps/web/src/app/ces-components.css, 39 clases yk-*)",
+    "correctivosP0": ["F-01 CSS creado", "F-02 9/39 consumidores integrados", "F-03 pruebas sobre harness real"],
+    "correctivosP1": ["F-04 Quantity JSX", "F-05 EntitySelector radiogroup + BottomSheet ModalSurface", "F-06 permiso llegada bookings.arrival", "F-07 motion 650ms unificado", "F-08 escapero filtro QA", "F-09 denominador 94 IDs"],
+    "revisionesIndependientesR04": "3 subagentes lanzados (EGM, Acceptance Auditor, auditor técnico); veredictos pendientes de incorporar"
+  },
+  "componentsImplemented": [
+    "Toggle (F04)", "EntitySelector (F04)", "EntityRow (F06)", "SelectionRow (F06)", "ActionRow (F06)",
+    "SectionHeader (F06)", "Separator (F06)", "Avatar (F07)", "Badge (F07)", "Amount (F07)",
+    "Quantity (F04/F07)", "Metric (F07)", "Summary (F07)", "DetailGroup (F07)", "Timeline (F07)",
+    "Media (F07)", "BottomSheet (F08)", "Popover (F08)", "DatePicker (F09)", "TimeSlot (F09)",
+    "AgendaRow (F09)", "BookingTicket (F10)", "PaymentSummary (F10)", "PaymentMethodSelector (F10)",
+    "LoadingState (F11)", "ErrorState (F11)", "SuccessState (F11)", "UnknownState (F11)",
+    "PendingState (F11)", "DisabledState (F11)", "StaleState (F11)", "ValidationState (F11)",
+    "RecoveryState (F11)", "WorkGallery (F12)", "AvailabilityPreview (F12)", "BookingStep (F12)",
+    "BookingReview (F12)", "CommercialSection (F12)", "FilterControl (F04)"
+  ],
+  "surfaceContracts": "94 IDs únicos en 39 archivos ces-surface-contracts-*.md (Owner, Barber, Reception, Client)",
+  "cesD12": "ces-navigation-graph.md (grafo global de navegación y acciones)",
+  "cesD13": "ces-authorization-mapping.md (mapping de permisos por superficie/elemento/acción)",
+  "cesD14": "ces-responsive-rules.md (reglas responsive 320/360/390/430/768/1280/1440)",
+  "consumidoresIntegrados": [
+    "StaffHeader (Avatar, Badge)", "SummaryBlocks (Metric)", "CashDetail (Amount, DetailGroup, SectionHeader)",
+    "ReceptionAgenda (FilterControl, LoadingState)"
+  ],
+  "limitations": ["Revisión independiente final: veredictos de 3 subagentes R04 pendientes de incorporar", "30 de 39 componentes nuevos sin consumidor real (pendiente Campaña 02 o ampliación)", "No pruebas físicas, solo emulación de navegador"],
+  "prohibited": ["Campaña 02", "Campaña 03", "producción", "push", "merge", "deploy", "reset", "clean", "nuevo worktree/clon"],
+  "next": "Incorporar veredictos de las 3 revisiones independientes R04. Si todos son PASS, emitir G01 FULL PASS / FROZEN — READY FOR CAMPAIGN 02. Si hay hallazgos, corregir y revalidar."
+}

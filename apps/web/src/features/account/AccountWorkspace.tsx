@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, ErrorState, Field, LoadingState, SuccessState, StatusPill, Summary } from "@youngkingz/ui";
+import { Button, ErrorState, Field, SuccessState, StatusPill, Summary } from "@youngkingz/ui";
 import { api, ApiError } from "@/lib/api/client";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
@@ -165,8 +165,8 @@ export function AccountWorkspace() {
       {message && <SuccessState title="Operación registrada" message={message} />}
 
       {tab === "PROFILE" && <ProfileSection me={me} profile={profile} setProfile={setProfile} editing={editing} setEditing={setEditing} busy={busy} dirty={profileDirty} onSave={saveProfile} />}
-      {tab === "SECURITY" && <SecuritySection me={me} busy={busy} newEmail={newEmail} setNewEmail={setNewEmail} pendingEmail={pendingEmail} currentPassword={currentPassword} setCurrentPassword={setCurrentPassword} newPassword={newPassword} setNewPassword={setNewPassword} confirmPassword={confirmPassword} setConfirmPassword={setConfirmPassword} onEmail={changeEmail} onPassword={changePassword} onCompromised={() => setConfirmAction("COMPROMISED")} />}
-      {tab === "SESSIONS" && <SessionsSection sessions={sessions} nextCursor={nextCursor} history={history} historyCursor={historyCursor} busy={busy} onRefresh={() => loadSessions()} onMore={() => nextCursor && loadSessions(nextCursor, true)} onHistory={() => loadHistory().catch(() => setError("No pudimos cargar el historial de sesiones."))} onMoreHistory={() => historyCursor && loadHistory(historyCursor, true)} onOthers={() => setConfirmAction("OTHERS")} onAll={() => setConfirmAction("ALL")} />}
+      {tab === "SECURITY" && <SecuritySection me={me} busy={busy} newEmail={newEmail} setNewEmail={setNewEmail} pendingEmail={pendingEmail} currentPassword={currentPassword} setCurrentPassword={setCurrentPassword} newPassword={newPassword} setNewPassword={setNewPassword} confirmPassword={confirmPassword} setConfirmPassword={setConfirmPassword} onEmail={changeEmail} onPassword={changePassword} _onCompromised={() => setConfirmAction("COMPROMISED")} />}
+      {tab === "SESSIONS" && <SessionsSection sessions={sessions} nextCursor={nextCursor} history={history} _historyCursor={historyCursor} busy={busy} onRefresh={() => loadSessions()} onMore={() => nextCursor && loadSessions(nextCursor, true)} onHistory={() => loadHistory().catch(() => setError("No pudimos cargar el historial de sesiones."))} _onMoreHistory={() => historyCursor && loadHistory(historyCursor, true)} onOthers={() => setConfirmAction("OTHERS")} onAll={() => setConfirmAction("ALL")} />}
       {confirmAction && <ConfirmDialog action={confirmAction} onCancel={() => setConfirmAction(null)} onConfirm={executeConfirmed} />}
     </div>
   );
@@ -206,7 +206,7 @@ function ProfileSection({ me, profile, setProfile, editing, setEditing, busy, di
   );
 }
 
-function SecuritySection({ me, busy, newEmail, setNewEmail, pendingEmail, currentPassword, setCurrentPassword, newPassword, setNewPassword, confirmPassword, setConfirmPassword, onEmail, onPassword, onCompromised }: { me?: Me; busy: boolean; newEmail: string; setNewEmail: (v: string) => void; pendingEmail: string; currentPassword: string; setCurrentPassword: (v: string) => void; newPassword: string; setNewPassword: (v: string) => void; confirmPassword: string; setConfirmPassword: (v: string) => void; onEmail: (e: React.FormEvent) => void; onPassword: (e: React.FormEvent) => void; onCompromised: () => void }) {
+function SecuritySection({ me, busy, newEmail, setNewEmail, pendingEmail, currentPassword, setCurrentPassword, newPassword, setNewPassword, confirmPassword, setConfirmPassword, onEmail, onPassword, _onCompromised }: { me?: Me; busy: boolean; newEmail: string; setNewEmail: (v: string) => void; pendingEmail: string; currentPassword: string; setCurrentPassword: (v: string) => void; newPassword: string; setNewPassword: (v: string) => void; confirmPassword: string; setConfirmPassword: (v: string) => void; onEmail: (e: React.FormEvent) => void; onPassword: (e: React.FormEvent) => void; _onCompromised: () => void }) {
   const sameEmail = Boolean(me && newEmail.trim() && newEmail.trim().toLowerCase() === me.email.toLowerCase());
   return (
     <div className="account-stack">
@@ -243,7 +243,7 @@ function SecuritySection({ me, busy, newEmail, setNewEmail, pendingEmail, curren
   );
 }
 
-function SessionsSection({ sessions, nextCursor, history, historyCursor, busy, onRefresh, onMore, onHistory, onMoreHistory, onOthers, onAll }: { sessions: Session[]; nextCursor?: string | null; history: Session[]; historyCursor?: string | null; busy: boolean; onRefresh: () => void; onMore: () => void; onHistory: () => void; onMoreHistory: () => void; onOthers: () => void; onAll: () => void }) {
+function SessionsSection({ sessions, nextCursor, history, _historyCursor, busy, onRefresh, onMore, onHistory, _onMoreHistory, onOthers, onAll }: { sessions: Session[]; nextCursor?: string | null; history: Session[]; _historyCursor?: string | null; busy: boolean; onRefresh: () => void; onMore: () => void; onHistory: () => void; _onMoreHistory: () => void; onOthers: () => void; onAll: () => void }) {
   return (
     <section className="account-panel">
       <div className="section-head">
