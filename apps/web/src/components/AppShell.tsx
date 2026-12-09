@@ -5,13 +5,13 @@ import { usePathname, useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 import {
   createContext, useContext, useEffect, useLayoutEffect, useRef, useState,
-  type PointerEvent, type ReactNode,
+  type ReactNode,
 } from "react";
 import { api, ApiError } from "@/lib/api/client";
 import { createClient } from "@/lib/supabase/client";
 import { BottomNavigation } from "./BottomNavigation";
 import { StaffHeader } from "./StaffHeader";
-import { matchesRoute, roleName, staffLinks, staffRoots, type StaffAccess, type StaffContext } from "./staff-navigation";
+import { matchesRoute, staffLinks, staffRoots, type StaffAccess, type StaffContext } from "./staff-navigation";
 
 const AccessContext = createContext<StaffAccess | null>(null);
 
@@ -96,7 +96,6 @@ function StaffSurface({ access, pathname, children }: { access: StaffAccess; pat
   const contentRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const priorRoot = useRef(rootIndex);
-  const swipe = useRef<{ pointer: number; x: number; y: number; started: number; horizontal: boolean } | null>(null);
   const scrollByRoute = useRef(new Map<string, number>());
   const lastUrlByRoute = useRef(new Map<string, string>());
   const restoringScroll = useRef(false);
@@ -165,78 +164,57 @@ function StaffSurface({ access, pathname, children }: { access: StaffAccess; pat
     return () => motion.cancel();
   }, [rootIndex]);
 
-  function beginSwipe(event: PointerEvent<HTMLDivElement>) {
-    if (event.pointerType !== "touch" || !event.isPrimary || pathname !== root?.href || !(event.target instanceof Element)) return;
-    if (event.clientX < 24 || event.clientX > document.documentElement.clientWidth - 24) return;
-    if (event.target.closest("a, button, input, select, textarea, summary, label, [role=button], [role=tab], [role=dialog], [contenteditable], [data-no-root-swipe]")) return;
-    for (let element: Element | null = event.target; element && element !== event.currentTarget; element = element.parentElement) {
-      if (element.scrollWidth > element.clientWidth && /auto|scroll/.test(getComputedStyle(element).overflowX)) return;
-    }
-    swipe.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY, started: event.timeStamp, horizontal: false };
-  }
-
-  function moveSwipe(event: PointerEvent<HTMLDivElement>) {
-    const gesture = swipe.current;
-    if (gesture?.pointer !== event.pointerId) return;
-    const x = event.clientX - gesture.x;
-    const y = event.clientY - gesture.y;
-    if (!gesture.horizontal) {
-      if (Math.hypot(x, y) < 12) return;
-      if (Math.abs(x) < Math.abs(y) * 1.5) { swipe.current = null; return; }
-      gesture.horizontal = true;
-    }
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const atEdge = !roots[rootIndex + (x < 0 ? 1 : -1)];
-    const offset = Math.max(-32, Math.min(32, x * (atEdge ? .07 : .28)));
-    barRef.current?.style.setProperty("--nav-drag", `${-offset}px`);
-    event.currentTarget.style.setProperty("--route-drag", `${offset}px`);
-  }
-
-  function endSwipe(event: PointerEvent<HTMLDivElement>) {
-    const gesture = swipe.current;
-    if (gesture?.pointer !== event.pointerId) return;
-    swipe.current = null;
-    barRef.current?.style.removeProperty("--nav-drag");
-    event.currentTarget.style.removeProperty("--route-drag");
-    if (event.type !== "pointerup" || !gesture.horizontal) return;
-    const x = event.clientX - gesture.x;
-    const y = event.clientY - gesture.y;
-    const speed = Math.abs(x) / Math.max(1, event.timeStamp - gesture.started);
-    if (Math.abs(x) < (speed > .55 ? 36 : 64) || Math.abs(x) < Math.abs(y) * 1.5) return;
-    const next = roots[rootIndex + (x < 0 ? 1 : -1)];
-    if (next) barRef.current?.querySelector<HTMLAnchorElement>(`a[data-nav-href="${next.href}"]`)?.click();
-  }
-
   return <div className="app-shell staff-shell" data-role={access.context.role}>
     <a href="#staff-content" className="staff-skip-link">Ir al contenido</a>
-    <aside className="sidebar">
-      <Link href={roots[0]?.href ?? "/account"} className="brand-mark" aria-label="Inicio del equipo"><span className="prime-mark" aria-hidden="true" /></Link>
-      <nav className="nav" aria-label="Navegación del equipo">
-        {roots.map((link) => <Link key={link.href} href={link.href} prefetch={false} scroll={false}
-          onNavigate={(event) => {
-            if (link.href === pathname) return;
-            event.preventDefault();
-            router.replace(restoreHref(link.href), { scroll: false });
-          }}
-          className={root?.href === link.href ? "active" : undefined}
-          aria-current={root?.href === link.href ? "page" : undefined}>{link.icon}<span>{link.label}</span></Link>)}
-      </nav>
-      <div className="sidebar-foot"><StaffLogout /></div>
-    </aside>
-    <main className="shell-main">
-      {access.context.role === "RECEPTIONIST" ? <StaffHeader access={access} /> : <header className="topbar">
-        {access.contextCount > 1
-          ? <Link href="/context" prefetch={false} className="context-chip"><span className="context-dot" />{roleName(access.context.role)}<span className="context-change">Cambiar función</span></Link>
-          : <span className="context-chip"><span className="context-dot" />{roleName(access.context.role)}</span>}
-      </header>}
-      {access.context.role !== "RECEPTIONIST" && (root?.group === "team" || root?.group === "agenda") && related.length > 1 && <nav className="staff-section-nav yk-segments" aria-label={`Secciones de ${root.label}`}>
-        {related.map((link) => <Link href={link.href} key={link.href} prefetch={false} aria-current={current?.href === link.href ? "page" : undefined}>{link.label}</Link>)}
-      </nav>}
-      <div ref={contentRef} id="staff-content" tabIndex={-1} className="staff-route" onPointerDown={beginSwipe} onPointerMove={moveSwipe}
-        onPointerUp={endSwipe} onPointerCancel={endSwipe} onLostPointerCapture={endSwipe}>
-        {denied ? <p className="content" role="status">Abriendo tu cuenta…</p> : children}
+
+    {/* 1 ── BARRA GLOBAL PERMANENTE (HomePlus patrón: siempre visible) */}
+    <header className="global-bar">
+      <div className="global-bar-left">
+        <button type="button" className="global-avatar" aria-label={`Abrir perfil de ${access.context.role === "OWNER" ? "Dueño" : access.context.role === "RECEPTIONIST" ? "Recepción" : access.context.role === "BARBER" ? "Barbero" : "Equipo"}`} aria-haspopup="dialog" onClick={() => {}}>
+          <span className="avatar-initials">{access.context.role === "OWNER" ? "D" : access.context.role === "RECEPTIONIST" ? "R" : access.context.role === "BARBER" ? "B" : "E"}</span>
+        </button>
+        <button type="button" className="global-context" onClick={() => {}}>
+          <span className="context-name">{access.context.role === "OWNER" ? "Dueño" : access.context.role === "RECEPTIONIST" ? "Recepción" : access.context.role === "BARBER" ? "Barbero" : "Equipo"}</span>
+          <span className="context-role">{access.context.role === "OWNER" ? "Dueño del negocio" : access.context.role === "RECEPTIONIST" ? "Recepción y caja" : access.context.role === "BARBER" ? "Atención profesional" : "Experiencia cliente"}</span>
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" className="flex-shrink-0" aria-hidden>
+            <path d="M4 6.5L8 10.5l4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
       </div>
+      <div className="global-bar-right">
+        <button type="button" className="global-icon" aria-label="Buscar" onClick={() => {}}>
+          <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden>
+            <circle cx="10" cy="10" r="6.5" stroke="currentColor" strokeWidth="1.7" />
+            <path d="M15 15L19 19" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+          </svg>
+        </button>
+        <button type="button" className="global-icon relative" aria-label="Avisos y actividad" onClick={() => {}}>
+          <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden>
+            <path d="M11 4C11 4 7 6.5 7 11v4l-1 2h10l-1-2v-4c0-4.5-4-7-4-7z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+            <path d="M9.5 17c0 .83.67 1.5 1.5 1.5s1.5-.67 1.5-1.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    {/* 2 ── FILA CONTEXTUAL (volver + título + acción) */}
+    <nav className="context-row" aria-label={`Secciones de ${root?.label}`}>
+      {access.context.role !== "RECEPTIONIST" && (root?.group === "team" || root?.group === "agenda") && related.length > 1 && (
+        <div className="context-segments">
+          {related.map((link) => <Link href={link.href} key={link.href} prefetch={false} aria-current={current?.href === link.href ? "page" : undefined}>{link.label}</Link>)}
+        </div>
+      )}
+    </nav>
+
+    <main className="shell-main">
+      {denied ? <p className="content" role="status">Abriendo tu cuenta…</p> : children}
     </main>
-    <div ref={barRef} className="staff-bottom"><BottomNavigation items={roots} active={root?.href} label="Navegación del equipo" restoreHref={restoreHref} /></div>
+
+    {/* 3 ── BOTTOM NAVIGATION (5 slots, icon-only, patrón FloatingNavigationBar) */}
+    <div ref={barRef} className="staff-bottom">
+      <BottomNavigation items={roots} active={root?.href} label="Navegación del equipo" restoreHref={restoreHref} />
+    </div>
+
+    {access.context.role === "RECEPTIONIST" && <StaffHeader access={access} />}
   </div>;
 }
