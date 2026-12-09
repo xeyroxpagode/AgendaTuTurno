@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Button, EmptyState, Field, StatusPill } from "@youngkingz/ui";
+import { Button, DetailGroup, EmptyState, ErrorState, Field, LoadingState, PendingState, StatusPill, Summary, ValidationState } from "@youngkingz/ui";
 import { ModalSurface } from "@youngkingz/ui/interaction";
 import { useStaffAccess } from "@/components/AppShell";
 import { useDirtyGuard } from "@/features/catalog/useDirtyGuard";
@@ -11,10 +11,12 @@ import { ApiError } from "@/lib/api/client";
 import { formatInstant } from "@/features/reporting/format";
 import {
   financeApi, formatARS, parseARS, releaseCheckoutAttempt, releaseOperationId, stableOperationId,
-  type AttemptView, type CashSnapshot, type CorrectionView,
+  type AttemptView, type CorrectionView,
   type MoneyView, type ObligationView, type SaleView
 } from "./api";
 import { CheckoutPanel } from "./CheckoutPanel";
+import { ReceptionCash } from "./ReceptionCash";
+import { CashDetail, cashDifference } from "./CashDetail";
 import "./finance.css";
 
 /**
@@ -93,6 +95,8 @@ export function FinanceWorkspace({ initialView = "CAJA", embedded = false }: { i
     return true; // S33 siempre accesible para consultar el intento original
   });
 
+  if (!embedded && context?.role === "RECEPTIONIST" && view === "CAJA") return <ReceptionCash />;
+
   return (
     <div className={embedded ? "finance-embedded" : "finance"} data-testid={embedded ? undefined : "finance-workspace"}>
       {!embedded && <><header className="finance-header">
@@ -100,14 +104,14 @@ export function FinanceWorkspace({ initialView = "CAJA", embedded = false }: { i
         <span className="sr-only" data-testid="finance-role">{context?.role}</span>
       </header>
 
-      <nav className="yk-segments finance-tabs" aria-label="Secciones financieras">
+      {context?.role === "RECEPTIONIST" ? <Link className="button ghost" href="/caja">Volver a Caja</Link> : <nav className="yk-segments finance-tabs" aria-label="Secciones financieras">
         {nav.map((item) => (
           <button key={item} type="button" className={view === item ? "active" : ""}
             aria-current={view === item ? "page" : undefined} onClick={() => changeView(item)}>
             {VIEW_LABEL[item]}
           </button>
         ))}
-      </nav></>}
+      </nav>}</>}
 
       <div className={`finance-status ${status.kind}`} role="status" aria-live="polite" data-testid="finance-status">
         {status.kind !== "idle" && <span>{status.message}</span>}
@@ -219,8 +223,8 @@ function CashPanel({ can, onChange, onError, dirty, token }: PanelProps) {
   return (
     <section className="finance-panel" data-testid="cash-panel">
       <h2>{loadState === "ready" ? hasOpen ? "Caja abierta" : "Caja cerrada" : "Sesión de caja"}</h2>
-      {loadState === "loading" && <p role="status">Consultando la caja…</p>}
-      {loadState === "error" && <p className="notice error" role="alert">No pudimos consultar la caja. <Button variant="ghost" type="button" onClick={() => void load()}>Reintentar</Button></p>}
+      {loadState === "loading" && <LoadingState label="Consultando la caja…" />}
+      {loadState === "error" && <ErrorState title="Error de caja" message="No pudimos consultar la caja." onRetry={() => void load()} />}
       {loadState === "ready" && !defaultOpen && can("cash.open") && <div className="finance-form">
         <Field label="Fondo inicial (ARS)" inputMode="decimal" value={fund} disabled={busy} onChange={(event) => { setFund(event.target.value); dirty(true); }} />
         <Button type="button" loading={busy} disabled={openingMinor === null} onClick={openSession}>Abrir caja</Button>
@@ -236,10 +240,7 @@ function CashPanel({ can, onChange, onError, dirty, token }: PanelProps) {
         const concept = draft?.concept?.trim() ?? "";
         return <article key={id} className="finance-card finance-cash-open" data-testid="cash-session">
           <header><strong>{session.cashboxName}</strong><StatusPill tone="positive">Abierta</StatusPill></header>
-          <dl className="finance-summary">
-            <div><dt>Efectivo esperado</dt><dd>{formatARS(session.currentExpectedMinor)}</dd></div>
-            <div><dt>Fondo inicial</dt><dd>{formatARS(session.openingAmountMinor)}</dd></div>
-          </dl>
+          <Summary items={[{ label: "Efectivo esperado", value: formatARS(session.currentExpectedMinor) }, { label: "Fondo inicial", value: formatARS(session.openingAmountMinor) }]} />
           <Button type="button" variant="secondary" onClick={() => setDetailId(id)}>Ver movimientos</Button>
           {can("cash.close") && <fieldset className="finance-form" disabled={busy}>
             <legend>Conteo y cierre</legend>
@@ -273,53 +274,6 @@ function CashPanel({ can, onChange, onError, dirty, token }: PanelProps) {
       {detailId && <CashDetail id={detailId} onDismiss={() => setDetailId(null)} />}
     </section>
   );
-}
-
-function cashDifference(value: number | null) {
-  if (value === null) return "Diferencia sin informar";
-  if (value === 0) return "Sin diferencia";
-  return `${value > 0 ? "Sobrante" : "Faltante"} de ${formatARS(Math.abs(value))}`;
-}
-
-const cashMovementLabel: Record<string, string> = { INCOME: "Ingreso", EXPENSE: "Salida", CHANGE: "Vuelto", SALE_CASH: "Cobro en efectivo" };
-
-function CashDetail({ id, onDismiss }: { id: string; onDismiss: () => void }) {
-  const [snapshot, setSnapshot] = useState<CashSnapshot>();
-  const [failed, setFailed] = useState(false);
-  const [retry, setRetry] = useState(0);
-  useEffect(() => {
-    let active = true;
-    setFailed(false);
-    void financeApi.cashSnapshot(id).then((value) => { if (active) setSnapshot(value); }, () => { if (active) setFailed(true); });
-    return () => { active = false; };
-  }, [id, retry]);
-  return <ModalSurface labelId="cash-detail-title" initialFocus="#cash-detail-title" className="yk-sheet finance-review" onDismiss={onDismiss}>
-    <h2 id="cash-detail-title" tabIndex={-1}>Detalle de caja</h2>
-    {failed && <p className="notice error" role="alert">No pudimos consultar la sesión. <Button type="button" variant="ghost" onClick={() => setRetry((value) => value + 1)}>Reintentar</Button></p>}
-    {!failed && !snapshot && <p role="status">Consultando movimientos…</p>}
-    {snapshot && <>
-      <dl className="finance-summary">
-        <div><dt>Apertura</dt><dd>{formatInstant(snapshot.openedAt)}</dd></div>
-        <div><dt>Fondo inicial</dt><dd>{formatARS(snapshot.openingAmountMinor)}</dd></div>
-        <div><dt>Efectivo esperado</dt><dd>{formatARS(snapshot.expectedAmountMinor)}</dd></div>
-        {snapshot.status === "CLOSED" && <>
-          <div><dt>Cierre</dt><dd>{formatInstant(snapshot.closedAt)}</dd></div>
-          <div><dt>Conteo</dt><dd>{formatARS(snapshot.countedAmountMinor)}</dd></div>
-          <div><dt>Diferencia</dt><dd>{cashDifference(snapshot.differenceMinor)}</dd></div>
-          {snapshot.reason && <div><dt>Motivo</dt><dd>{snapshot.reason}</dd></div>}
-        </>}
-      </dl>
-      <h3>Movimientos de efectivo</h3>
-      {snapshot.movements.length === 0 ? <p className="finance-hint">La sesión todavía no tiene movimientos.</p> : <ul className="finance-cash-movements">{snapshot.movements.map((movement) => {
-        const label = cashMovementLabel[movement.type] ?? "Movimiento";
-        return <li key={movement.id}>
-          <span><strong>{label}</strong><small>{movement.reason && movement.reason !== label ? `${movement.reason} · ` : ""}{formatInstant(movement.createdAt)}</small></span>
-          <strong>{formatARS(["INCOME", "SALE_CASH"].includes(movement.type) ? movement.amountMinor : -movement.amountMinor)}</strong>
-        </li>;
-      })}</ul>}
-    </>}
-    <Button type="button" variant="secondary" onClick={onDismiss}>Cerrar detalle</Button>
-  </ModalSurface>;
 }
 
 /* ─────────────────────────────── VENTAS ───────────────────────────── */
@@ -391,11 +345,7 @@ function SalesPanel({ can, onChange, onError, dirty, token }: PanelProps) {
         {sales.map((sale) => (
           <article key={sale.id} className="finance-card" data-testid="sale-card">
             <header><strong>{sale.lines.map((line) => line.name).join(" + ") || "Venta"}</strong><span className={`pill ${sale.balance.toLowerCase()}`}>{sale.balance}</span></header>
-            <dl>
-              <div><dt>Total</dt><dd>{formatARS(sale.totalMinor)}</dd></div>
-              <div><dt>Cobrado</dt><dd>{formatARS(sale.settledMinor)}</dd></div>
-              <div><dt>Origen</dt><dd>{sale.source}</dd></div>
-            </dl>
+            <Summary items={[{ label: "Total", value: formatARS(sale.totalMinor) }, { label: "Cobrado", value: formatARS(sale.settledMinor) }, { label: "Origen", value: sale.source }]} />
             <div className="finance-actions">
               {sale.status === "DRAFT" && can("sales.confirm") && <button type="button" onClick={() => confirm(sale)}>Confirmar</button>}
               {sale.status === "CONFIRMED" && sale.balance !== "SETTLED" && can("checkout.create") && (
@@ -479,19 +429,14 @@ function ObligationsPanel({ can, onChange, onError, dirty, token }: PanelProps) 
         <label>Importe (vacío = desconocido) <input inputMode="numeric" value={amount} onChange={(event) => { setAmount(event.target.value); dirty(true); }} /></label>
         <button type="button" onClick={create}>Registrar obligación</button>
       </div>}
-      {loadState === "loading" && <p role="status">Consultando obligaciones…</p>}
-      {loadState === "error" && <p className="notice error" role="alert">No pudimos consultar las obligaciones. <Button type="button" variant="ghost" onClick={() => setRetry((value) => value + 1)}>Reintentar</Button></p>}
+      {loadState === "loading" && <LoadingState label="Consultando obligaciones…" />}
+      {loadState === "error" && <ErrorState title="Error de obligaciones" message="No pudimos consultar las obligaciones." onRetry={() => setRetry((value) => value + 1)} />}
       {loadState === "ready" && obligations.length === 0 && <EmptyState title="Sin obligaciones" detail="No hay cuentas para este filtro." />}
       {loadState === "ready" && <div className="finance-list">
         {obligations.map((obligation) => (
           <article key={obligation.id} className="finance-card" data-testid="obligation-card">
             <header><strong>{obligation.title}</strong><StatusPill tone={obligation.status === "SETTLED" ? "positive" : "neutral"}>{obligationStatus[obligation.status] ?? "Estado sin informar"}</StatusPill></header>
-            <dl>
-              <div><dt>Tipo</dt><dd>{obligation.kind === "RECEIVABLE" ? "Por cobrar" : "Por pagar"}</dd></div>
-              <div><dt>Contraparte</dt><dd>{obligation.counterpartyName}</dd></div>
-              <div><dt>Vencimiento</dt><dd>{obligation.dueDate ?? "Sin fecha"}</dd></div>
-              <div><dt>Saldo</dt><dd>{obligation.balanceMinor === null ? "Por confirmar" : formatARS(obligation.balanceMinor)}</dd></div>
-            </dl>
+            <Summary items={[{ label: "Tipo", value: obligation.kind === "RECEIVABLE" ? "Por cobrar" : "Por pagar" }, { label: "Contraparte", value: obligation.counterpartyName }, { label: "Vencimiento", value: obligation.dueDate ?? "Sin fecha" }, { label: "Saldo", value: obligation.balanceMinor === null ? "Por confirmar" : formatARS(obligation.balanceMinor) }]} />
             {can("obligations.manage") && <Button type="button" variant="secondary" onClick={() => setDetailId(obligation.id)}>Ver obligación</Button>}
             {can("obligations.pay") && ["OPEN", "PARTIAL"].includes(obligation.status) && <div className="finance-form">
               <label>Dinero confirmado <select value={paymentSources[obligation.id] ?? ""} onChange={(event) => { const id = event.target.value; setPaymentSources((sources) => ({ ...sources, [obligation.id]: id })); dirty(true); }}>
@@ -525,17 +470,12 @@ function ObligationDetail({ id, onDismiss }: { id: string; onDismiss: () => void
   }, [id, retry]);
   return <ModalSurface labelId="obligation-title" initialFocus="#obligation-title" className="yk-sheet finance-review" onDismiss={onDismiss}>
     <h2 id="obligation-title" tabIndex={-1}>Detalle de obligación</h2>
-    {!failed && !detail && <p role="status">Consultando obligación…</p>}
-    {failed && <p className="notice error" role="alert">No pudimos consultar el detalle. <Button type="button" variant="ghost" onClick={() => setRetry((value) => value + 1)}>Reintentar</Button></p>}
+    {!failed && !detail && <LoadingState label="Consultando obligación…" />}
+    {failed && <ErrorState title="Error de detalle" message="No pudimos consultar el detalle." onRetry={() => setRetry((value) => value + 1)} />}
     {detail && <>
       <h3>{detail.title}</h3>
       <p>{detail.counterpartyName} · {detail.kind === "RECEIVABLE" ? "Por cobrar" : "Por pagar"}</p>
-      <dl className="finance-summary">
-        <div><dt>Importe</dt><dd>{detail.amountMinor === null ? "Por confirmar" : formatARS(detail.amountMinor)}</dd></div>
-        <div><dt>Importe aplicado</dt><dd>{formatARS(detail.settledMinor)}</dd></div>
-        <div><dt>Saldo</dt><dd>{detail.balanceMinor === null ? "Por confirmar" : formatARS(detail.balanceMinor)}</dd></div>
-        <div><dt>Vencimiento</dt><dd>{detail.dueDate ?? "Sin fecha"}</dd></div>
-      </dl>
+      <Summary items={[{ label: "Importe", value: detail.amountMinor === null ? "Por confirmar" : formatARS(detail.amountMinor) }, { label: "Importe aplicado", value: formatARS(detail.settledMinor) }, { label: "Saldo", value: detail.balanceMinor === null ? "Por confirmar" : formatARS(detail.balanceMinor) }, { label: "Vencimiento", value: detail.dueDate ?? "Sin fecha" }]} />
       {detail.note && <p>{detail.note}</p>}
       <h3>Operaciones aplicadas</h3>
       {detail.payments.length === 0 ? <p>La obligación todavía no tiene operaciones aplicadas.</p> : <ul className="finance-cash-movements">

@@ -3,15 +3,16 @@ import "./inventory.css";
 
 import { cloneElement, useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, Box, Check, ChevronRight, MoreHorizontal, PackagePlus, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { ModalSurface } from "@youngkingz/ui/interaction";
-import { Button, StatusPill } from "@youngkingz/ui";
+import { Button, EmptyState, ErrorState, LoadingState, StatusPill, SuccessState, UnknownState } from "@youngkingz/ui";
 import { api, ApiError } from "@/lib/api/client";
 import { inventoryItemSchema, inventoryMovementSchema, inventoryValidationMessage, MAX_STOCK } from "@youngkingz/contracts";
 import { loadInventory, loadMovements, mutateInventory, operationStatus, type InventorySnapshot, type PendingInventoryOperation, type StockCount, type StockItem, type StockLocation, type StockMovement, type StockPosition } from "./api";
 import { OrdersWorkspace } from "@/features/orders/OrdersWorkspace";
 import { getAttendance, listAttendances, type AttendanceSummary } from "@/features/attendance/api";
+import { ReceptionInventory } from "./ReceptionInventory";
 
 type Context={businessId:string;roleAssignmentId:string;role:string;staffMemberId:string;capabilities:string[]};
 type Flow='NEW'|'EDIT'|'OPENING'|'RECEIPT'|'TRANSFER'|'REALLOCATE'|'LOSS'|'RETURN'|'ISSUE'|'CONSUME'|'COUNT'|'MINIMUM'|'CORRECT'|'LIFECYCLE'|'LOCATION'|'ACCESS'|'ADJUST';
@@ -66,7 +67,8 @@ function InventoryDialog({title,children,close,inspector=false,dirty=false,locke
 function Field({label,children,help}:{label:string;children:ReactNode;help?:string}){const id=useId();return <div className="inv-field"><label htmlFor={id}>{label}</label>{cloneElement(children as ReactElement<{id:string;'aria-describedby'?:string}>,{id,'aria-describedby':help?`${id}-help`:undefined})}{help&&<small id={`${id}-help`}>{help}</small>}</div>;}
 
 export function InventoryWorkspace({supplies=false,initialView='ROOT',initialItemId,initialCreate=false}:{supplies?:boolean;initialView?:'ROOT'|'CATALOG'|'HISTORY'|'LOCATIONS'|'COUNTS'|'PEDIDOS';initialItemId?:string;initialCreate?:boolean}){
-  const router=useRouter();const params=useSearchParams();const [context,setContext]=useState<Context|null>(null);const [data,setData]=useState(empty);
+  const params=useSearchParams();const [context,setContext]=useState<Context|null>(null);const [data,setData]=useState(empty);
+  const [receptionPurpose,setReceptionPurpose]=useState<'SALE'|'INTERNAL'>('SALE');
   const [loading,setLoading]=useState(true);const [error,setError]=useState('');const [message,setMessage]=useState('');const [offline,setOffline]=useState(false);
   const [view,setView]=useState<'ROOT'|'CATALOG'|'HISTORY'|'LOCATIONS'|'COUNTS'|'PEDIDOS'>(initialView);const [query,setQuery]=useState('');const [menu,setMenu]=useState(false);const [filters,setFilters]=useState(false);const [attentionOnly,setAttentionOnly]=useState(false);const [filterLocation,setFilterLocation]=useState('');const [useFilter,setUseFilter]=useState('ALL');
   const [selected,setSelected]=useState<StockItem|null>(null);const [flow,setFlow]=useState<Flow|null>(null);const [draft,setDraft]=useState<Draft|null>(null);const [dirty,setDirty]=useState(false);const [preview,setPreview]=useState(false);const [formError,setFormError]=useState('');const [busy,setBusy]=useState(false);const submitting=useRef(false);
@@ -78,7 +80,7 @@ export function InventoryWorkspace({supplies=false,initialView='ROOT',initialIte
   const entryConsumed=useRef(false);
   const entryAttendanceId = params.get('attendance');
   const can=(c:string)=>context?.capabilities.includes(c)??false;const barber=context?.role==='BARBER';const canOperate=can('inventory.operate');const canManage=can('inventory.manage');const canAdjust=can('inventory.adjust');
-  const operational = supplies || barber;
+  const operational = supplies || barber || (context?.role==='RECEPTIONIST'&&receptionPurpose==='INTERNAL');
   const [consumptionReturn, setConsumptionReturn] = useState<string | null>(null);
   const storageKey=context?`ykz-h04-draft:${context.businessId}:${context.staffMemberId}:${context.roleAssignmentId}`:'';const pendingKey=context?`ykz-h04-pending:${context.businessId}:${context.staffMemberId}`:'';
   const load=useCallback(async()=>{
@@ -212,19 +214,21 @@ export function InventoryWorkspace({supplies=false,initialView='ROOT',initialIte
   }
   const activeTitle=view==='CATALOG'?'Artículos':view==='HISTORY'?'Movimientos':view==='LOCATIONS'?'Ubicaciones':view==='COUNTS'?'Recuentos':view==='PEDIDOS'?'Pedidos':supplies||barber?'Insumos':'Inventario';
   if(loading&&!context)return <section className="content inv-content" aria-busy="true"><h1>Inventario</h1><p role="status">Cargando existencias…</p><div className="inv-skeleton"/></section>;
-  if(!context)return <section className="content inv-content"><h1>Inventario</h1><p role="alert">{error}</p><button className="button" onClick={refresh}>Reintentar</button></section>;
+  if(!context)return <section className="content inv-content"><h1>Inventario</h1><ErrorState title="Error de inventario" message={error} onRetry={refresh} /></section>;
   const selectedPositions = selected && operational ? availablePositions(selected.sku) : [];
   const selectedSupply = supplyStock(selectedPositions);
+  const receptionRoot=context.role==='RECEPTIONIST'&&view==='ROOT';
   return <section className="inv-content" aria-label={activeTitle}>
-    <header className="inv-context"><button className="inv-icon" aria-label="Volver" onClick={()=>{if(view!=='ROOT'){setView('ROOT');setQuery('');}else router.push('/account');}}><ArrowLeft size={20}/></button><h1 tabIndex={-1}>{activeTitle}</h1><div className="inv-context-actions">{canOperate&&view==='ROOT'&&<button className="button primary inv-desktop" onClick={()=>openFlow('RECEIPT',null)}><PackagePlus size={18}/>Registrar mercadería</button>}{canManage&&view==='CATALOG'&&<button className="inv-icon" aria-label="Crear artículo" onClick={()=>openFlow('NEW',null)}><Plus size={22}/></button>}<button className="inv-icon" aria-label="Más opciones de inventario" aria-expanded={menu} onClick={()=>setMenu(!menu)}><MoreHorizontal size={22}/></button></div></header>
+    {!receptionRoot&&<header className="inv-context">{view!=='ROOT'&&<button className="inv-icon" aria-label="Volver al inventario" onClick={()=>{setView('ROOT');setQuery('');}}><ArrowLeft size={20}/></button>}<h1 tabIndex={-1}>{activeTitle}</h1><div className="inv-context-actions">{canOperate&&view==='ROOT'&&<button className="button primary inv-desktop" onClick={()=>openFlow('RECEIPT',null)}><PackagePlus size={18}/>Registrar mercadería</button>}{canManage&&view==='CATALOG'&&<button className="inv-icon" aria-label="Crear artículo" onClick={()=>openFlow('NEW',null)}><Plus size={22}/></button>}<button className="inv-icon" aria-label="Más opciones de inventario" aria-expanded={menu} onClick={()=>setMenu(!menu)}><MoreHorizontal size={22}/></button></div></header>}
     {menu&&<div className="inv-menu" role="navigation" aria-label="Opciones de inventario">{canOperate&&<button onClick={()=>openFlow('RECEIPT',null)}>Registrar mercadería</button>}<button onClick={()=>void showHistory()}>Historial de movimientos</button>{canManage&&<button onClick={async()=>{setMenu(false);try{const r=await api<{consistent:boolean}>('/v1/inventory/reconciliation');setMessage(r.consistent?'Ledger comprobado. Todas las posiciones y versiones coinciden.':'Detectamos diferencias entre el ledger y sus posiciones. Requiere revisión técnica.');}catch(e){setError(e instanceof Error?e.message:'No pudimos comprobar el ledger.');}}}>Comprobar ledger</button>}{can('orders.read')&&<button onClick={()=>{setView('PEDIDOS');setMenu(false);}}>Pedidos</button>}{!barber&&<><button onClick={()=>{setView('CATALOG');setMenu(false);}}>Gestionar artículos</button><button onClick={()=>{setView('LOCATIONS');setMenu(false);}}>Ubicaciones</button><button onClick={()=>{setView('COUNTS');setMenu(false);}}>Recuentos y discrepancias</button></>}{can('inventory.consume')&&<button onClick={()=>openFlow('CONSUME',null)}>Registrar consumo</button>}</div>}
     <div className="inv-canvas">
       {view==='PEDIDOS'&&<OrdersWorkspace/>}
       {offline&&<p className="inv-banner inv-warning" role="status">Sin conexión. Podés consultar la última lectura; las operaciones están pausadas.</p>}
-      {error&&<div className="inv-banner" role="alert">{error}<button className="button" onClick={refresh}>Actualizar</button></div>}
-      {message&&<div className="inv-success" role="status"><Check size={18} aria-hidden="true"/><p>{message}</p>{consumptionReturn&&<Link className="button secondary" href={`/attendance?atencion=${consumptionReturn}`}>Volver a la atención</Link>}{createdItem&&<div className="inline">{canAdjust&&<button className="button" onClick={()=>openFlow('OPENING',createdItem)}>Registrar stock inicial</button>}<button className="button" onClick={()=>setCreatedItem(null)}>Listo</button></div>}</div>}
-      {pending&&<div className="inv-banner"><strong>No pudimos confirmar esta operación.</strong><p>Conservamos su identidad para evitar duplicados.</p><button className="button primary" onClick={reconcile} disabled={busy}>Consultar estado</button>{canReplay&&<button className="button" disabled={busy||offline} onClick={()=>execute(pending)}>Reenviar operación original</button>}</div>}
-      {['ROOT','CATALOG'].includes(view)&&<>
+      {error&&<ErrorState title="Error de inventario" message={error} onRetry={refresh} />}
+      {message&&<SuccessState title="Operación registrada" message={message} />}
+      {pending&&<UnknownState title="Resultado de operación incierto" message="Conservamos su identidad para evitar duplicados." onCheck={reconcile} />}
+      {receptionRoot&&<ReceptionInventory data={data} purpose={receptionPurpose} onPurpose={setReceptionPurpose} query={query} onQuery={setQuery} onSelect={setSelected} onReceipt={canOperate?()=>openFlow('RECEIPT',null):undefined} onOrders={can('orders.read')?()=>setView('PEDIDOS'):undefined} onMenu={()=>setMenu(!menu)}/>}
+      {!receptionRoot&&['ROOT','CATALOG'].includes(view)&&<>
         <div className="inv-searchbar"><label className="inv-search"><Search size={20} aria-hidden="true"/><span className="sr-only">{operational?'Buscar insumo':'Buscar producto o insumo'}</span><input type="search" placeholder={operational?'Buscar insumo…':'Buscar producto o insumo…'} value={query} onChange={e=>setQuery(e.target.value)}/></label><button type="button" className="inv-icon inv-filter" aria-label={operational?'Filtrar insumos':'Filtrar inventario'} aria-expanded={filters} onClick={()=>setFilters(!filters)}><SlidersHorizontal size={20} aria-hidden="true"/></button></div>
         {filters&&<div className="inv-filters">{!operational&&<><Field label="Estado"><select value={attentionOnly?'ATTENTION':'ALL'} onChange={e=>setAttentionOnly(e.target.value==='ATTENTION')}><option value="ALL">Todos</option><option value="ATTENTION">Necesitan atención</option></select></Field><Field label="Uso"><select value={useFilter} onChange={e=>setUseFilter(e.target.value)}><option value="ALL">Todos los usos</option><option value="SALE">Venta</option><option value="INTERNAL">Uso interno</option><option value="MIXED">Mixto</option></select></Field></>}<Field label="Ubicación"><select value={filterLocation} onChange={e=>setFilterLocation(e.target.value)}><option value="">Todas</option>{(operational?activeLocations:data.locations).map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select></Field></div>}
         {operational&&<div className="inv-supply-actions">

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { useCallback, useEffect, useState } from "react";
-import { Button, EmptyState, IconButton, StatusPill } from "@youngkingz/ui";
+import { Button, EmptyState, EntityRow, ErrorState, Field, IconButton, LoadingState, StatusPill, SuccessState, Timeline } from "@youngkingz/ui";
 import { ModalSurface } from "@youngkingz/ui/interaction";
 import { ChevronRight } from "lucide-react";
 import { ApiError, api } from "@/lib/api/client";
@@ -184,8 +184,8 @@ export function AttendanceWorkspace() {
         )}
       </header>
 
-      {!detail && error && <div className="notice error" role="alert">{error} <Button className="ghost" onClick={() => void load()}>Reintentar</Button></div>}
-      {!detail && message && <div className="notice success" role="status">{message}</div>}
+      {!detail && error && <ErrorState title="Error de atenciones" message={error} onRetry={() => void load()} />}
+      {!detail && message && <SuccessState title="Operación registrada" message={message} />}
 
       <div className="agenda-toolbar" role="group" aria-label="Filtros de atenciones">
         <label className="agenda-date">Estado
@@ -290,33 +290,21 @@ export function AttendanceWorkspace() {
         </section>
       )}
 
-      {loading ? (
-        <div className="stack skeleton-list" aria-busy="true" aria-label="Cargando atenciones">{[1, 2, 3].map((item) => <div className="skeleton" key={item} />)}</div>
-      ) : items.length === 0 ? (
+      {loading ? <LoadingState label="Cargando atenciones…" /> : items.length === 0 ? (
         <EmptyState
           title="Sin atenciones registradas"
           detail="Todavía no hay atenciones para los filtros seleccionados."
           action={canRegister ? <Button onClick={() => setCreating(true)}>Registrar atención</Button> : undefined}
         />
       ) : (
-        <ul className="reservation-list">
+        <div className="reservation-list">
           {items.map((item) => (
-            <li key={item.id}>
-              <button className="agenda-item" onClick={() => void open(item.id)} aria-label={`Abrir atención de ${item.contact.name ?? "cliente"} el ${dayOf(item.startedAt)}`}>
-                <span className="agenda-time">{dayOf(item.startedAt)} {timeOf(item.startedAt)}</span>
-                <span className="agenda-main">
-                  <strong>{item.contact.name ?? "Cliente"}</strong>
-                  <span className="muted">{item.servicesPerformed.map((service) => service.name).join(" · ") || "Sin servicios"}</span>
-                </span>
-                {item.walkIn && <StatusPill tone="warning">Sin turno</StatusPill>}
-                <StatusPill tone={statusTone(item.status)}>{statusLabel(item.status)}</StatusPill>
-              </button>
-            </li>
+            <EntityRow key={item.id} label={item.contact.name ?? "Cliente"} subtitle={dayOf(item.startedAt) + " " + timeOf(item.startedAt) + " · " + (item.servicesPerformed.map((service) => service.name).join(" · ") || "Sin servicios")} onSelect={() => void open(item.id)} trailing={<><StatusPill tone={statusTone(item.status)}>{statusLabel(item.status)}</StatusPill>{item.walkIn && <StatusPill tone="warning">Sin turno</StatusPill>}</>} />
           ))}
-        </ul>
+        </div>
       )}
 
-      {detailLoading && <div className="skeleton" aria-busy="true" />}
+      {detailLoading && <LoadingState label="Cargando detalle de atención…" />}
 
       {detail && (
         <ModalSurface className="agenda-detail attendance-detail yk-sheet" labelId="attendance-detail-title" initialFocus="#attendance-detail-title" onDismiss={closeDetail}>
@@ -333,8 +321,8 @@ export function AttendanceWorkspace() {
               <Button className="ghost" disabled={busy} onClick={closeDetail} aria-label="Cerrar detalle">Cerrar</Button>
             </div>
           </header>
-          {error && <p className="notice error" role="alert">{error}</p>}
-          {message && <p className="notice success" role="status">{message}</p>}
+          {error && <ErrorState title="Error de detalle" message={error} />}
+          {message && <SuccessState title="Operación registrada" message={message} />}
 
           <div className="agenda-detail-grid">
             <div>
@@ -364,25 +352,11 @@ export function AttendanceWorkspace() {
             </div>
             <div>
               <h3>Historial</h3>
-              <ul className="agenda-history">
-                {detail.events.map((event) => (
-                  <li key={event.sequence}>
-                    <span className="agenda-event-type">{eventLabel[event.eventType] ?? "Atención actualizada"}</span>
-                    <time className="muted" dateTime={event.occurredAt}>{dayOf(event.occurredAt)} · {timeOf(event.occurredAt)}</time>
-                  </li>
-                ))}
-              </ul>
+              <Timeline events={detail.events.map((event) => ({ time: dayOf(event.occurredAt) + " · " + timeOf(event.occurredAt), label: eventLabel[event.eventType] ?? "Atención actualizada", status: "neutral" }))} />
               {detail.corrections.length > 0 && (
                 <>
                   <h3>Correcciones</h3>
-                  <ul className="agenda-history">
-                    {detail.corrections.map((item) => (
-                      <li key={item.id}>
-                        <span className="agenda-event-type">{item.reason}</span>
-                        <span className="muted">{item.changedByName ?? "Staff"} · {dayOf(item.changedAt)} {timeOf(item.changedAt)}</span>
-                      </li>
-                    ))}
-                  </ul>
+                  <Timeline events={detail.corrections.map((item) => ({ time: dayOf(item.changedAt) + " · " + timeOf(item.changedAt), label: item.reason, status: "neutral" }))} />
                 </>
               )}
             </div>

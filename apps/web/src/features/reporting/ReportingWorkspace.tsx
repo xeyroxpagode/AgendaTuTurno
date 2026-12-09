@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Button, Field, SegmentedControl, StatusPill } from "@youngkingz/ui";
+import { Button, Field, Separator, SegmentedControl, StatusPill } from "@youngkingz/ui";
 import { DayRail } from "@/components/DayRail";
 import {
   reportingApi, validatePeriod,
@@ -163,7 +164,7 @@ export function ReportingWorkspace() {
         </div>
       </header>
 
-      {view !== "RESUMEN" && views}
+      {view !== "RESUMEN" && <div className="report-views">{views}</div>}
 
       {view === "RESUMEN" && (
         from || summary?.localDate
@@ -209,17 +210,30 @@ export function ReportingWorkspace() {
       {view === "RESUMEN" && (
         <>
           <SummaryBlocks summary={summary} link={link} failureBlock={failureBlock} onRetry={retry} />
-          {views}
+          <nav className="report-perspectives" aria-label="Perspectivas del resumen">
+            {VIEWS.filter((item) => item !== "RESUMEN").map((item) => (
+              <Link key={item} href={link("/resumen", { view: item, cursor: null })} prefetch={false}>{VIEW_LABEL[item]}<ChevronRight size={15} aria-hidden="true" /></Link>
+            ))}
+          </nav>
         </>
       )}
       {view === "COMERCIAL" && (
-        <CommercialBlocks response={commercial} link={link} failureBlock={failureBlock} />
+        <>
+          <CommercialBlocks response={commercial} link={link} failureBlock={failureBlock} />
+          <Separator />
+        </>
       )}
       {view === "OPERATIVO" && (
-        <OperationalBlocks response={operational} link={link} failureBlock={failureBlock} />
+        <>
+          <OperationalBlocks response={operational} link={link} failureBlock={failureBlock} />
+          <Separator />
+        </>
       )}
       {view === "INTERVENCIONES" && (
-        <InterventionsPanel response={interventions} link={link} failureBlock={failureBlock} onRetry={retry} />
+        <>
+          <InterventionsPanel response={interventions} link={link} failureBlock={failureBlock} onRetry={retry} />
+          <Separator />
+        </>
       )}
       {view === "INDICADORES" && (
         <div className="report-stack">

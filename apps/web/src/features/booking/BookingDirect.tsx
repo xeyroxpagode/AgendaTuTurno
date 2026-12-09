@@ -1,372 +1,316 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Button, EmptyState } from "@youngkingz/ui";
-import {
-  createAgendaReservation,
-  listAgendaProfessionals,
-  listAgendaServices,
-  type ProfessionalOption,
-  type ServiceOption,
-} from "@/features/agenda/api";
+import { ArrowLeft, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { BookingReview, BookingTicket, Button, ErrorState, Field, LoadingState, RecoveryState, UnknownState } from "@youngkingz/ui";
+import { QuantityStepper } from "@youngkingz/ui/interaction";
+import { useStaffAccess } from "@/components/AppShell";
+import { api, ApiError } from "@/lib/api/client";
+import { createAgendaReservation, listAgendaProfessionals } from "@/features/agenda/api";
+import { getServices } from "@/features/catalog/api";
+import { getClient, searchClients, type ClientProfileSummary } from "@/features/clients/api";
+import { loadInventory } from "@/features/inventory/api";
+import { publicStore, formatPrice, localClock, type PublicService, type PublicProfessional, type Slot, type BookingWindow } from "@/features/public-store/api";
+import { BookingAvailability, BookingChoice } from "./BookingControls";
+import "./booking-direct.css";
 
 type Contact = { name: string; phone: string; email: string };
-type Draft = {
-  serviceId: string;
-  staffMemberId: string; // "" = cualquiera disponible
-  localDate: string;
-  visibleStart: string; // HH:mm
-  contact: Contact;
-  reason: string;
-};
+type Draft = { serviceIds: string[]; products: Record<string, number>; professional: string; date: string; slot: Slot | null; timezone: string; contact: Contact; reason: string };
+type Editor = "service" | "products" | "professional" | "time" | "client";
+type Attempt = { id: string; draft: Draft };
+type BookingProduct = { sku: string; name: string; priceMinor: number };
 
-const emptyContact: Contact = { name: "", phone: "", email: "" };
-
-const emptyDraft: Draft = {
-  serviceId: "",
-  staffMemberId: "",
-  localDate: "",
-  visibleStart: "",
-  contact: { ...emptyContact },
-  reason: "",
-};
-
-/**
- * R03.2 · Reserva compartida · modo DIRECT (Staff).
- *
- * Superficie de revisión editable: servicio, profesional, fecha, horario y
- * contacto del cliente en una composición clara. Cada región es un control de
- * selección que se abre al tocar (sin recorrer etapas de descubrimiento
- * comercial). Al confirmar se llama a la operación asistida de Staff
- * (createAgendaReservation) y se reporta el resultado trazable.
- *
- * No duplica el formulario de Cliente; comparte la misma representación de
- * decisión (servicio · profesional · fecha/hora · contacto) y la misma validación
- * de servidor (el backend asigna profesional cuando es "cualquiera" y valida
- * disponibilidad y conflicto de horario).
- */
-export function BookingDirect({
-  onCreated,
-  onClose,
-}: {
-  onCreated?: (reservationId: string) => void;
-  onClose?: () => void;
+export function BookingDirect({ onCreated, onClose, initialDate = "", initialProfessional = "", initialContact, initialClientId }: {
+  onCreated?: (reservationId: string) => void; onClose?: () => void;
+  initialDate?: string; initialProfessional?: string; initialContact?: Partial<Contact>; initialClientId?: string;
 }) {
-  const [services, setServices] = useState<ServiceOption[]>([]);
-  const [professionals, setProfessionals] = useState<ProfessionalOption[]>([]);
-  const [draft, setDraft] = useState<Draft>(emptyDraft);
+  const access = useStaffAccess();
+  const businessId = access?.context.businessId ?? "";
+  const scope = `${businessId}:${access?.context.roleAssignmentId ?? ""}`;
+  const storageKey = `ykz-assisted-booking:${scope}:${initialClientId ?? (initialDate || "general")}:${initialProfessional || "ANY"}`;
+  const [draft, setDraft] = useState<Draft>(() => ({ serviceIds: [], products: {}, professional: initialProfessional || "ANY", date: initialDate,
+    slot: null, timezone: "UTC", contact: { name: "", phone: "", email: "", ...initialContact }, reason: "" }));
+  const [catalog, setCatalog] = useState<{ services: PublicService[]; professionals: PublicProfessional[]; window?: BookingWindow | null }>();
+  const [products, setProducts] = useState<BookingProduct[]>([]);
+  const [productError, setProductError] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [retry, setRetry] = useState(0);
+  const [editor, setEditor] = useState<Editor | null>(null);
+  const [search, setSearch] = useState("");
+  const [clients, setClients] = useState<ClientProfileSummary[]>([]);
+  const [clientError, setClientError] = useState("");
+  const [clientLoading, setClientLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
-  const [loaded, setLoaded] = useState(false);
+  const [uncertain, setUncertain] = useState(false);
+  const [notReceived, setNotReceived] = useState(false);
+  const [restored, setRestored] = useState(false);
+  const pending = useRef(false);
+  const attempt = useRef<Attempt | null>(null);
+  const backup = useRef<Draft | null>(null);
+  const returnAfterService = useRef(false);
+  const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    let active = true;
-    Promise.all([listAgendaServices(), listAgendaProfessionals()]).then(
-      ([svcs, pros]) => {
-        if (active) {
-          setServices(svcs);
-          setProfessionals(pros);
-          setLoaded(true);
-        }
-      },
-      () => {
-        if (active) setError("No se pudieron cargar los servicios ni los profesionales del negocio.");
-      },
-    );
-    return () => {
-      active = false;
+    const controller = new AbortController();
+    setLoadError("");
+    const loadServices = async () => {
+      const items = [];
+      let cursor: string | null = null;
+      do {
+        const response = await getServices(`lifecycle=ACTIVE&limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, controller.signal);
+        items.push(...response.items);
+        cursor = response.nextCursor;
+      } while (cursor && !controller.signal.aborted);
+      return items.filter((item) => item.currentTerms && item.category?.lifecycle === "ACTIVE").map((item) => ({
+        id: item.id, name: item.name, priceMinor: item.currentTerms!.money.amountMinor, durationMinutes: item.currentTerms!.durationMinutes, conditions: item.currentTerms!.conditions ?? null,
+      }));
     };
-  }, []);
-
-  const service = services.find((item) => item.id === draft.serviceId);
-  const professional = professionals.find((item) => item.staffMemberId === draft.staffMemberId);
-  const complete =
-    Boolean(draft.serviceId) &&
-    Boolean(draft.localDate) &&
-    Boolean(draft.visibleStart) &&
-    Boolean(draft.contact.name) &&
-    Boolean(draft.contact.phone);
-
-  function update(next: Partial<Draft>) {
-    setDraft((current) => ({ ...current, ...next }));
-  }
-
-  function updateContact(key: "name" | "phone" | "email", value: string) {
-    setDraft((current) => ({ ...current, contact: { ...current.contact, [key]: value } }));
-  }
-
-  async function create() {
-    if (!complete || busy) return;
-    setBusy(true);
-    setError("");
-    try {
-      const result = await createAgendaReservation({
-        serviceIds: [draft.serviceId],
-        localDate: draft.localDate,
-        visibleStart: draft.visibleStart,
-        professionalPreference:
-          draft.staffMemberId
-            ? { type: "SPECIFIC", staffMemberId: draft.staffMemberId }
-            : { type: "ANY" },
-        contact: {
-          name: draft.contact.name,
-          phone: draft.contact.phone,
-          email: draft.contact.email || undefined,
-        },
-        reason: draft.reason || undefined,
-      });
-      setMessage(`Turno creado para el ${draft.localDate} a las ${draft.visibleStart}.`);
-      setDraft(emptyDraft);
-      onCreated?.(result.reservationId);
-    } catch (cause: unknown) {
-      setError(
-        cause instanceof Error ? cause.message : "No se pudo crear el turno. Intentá de nuevo.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (!loaded) {
-    return <div className="content" style={{ padding: 24 }}><p role="status">Cargando servicios y profesionales…</p></div>;
-  }
-
-  if (services.length === 0) {
-    return (
-      <div className="content" style={{ padding: 24 }}>
-        <EmptyState
-          title="Sin servicios publicados"
-          detail="El negocio no tiene servicios disponibles para reservar."
-          action={
-            <Button variant="ghost" onClick={onClose}>
-              Cerrar
-            </Button>
-          }
-        />
-      </div>
+    // Staff conserva servicios vigentes aunque no estén publicados al público.
+    void Promise.all([loadServices(), listAgendaProfessionals(), publicStore.services(businessId, controller.signal).catch(() => null)]).then(
+      ([services, professionals, published]) => { if (!controller.signal.aborted) setCatalog({ services, professionals: professionals.map((person) => ({ id: person.staffMemberId, name: person.displayName })), window: published?.bookingWindow }); },
+      () => { if (!controller.signal.aborted) setLoadError("No pudimos cargar los servicios y profesionales."); },
     );
+    return () => controller.abort();
+  }, [businessId, retry]);
+
+  useEffect(() => {
+    if (editor !== "products" || products.length) return;
+    let active = true;
+    setProductError("");
+    void loadInventory().then((snapshot) => {
+      if (!active) return;
+      setProducts(snapshot.items.filter((item) => item.active && item.use !== "INTERNAL" && item.priceMinor !== null)
+        .map((item) => ({ sku: item.sku, name: item.name, priceMinor: item.priceMinor! })));
+    }, () => { if (active) setProductError("No pudimos consultar los productos. Podés seguir sin ellos."); });
+    return () => { active = false; };
+  }, [editor, products.length]);
+
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem(storageKey);
+      if (saved) {
+        const recovered = JSON.parse(saved) as Attempt;
+        if (recovered.id && recovered.draft?.contact) {
+          // Un intento guardado antes de Productos no trae ese campo. Se
+          // normaliza para recuperar la reserva sin cambiar identidad ni payload.
+          const normalised = { ...recovered, draft: { ...recovered.draft, products: recovered.draft.products ?? {} } };
+          attempt.current = normalised;
+          setDraft(normalised.draft);
+          setUncertain(true);
+        }
+      } else {
+        const draftPayload = sessionStorage.getItem(`${storageKey}:draft`);
+        if (draftPayload) {
+          const savedDraft = JSON.parse(draftPayload) as Draft;
+          if (savedDraft.contact && Array.isArray(savedDraft.serviceIds)) setDraft({ ...savedDraft, products: savedDraft.products ?? {} });
+        }
+      }
+    } catch { setError("No pudimos recuperar el borrador. Verificá la agenda antes de confirmar otro turno."); setUncertain(true); }
+    setRestored(true);
+  }, [storageKey]);
+
+  useEffect(() => {
+    if (!restored) return;
+    try { sessionStorage.setItem(`${storageKey}:draft`, JSON.stringify(draft)); }
+    catch { /* El borrador permanece en memoria; confirmar exige guardar el intento. */ }
+  }, [draft, restored, storageKey]);
+
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+  }, [editor]);
+
+  useEffect(() => {
+    if (editor !== "client" || !access?.context.capabilities.includes("clients.read")) return;
+    const controller = new AbortController();
+    setClientLoading(true);
+    setClientError("");
+    void searchClients(search, undefined, 20, controller.signal).then(
+      (result) => { if (!controller.signal.aborted) { setClients(result.items); setClientLoading(false); } },
+      () => { if (!controller.signal.aborted) { setClientError("No pudimos buscar las fichas. Podés ingresar el contacto sin vincular una cuenta."); setClientLoading(false); } },
+    );
+    return () => controller.abort();
+  }, [editor, search, access]);
+
+  const selected = catalog?.services.filter((item) => draft.serviceIds.includes(item.id)) ?? [];
+  const professional = catalog?.professionals.find((item) => item.id === draft.professional);
+  const eligible = catalog?.professionals.filter((person) => !person.serviceIds || draft.serviceIds.every((id) => person.serviceIds!.includes(id))) ?? [];
+  const total = selected.reduce((sum, service) => sum + service.priceMinor, 0);
+  const complete = selected.length > 0 && selected.length === draft.serviceIds.length && Boolean(draft.slot && draft.contact.name.trim() && draft.contact.phone.trim())
+    && (draft.professional === "ANY" || eligible.some((item) => item.id === draft.professional));
+  const clock = draft.slot ? localClock(draft.slot.start, draft.timezone) : "Elegir horario";
+  const dateLabel = draft.date ? new Intl.DateTimeFormat("es-AR", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${draft.date}T12:00:00Z`)) : "Elegir fecha";
+
+  function edit(next: Editor) { backup.current = draft; setEditor(next); setError(""); }
+  function returnToReview(cancel = false) {
+    if (cancel && backup.current) setDraft(backup.current);
+    if (!cancel && returnAfterService.current) { returnAfterService.current = false; setEditor("time"); return; }
+    returnAfterService.current = false;
+    backup.current = null;
+    setEditor(null);
+  }
+  function persist(value: Attempt | null) {
+    if (value) sessionStorage.setItem(storageKey, JSON.stringify(value));
+    else sessionStorage.removeItem(storageKey);
+  }
+  function finish(reservationId: string) {
+    persist(null);
+    try { sessionStorage.removeItem(`${storageKey}:draft`); } catch { /* No reenviar: la confirmación ya es conocida. */ }
+    // Intención de productos del turno: NO es venta ni compromiso de stock.
+    // La Caja la ofrece como borrador al preparar la venta de esa atención.
+    try {
+      const intent = Object.entries(draft.products).filter(([, quantity]) => quantity > 0).map(([sku, quantity]) => {
+        const product = products.find((item) => item.sku === sku);
+        return { sku, name: product?.name ?? sku, quantity, unitPriceMinor: product?.priceMinor ?? 0 };
+      });
+      if (intent.length) sessionStorage.setItem(`ykz-booking-products:${businessId}:${reservationId}`, JSON.stringify(intent));
+    } catch { /* La reserva ya fue confirmada; el borrador es complementario. */ }
+    attempt.current = null;
+    setUncertain(false);
+    onCreated?.(reservationId);
+  }
+  function requestBody(value: Draft) {
+    return { serviceIds: value.serviceIds, localDate: value.date, visibleStart: value.slot ? localClock(value.slot.start, value.timezone) : "",
+      professionalPreference: value.professional === "ANY" ? { type: "ANY" as const } : { type: "SPECIFIC" as const, staffMemberId: value.professional },
+      contact: { name: value.contact.name.trim(), phone: value.contact.phone.trim(), email: value.contact.email.trim() || undefined }, reason: value.reason.trim() || undefined };
+  }
+  async function confirm() {
+    if (!complete || pending.current || uncertain) return;
+    pending.current = true;
+    setBusy(true); setError("");
+    const current = attempt.current = { id: crypto.randomUUID(), draft };
+    try {
+      // Si no podemos conservar el intento, no enviar una operación irrecuperable.
+      persist(current);
+      const result = await createAgendaReservation(requestBody(draft), current.id);
+      finish(result.reservationId);
+    } catch (cause) {
+      const definitive = cause instanceof ApiError && cause.status < 500;
+      if (definitive) { persist(null); attempt.current = null; }
+      else setUncertain(true);
+      setError(definitive ? (cause.code === "SLOT_CONFLICT" ? "Ese horario acaba de ocuparse. Cambialo sin perder el resto del turno." : cause.message)
+        : "No pudimos comprobar la confirmación. Consultá el resultado antes de reservar nuevamente.");
+    } finally { pending.current = false; setBusy(false); }
+  }
+  async function recover() {
+    if (!attempt.current || pending.current) return;
+    pending.current = true; setBusy(true); setError("");
+    try {
+      const result = await api<{ status: string; responseBody?: { reservationId?: string } }>(`/v1/operations/${attempt.current.id}`);
+      if (result.status === "SUCCEEDED" && result.responseBody?.reservationId) finish(result.responseBody.reservationId);
+      else if (result.status === "FAILED") { persist(null); attempt.current = null; setUncertain(false); setError("El intento no se completó. Revisá el turno antes de confirmar de nuevo."); }
+      else setError("El intento sigue pendiente. No se envió una segunda reserva.");
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 404) { setNotReceived(true); setError("El servidor no encuentra el intento. Podés reenviar exactamente el mismo intento, sin crear una segunda identidad."); }
+      else setError("Todavía no pudimos comprobar el intento. Verificá la agenda antes de reservar de nuevo.");
+    }
+    finally { pending.current = false; setBusy(false); }
+  }
+  async function replayOriginal() {
+    const original = attempt.current;
+    if (!notReceived || !original || pending.current) return;
+    pending.current = true; setBusy(true); setError("");
+    try {
+      const result = await createAgendaReservation(requestBody(original.draft), original.id);
+      finish(result.reservationId);
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status < 500) { persist(null); attempt.current = null; setUncertain(false); setNotReceived(false); setError(cause.message); }
+      else setError("El resultado sigue sin comprobarse. Conservamos el intento original.");
+    } finally { pending.current = false; setBusy(false); }
   }
 
-  return (
-    <section className="content booking-direct" style={{ padding: 24, maxWidth: 560, marginInline: "auto" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16 }}>
-        <h2 style={{ margin: 0, fontSize: "1.25rem" }}>Nuevo turno</h2>
-        {onClose && (
-          <Button variant="ghost" size="compact" onClick={onClose}>
-            Cerrar
-          </Button>
-        )}
-      </div>
-
-      {error && <p className="notice error" role="alert">{error}</p>}
-      {message && <p className="notice success" role="status">{message}</p>}
-
-      <dl className="booking-direct-review" style={{ display: "grid", gap: 10, marginBottom: 16 }}>
-        <div style={{ display: "grid", gap: 6 }}>
-          <span style={{ fontSize: ".82rem", color: "var(--muted)" }}>Servicio</span>
-          <select
-            value={draft.serviceId}
-            onChange={(event) => update({ serviceId: event.target.value })}
-            disabled={busy}
-            style={{
-              minHeight: "var(--touch)",
-              paddingInline: "var(--space-3)",
-              border: "1px solid var(--control-line)",
-              borderRadius: "var(--radius-sm)",
-              background: "var(--raised)",
-              color: "var(--text)",
-              font: "inherit",
-              fontSize: "1rem",
-            }}
-          >
-            <option value="">Elegí un servicio</option>
-            {services.map((item) => (
-              <option key={item.id} value={item.id} disabled={item.lifecycle !== "ACTIVE"}>
-                {item.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div style={{ display: "grid", gap: 6 }}>
-          <span style={{ fontSize: ".82rem", color: "var(--muted)" }}>Profesional</span>
-          <select
-            value={draft.staffMemberId}
-            onChange={(event) => update({ staffMemberId: event.target.value })}
-            disabled={busy}
-            style={{
-              minHeight: "var(--touch)",
-              paddingInline: "var(--space-3)",
-              border: "1px solid var(--control-line)",
-              borderRadius: "var(--radius-sm)",
-              background: "var(--raised)",
-              color: "var(--text)",
-              font: "inherit",
-              fontSize: "1rem",
-            }}
-          >
-            <option value="">Cualquier disponible</option>
-            {professionals.map((item) => (
-              <option key={item.staffMemberId} value={item.staffMemberId}>
-                {item.displayName}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div style={{ display: "grid", gap: 6 }}>
-          <span style={{ fontSize: ".82rem", color: "var(--muted)" }}>Fecha</span>
-          <input
-            type="date"
-            value={draft.localDate}
-            onChange={(event) => update({ localDate: event.target.value })}
-            disabled={busy}
-            style={{
-              minHeight: "var(--touch)",
-              paddingInline: "var(--space-3)",
-              border: "1px solid var(--control-line)",
-              borderRadius: "var(--radius-sm)",
-              background: "var(--raised)",
-              color: "var(--text)",
-              font: "inherit",
-              fontSize: "1rem",
-            }}
-          />
-        </div>
-
-        <div style={{ display: "grid", gap: 6 }}>
-          <span style={{ fontSize: ".82rem", color: "var(--muted)" }}>Horario</span>
-          <input
-            type="time"
-            value={draft.visibleStart}
-            onChange={(event) => update({ visibleStart: event.target.value })}
-            disabled={busy}
-            style={{
-              minHeight: "var(--touch)",
-              paddingInline: "var(--space-3)",
-              border: "1px solid var(--control-line)",
-              borderRadius: "var(--radius-sm)",
-              background: "var(--raised)",
-              color: "var(--text)",
-              font: "inherit",
-              fontSize: "1rem",
-            }}
-          />
-        </div>
-      </dl>
-
-      <div style={{ display: "grid", gap: 10, marginBottom: 16 }}>
-        <div style={{ display: "grid", gap: 6 }}>
-          <span style={{ fontSize: ".82rem", color: "var(--muted)" }}>Cliente · nombre</span>
-          <input
-            value={draft.contact.name}
-            onChange={(event) => updateContact("name", event.target.value)}
-            placeholder="Nombre y apellido"
-            disabled={busy}
-            style={{
-              minHeight: "var(--touch)",
-              paddingInline: "var(--space-3)",
-              border: "1px solid var(--control-line)",
-              borderRadius: "var(--radius-sm)",
-              background: "var(--raised)",
-              color: "var(--text)",
-              font: "inherit",
-              fontSize: "1rem",
-            }}
-          />
-        </div>
-        <div style={{ display: "grid", gap: 6 }}>
-          <span style={{ fontSize: ".82rem", color: "var(--muted)" }}>Teléfono</span>
-          <input
-            type="tel"
-            value={draft.contact.phone}
-            onChange={(event) => updateContact("phone", event.target.value.replace(/\s/g, ""))}
-            placeholder="+54 9 11 2345-6789"
-            disabled={busy}
-            style={{
-              minHeight: "var(--touch)",
-              paddingInline: "var(--space-3)",
-              border: "1px solid var(--control-line)",
-              borderRadius: "var(--radius-sm)",
-              background: "var(--raised)",
-              color: "var(--text)",
-              font: "inherit",
-              fontSize: "1rem",
-            }}
-          />
-        </div>
-        <div style={{ display: "grid", gap: 6 }}>
-          <span style={{ fontSize: ".82rem", color: "var(--muted)" }}>Correo electrónico (opcional)</span>
-          <input
-            type="email"
-            value={draft.contact.email}
-            onChange={(event) => updateContact("email", event.target.value)}
-            placeholder="correo@ejemplo.com"
-            disabled={busy}
-            style={{
-              minHeight: "var(--touch)",
-              paddingInline: "var(--space-3)",
-              border: "1px solid var(--control-line)",
-              borderRadius: "var(--radius-sm)",
-              background: "var(--raised)",
-              color: "var(--text)",
-              font: "inherit",
-              fontSize: "1rem",
-            }}
-          />
-        </div>
-        <div style={{ display: "grid", gap: 6 }}>
-          <span style={{ fontSize: ".82rem", color: "var(--muted)" }}>Motivo / notas (opcional)</span>
-          <textarea
-            value={draft.reason}
-            onChange={(event) => update({ reason: event.target.value })}
-            placeholder="Opcional"
-            rows={2}
-            disabled={busy}
-            style={{
-              minHeight: 88,
-              padding: "var(--space-3)",
-              border: "1px solid var(--control-line)",
-              borderRadius: "var(--radius-sm)",
-              background: "var(--raised)",
-              color: "var(--text)",
-              font: "inherit",
-              fontSize: "1rem",
-              resize: "vertical",
-            }}
-          />
-        </div>
-      </div>
-
-      <div className="booking-direct-summary" style={{
-        display: "flex", flexWrap: "wrap", gap: 10, alignItems: "baseline", marginBottom: 16,
-      }}>
-        <span style={{ fontSize: ".82rem", color: "var(--muted)" }}>Reserva</span>
-        <strong style={{ fontSize: ".95rem" }}>{service?.name ?? "—"}</strong>
-        <span style={{ fontSize: ".82rem", color: "var(--muted)" }}>·</span>
-        <strong style={{ fontSize: ".95rem" }}>{professional?.displayName ?? "Cualquier profesional"}</strong>
-        <span style={{ fontSize: ".82rem", color: "var(--muted)" }}>{draft.localDate ? `· ${draft.localDate}` : ""}</span>
-        <span style={{ fontSize: ".82rem", color: "var(--muted)" }}>{draft.visibleStart ? `· ${draft.visibleStart}` : ""}</span>
-      </div>
-
-      <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
-        <Button variant="ghost" disabled={busy} onClick={() => { update(emptyDraft); setError(""); setMessage(""); onClose?.(); }}>
-          Cancelar
-        </Button>
-        <Button
-          disabled={!complete || busy}
-          loading={busy}
-          onClick={create}
-        >
-          Crear turno
-        </Button>
-      </div>
-
-      <p style={{ fontSize: ".82rem", color: "var(--muted)", marginTop: 8 }}>
-        El turno se confirma en la agenda del profesional seleccionado (o se asigna
-        automáticamente si elegís "Cualquier disponible"). El cliente se paga en el local.
-      </p>
-    </section>
-  );
+  return <section className="booking-direct" aria-label="Nuevo turno">
+    <header className="booking-direct-header">
+      {editor ? <button type="button" className="store-icon" aria-label="Cancelar edición" onClick={() => returnToReview(true)}><ArrowLeft size={20} /></button> : null}
+      <h2 ref={heading} tabIndex={-1}>{editor ? ({ service: "Servicios", products: "Productos", professional: "Profesional", time: "Fecha y horario", client: "Cliente" })[editor] : "Nuevo turno"}</h2>
+      {!editor && onClose && <button type="button" className="store-icon" aria-label="Cerrar nuevo turno" disabled={busy} onClick={onClose}><X size={20} /></button>}
+    </header>
+    {
+      loadError
+        ? <ErrorState title="No se pudieron cargar los servicios" message={loadError} onRetry={() => setRetry((value) => value + 1)} />
+        : !catalog
+          ? <LoadingState label="Cargando servicios y profesionales…" />
+          : editor === "service"
+            ? (
+              <div className="booking-choices">
+                {catalog.services.length === 0 && <p>No hay servicios publicados.</p>}
+                {catalog.services.map((item) => <BookingChoice key={item.id} label={item.name} detail={`${item.durationMinutes} min`} end={formatPrice(item.priceMinor)}
+                  selected={draft.serviceIds.includes(item.id)} onSelect={() => setDraft((value) => ({ ...value, slot: null,
+                    serviceIds: value.serviceIds.includes(item.id) ? value.serviceIds.filter((id) => id !== item.id) : [...value.serviceIds, item.id] }))} />)}
+              </div>
+            )
+            : editor === "products"
+              ? (
+                <div className="booking-direct-products">
+                  {productError && <ErrorState title="No se pudieron cargar los productos" message={productError} />}
+                  {!products.length && !productError && <LoadingState label="Consultando productos…" />}
+                  {products.map((item) => <div className="booking-product-row" key={item.sku}>
+                    <span><strong>{item.name}</strong><small>{formatPrice(item.priceMinor)}</small></span>
+                    <QuantityStepper label={item.name} value={draft.products[item.sku] ?? 0} onChange={(value) => setDraft((current) => ({ ...current, products: { ...current.products, [item.sku]: value } }))} />
+                  </div>)}
+                  <p className="muted">Es una intención para la visita. No crea venta, cobro ni reserva de stock. En esta sesión, la Caja la propone como borrador; al cerrar la pestaña debés revisarla igualmente.</p>
+                </div>
+              )
+              : editor === "professional"
+                ? (
+                  <div className="booking-choices">
+                    <BookingChoice label="Cualquier profesional" detail="Se asigna al confirmar" selected={draft.professional === "ANY"} onSelect={() => setDraft((value) => ({ ...value, professional: "ANY", slot: null }))} />
+                    {eligible.map((item) => <BookingChoice key={item.id} label={item.name} selected={draft.professional === item.id} onSelect={() => setDraft((value) => ({ ...value, professional: item.id, slot: null }))} />)}
+                  </div>
+                )
+                : editor === "time"
+                  ? draft.serviceIds.length
+                    ? <BookingAvailability authority="staff" businessId={businessId} draft={draft} bookingWindow={catalog.window ?? undefined}
+                      onDate={(date) => setDraft((value) => ({ ...value, date, slot: null }))} onSlot={(slot, timezone) => setDraft((value) => ({ ...value, slot, timezone }))} />
+                    : <div><p>Elegí un servicio para consultar horarios.</p><Button onClick={() => { returnAfterService.current = true; setEditor("service"); }}>Elegir servicio</Button></div>
+                  : editor === "client"
+                    ? (
+                      <div className="booking-direct-client">
+                        {access?.context.capabilities.includes("clients.read") && <><Field label="Buscar cliente" type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
+                          {clientLoading && <LoadingState label="Buscando clientes…" />}{clientError && <ErrorState title="No se pudieron buscar las fichas" message={clientError} />}
+                          {clients.map((item) => <BookingChoice key={item.id} label={item.name} detail={item.primaryContact?.value} selected={false} disabled={clientLoading} onSelect={() => {
+                            setClientLoading(true); setClientError("");
+                            void getClient(item.id).then((profile) => {
+                              const phone = profile.contacts.find((contact) => ["telefono", "whatsapp"].includes(contact.type));
+                              const email = profile.contacts.find((contact) => contact.type === "email");
+                              setDraft((value) => ({ ...value, contact: { name: item.name, phone: phone?.value ?? "", email: email?.value ?? "" } }));
+                            }, () => setClientError("No pudimos recuperar los contactos. Podés ingresar el contacto sin vincular una cuenta.")).finally(() => setClientLoading(false));
+                          }} />)}</>}
+                        <Field label="Nombre y apellido" value={draft.contact.name} onChange={(event) => setDraft((value) => ({ ...value, contact: { ...value.contact, name: event.target.value } }))} />
+                        <Field label="Celular" type="tel" value={draft.contact.phone} onChange={(event) => setDraft((value) => ({ ...value, contact: { ...value.contact, phone: event.target.value } }))} />
+                        <details><summary>Más detalles</summary><Field label="Correo electrónico" type="email" value={draft.contact.email} onChange={(event) => setDraft((value) => ({ ...value, contact: { ...value.contact, email: event.target.value } }))} />
+                          <Field label="Nota del turno" value={draft.reason} onChange={(event) => setDraft((value) => ({ ...value, reason: event.target.value }))} /></details>
+                      </div>
+                    )
+                    : (
+                      <div>
+                        <BookingTicket customer={draft.contact.name || "Cliente"} service={selected.map((item) => item.name).join(" · ") || "Elegir servicio"} professional={professional?.name ?? "Cualquier profesional"} date={dateLabel} time={clock} status={draft.serviceIds.length > 0 ? "Borrador" : "Sin servicios"} amount={selected.length ? formatPrice(total) : undefined} />
+                        <BookingReview items={[
+                          { label: "Servicios", value: selected.map((item) => item.name).join(" · ") || "Elegir servicio" },
+                          { label: "Profesional", value: professional?.name ?? "Cualquier profesional" },
+                          { label: "Fecha y horario", value: `${dateLabel} ${clock}` },
+                          { label: "Productos (intención)", value: Object.entries(draft.products).filter(([, quantity]) => quantity > 0).map(([sku, quantity]) => `${quantity} × ${products.find((item) => item.sku === sku)?.name ?? sku}`).join(" · ") || "Sin productos" },
+                          { label: "Cliente", value: draft.contact.name ? `${draft.contact.name}${draft.contact.phone ? ` · ${draft.contact.phone}` : ""}` : "Elegir cliente o ingresar contacto" },
+                        ]} onEdit={(label) => {
+                          if (label === "Servicios") edit("service");
+                          else if (label === "Profesional") edit("professional");
+                          else if (label === "Fecha y horario") edit("time");
+                          else if (label === "Cliente") edit("client");
+                          else if (label === "Productos (intención)") edit("products");
+                        }} />
+                        <p className="muted">Se paga en el local. El precio y la disponibilidad se verifican al confirmar.</p>
+                      </div>
+                    )
+    }
+    {error && <ErrorState title="Error de reserva" message={error} />}
+    <footer className="booking-direct-footer">
+      {editor ? <Button onClick={() => returnToReview()}>Aplicar cambios</Button>
+        : (uncertain ? (
+          <div>
+            <UnknownState title="Resultado de reserva incierto" message="Consultá el intento antes de reservar nuevamente para evitar duplicados." onCheck={() => void recover()} />
+            {notReceived && <RecoveryState title="Intento no encontrado en el servidor" message="Podés reenviar exactamente el mismo intento, sin crear una segunda identidad." onRecover={() => void replayOriginal()} />}
+          </div>
+        ) : <Button disabled={!complete || !catalog} loading={busy} onClick={() => void confirm()}>Confirmar turno</Button>)}
+    </footer>
+  </section>;
 }

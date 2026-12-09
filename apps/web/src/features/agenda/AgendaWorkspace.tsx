@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ChevronRight, Search, SlidersHorizontal, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Button, EmptyState, StatusPill } from "@youngkingz/ui";
+import { Button, EmptyState, EntityRow, ErrorState, Field, LoadingState, StatusPill, SuccessState } from "@youngkingz/ui";
 import { ModalSurface } from "@youngkingz/ui/interaction";
 import { ApiError } from "@/lib/api/client";
 import { useStaffAccess } from "@/components/AppShell";
@@ -15,6 +15,8 @@ import {
   type AgendaCourse, type AgendaDetail, type AgendaItem, type ProfessionalOption,
 } from "./api";
 import { BookingDirect } from "@/features/booking/BookingDirect";
+import { ReceptionAgenda } from "./ReceptionAgenda";
+import { ReceptionReservationDetail } from "./ReceptionReservationDetail";
 import "./agenda.css";
 
 type DateRange = { from: string; to: string };
@@ -302,7 +304,21 @@ export function AgendaWorkspace() {
   const activeFilterCount = Number(dayCount > 1) + Number(statusFilter !== "ALL") + Number(Boolean(staffFilter));
 
   return (
-    <div className="content agenda-content" data-agenda-role={context?.role}>
+    <div className={`content agenda-content${isReception ? " reception-agenda-page" : ""}`} data-agenda-role={context?.role}>
+      {isReception ? <>
+        <ReceptionAgenda from={range.from} to={range.to} today={today} items={items} courses={courseOccupancy}
+          professionals={professionals} loading={loading} error={error} message={message} openingId={openingId}
+          canCreate={canCreate} canAttend={can("attendance.register")} canReadAttendance={can("attendance.read")} canAvailability={can("availability.read")}
+          nextCursor={nextCursor} loadingMore={loadingMore} search={search} staffFilter={staffFilter} statusFilter={statusFilter}
+          onSearch={setSearch} onProfessional={setStaffFilter} onStatus={setStatusFilter} onDate={(date) => setRange({ from: date, to: date })}
+          onRange={(from, to) => setRange({ from, to })} onOpen={(id) => void openReservation(id)}
+          onCreate={() => { setCreating(true); setMessage(""); setError(""); }} onRetry={() => void load()} onMore={() => void loadMore()} />
+        {creating && canCreate && <ModalSurface className="reception-booking-dialog yk-sheet" labelId="direct-booking-label" onDismiss={() => setCreating(false)}>
+          <span id="direct-booking-label" className="sr-only">Nuevo turno</span>
+          <BookingDirect initialDate={range.from} initialProfessional={staffFilter}
+            onCreated={() => { setCreating(false); setMessage("Turno confirmado."); void load(); }} onClose={() => setCreating(false)} />
+        </ModalSurface>}
+      </> : <>
       <header className="page-header">
         <div>
           <h1 className="page-title">{isReception && range.from === today && range.to === today ? "Hoy" : "Agenda"}</h1>
@@ -327,8 +343,8 @@ export function AgendaWorkspace() {
         </div>
       </header>
 
-      {!selected && error && <div className="notice error" role="alert">{error} <Button className="ghost" onClick={() => void load()}>Reintentar</Button></div>}
-      {!selected && message && <div className="notice success" role="status">{message}</div>}
+      {!selected && error && <ErrorState title="Error de agenda" message={error} onRetry={() => void load()} />}
+      {!selected && message && <SuccessState title="Operación registrada" message={message} />}
 
       <div className="agenda-toolbar agenda-date-tools" role="group" aria-label="Filtros de la agenda">
         <DayRail anchor={range.from} selected={dayCount === 1 ? range.from : undefined}
@@ -395,7 +411,7 @@ export function AgendaWorkspace() {
       </section>}
 
       {loading ? (
-        <div className="stack skeleton-list" role="status" aria-busy="true" aria-label="Cargando agenda">{[1, 2, 3, 4].map((item) => <div className="skeleton" key={item} />)}</div>
+        <LoadingState label="Cargando agenda…" />
       ) : items.length === 0 ? (
         <EmptyState
           title="Sin turnos en el período"
@@ -409,24 +425,9 @@ export function AgendaWorkspace() {
           {grouped.map(([staffMemberId, group]) => (
             <section className="agenda-group" key={staffMemberId} aria-label={isReception && dayCount === 1 ? staffMemberId : `Turnos de ${nameOf(staffMemberId)}`}>
               <h2>{isReception && dayCount === 1 ? staffMemberId : isBarber ? "Turnos" : nameOf(staffMemberId)}</h2>
-              <ul className="agenda-list">
-                {group.map((item) => (
-                  <li key={item.id}>
-                    <button type="button" className="agenda-item agenda-reservation" aria-haspopup="dialog" aria-expanded={selected?.reservation.id === item.id} aria-busy={openingId === item.id || undefined} onClick={() => void openReservation(item.id)}>
-                      <time dateTime={item.startsAt} className="agenda-time prime-metric">{timeIn(item.startsAt, item.businessTimezone)}{dayCount > 1 && <small>{shortDay.format(new Date(`${item.localDate}T12:00:00`))}</small>}</time>
-                      <span className="agenda-main">
-                        <strong>{item.customerName ?? "Cliente"}</strong>
-                        <span className="muted">{item.serviceNames.join(" · ") || "Sin servicios"}</span>
-                        {isReception && dayCount === 1 && <small className="muted">{nameOf(item.staffMemberId)}</small>}
-                      </span>
-                      <span className="agenda-row-status">
-                        <StatusPill tone={statusTone(item.status)}>{item.status === "CONFIRMED" && item.arrivedAt ? "Presente" : statusLabel(item.status)}</StatusPill>
-                      </span>
-                      <ChevronRight size={16} className="agenda-row-chevron" aria-hidden="true" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              {group.map((item) => (
+                <EntityRow key={item.id} label={item.customerName ?? "Cliente"} subtitle={`${item.serviceNames.join(" · ")}`} trailing={<StatusPill tone={statusTone(item.status)}>{item.status === "CONFIRMED" && item.arrivedAt ? "Presente" : statusLabel(item.status)}</StatusPill>} onSelect={() => void openReservation(item.id)} />
+              ))}
             </section>
           ))}
         </div>
@@ -450,10 +451,12 @@ export function AgendaWorkspace() {
           ))}</ul>
         </section>
       )}
+      </>}
 
       {detailLoading && <span className="sr-only" role="status">Abriendo reserva…</span>}
 
-      {selected && (
+      {selected && isReception && <ReceptionReservationDetail key={selected.reservation.id} detail={selected} onClose={closeDetail} onChanged={async () => { await Promise.all([load(), openReservation(selected.reservation.id)]); }} />}
+      {selected && !isReception && (
         <ModalSurface className="agenda-detail yk-sheet" labelId="agenda-detail-title" initialFocus="#agenda-detail-title" onDismiss={closeDetail}>
           <header className="agenda-detail-head">
             <div>
@@ -469,8 +472,8 @@ export function AgendaWorkspace() {
               <Button className="ghost" onClick={closeDetail} disabled={busy} aria-label="Cerrar detalle">Cerrar</Button>
             </div>
           </header>
-          {error && <p className="notice error" role="alert">{error}</p>}
-          {message && <p className="notice success" role="status">{message}</p>}
+          {error && <ErrorState title="Error de reserva" message={error} />}
+          {message && <SuccessState title="Operación registrada" message={message} />}
 
           <div className="agenda-detail-grid">
             <div>
