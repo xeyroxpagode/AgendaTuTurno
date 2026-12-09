@@ -1,0 +1,24 @@
+{
+  "date": "2026-12-04T16:29:06.344Z",
+  "checks": [
+    {
+      "name": "productos-como-intension-en-revision-de-turno",
+      "status": "verified"
+    },
+    {
+      "name": "intension-productos-precargada-en-venta-desde-atencion-ui-api-db",
+      "status": "verified",
+      "sku": "QA-R2-CREMA"
+    }
+  ],
+  "errors": [],
+  "fixture": {
+    "name": "C02 Productos turno QA mx977kk8",
+    "reservationId": "d5dcada5-9ffe-45b6-8858-104858be8060",
+    "sku": "QA-R2-CREMA"
+  },
+  "limits": [
+    "Producto es intención de visita, no venta ni compromiso de stock",
+    "QA local emulado"
+  ]
+}

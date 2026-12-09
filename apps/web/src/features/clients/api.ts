@@ -113,7 +113,7 @@ export function searchClients(q?: string, cursor?: string, limit = 20, signal?: 
 }
 
 export function getClient(clientId: string, signal?: AbortSignal) {
-  return api<ClientProfileSummary>(`/v1/clients/${clientId}`, { signal });
+  return api<ClientProfileSummary & { contacts: ClientContact[] }>(`/v1/clients/${clientId}`, { signal });
 }
 
 export function createClient(input: CreateClientProfileInput) {

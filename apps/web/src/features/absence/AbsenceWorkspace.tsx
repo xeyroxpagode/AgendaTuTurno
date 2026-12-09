@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Button, EmptyState, StatusPill } from "@youngkingz/ui";
+import { Button, DatePicker, EmptyState, EntitySelector, StatusPill } from "@youngkingz/ui";
 import { ApiError, api } from "@/lib/api/client";
 import {
   approveAbsence, applyAbsence, getAbsence, listAbsenceConflicts, listAbsenceProfessionals,
@@ -164,25 +164,9 @@ export function AbsenceWorkspace() {
       {message && <div className="notice success" role="status">{message}</div>}
 
       <div className="agenda-toolbar" role="group" aria-label="Filtros de ausencias">
-        <label className="agenda-date">Estado
-          <select aria-label="Filtro de estado de ausencia" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}>
-            <option value="ALL">Todas</option>
-            <option value="PENDING">Pendientes</option>
-            <option value="APPROVED">Aprobadas</option>
-            <option value="APPLIED">Aplicadas</option>
-            <option value="REJECTED">Rechazadas</option>
-            <option value="WITHDRAWN">Retiradas</option>
-          </select>
-        </label>
+        <EntitySelector label="Estado de ausencia" options={[{ id: "ALL", label: "Todas" }, { id: "PENDING", label: "Pendientes" }, { id: "APPROVED", label: "Aprobadas" }, { id: "APPLIED", label: "Aplicadas" }, { id: "REJECTED", label: "Rechazadas" }, { id: "WITHDRAWN", label: "Retiradas" }]} value={statusFilter} onChange={(id) => setStatusFilter(id as typeof statusFilter)} disabled={busy} />
         {sharedScope && professionals.length > 0 && (
-          <label className="agenda-date">Profesional
-            <select aria-label="Filtro de profesional" value={staffFilter} onChange={(event) => setStaffFilter(event.target.value)}>
-              <option value="">Todos</option>
-              {professionals.map((professional) => (
-                <option key={professional.staffMemberId} value={professional.staffMemberId}>{professional.displayName}</option>
-              ))}
-            </select>
-          </label>
+          <EntitySelector label="Profesional" options={professionals.map((professional) => ({ id: professional.staffMemberId, label: professional.displayName }))} value={staffFilter || null} onChange={(id) => setStaffFilter(id ?? "")} disabled={busy} placeholder="Todos los profesionales" />
         )}
       </div>
 
@@ -191,16 +175,9 @@ export function AbsenceWorkspace() {
           <h2>Nueva solicitud</h2>
           <div className="agenda-form">
             {sharedScope && (
-              <label>Profesional de la ausencia
-                <select value={form.staffMemberId} onChange={(event) => setForm((value) => ({ ...value, staffMemberId: event.target.value }))}>
-                  <option value="">Elegí un profesional</option>
-                  {professionals.map((professional) => (
-                    <option key={professional.staffMemberId} value={professional.staffMemberId}>{professional.displayName}</option>
-                  ))}
-                </select>
-              </label>
+              <EntitySelector label="Profesional de la ausencia" options={professionals.map((professional) => ({ id: professional.staffMemberId, label: professional.displayName }))} value={form.staffMemberId || null} onChange={(id) => setForm((value) => ({ ...value, staffMemberId: id ?? "" }))} disabled={busy} placeholder="Elegí un profesional" />
             )}
-            <label>Fecha<input type="date" value={form.localDate} onChange={(event) => setForm((value) => ({ ...value, localDate: event.target.value }))} /></label>
+            <DatePicker label="Fecha" value={form.localDate} onChange={(value) => setForm((current) => ({ ...current, localDate: value }))} disabled={busy} />
             <label>Desde<input type="time" value={form.start} onChange={(event) => setForm((value) => ({ ...value, start: event.target.value }))} /></label>
             <label>Hasta<input type="time" value={form.end} onChange={(event) => setForm((value) => ({ ...value, end: event.target.value }))} /></label>
             <label>Motivo<input value={form.reason} onChange={(event) => setForm((value) => ({ ...value, reason: event.target.value }))} placeholder="Opcional" /></label>

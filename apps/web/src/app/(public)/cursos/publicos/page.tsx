@@ -1,7 +1,9 @@
 import Link from "next/link";
-import { EmptyState, StatusPill } from "@youngkingz/ui";
+import { ArrowLeft, ArrowRight, CalendarDays } from "lucide-react";
+import { EmptyState } from "@youngkingz/ui";
 import { coursesApi, type PublicCourseBusiness, type PublicCourses } from "@/features/courses/api";
-import "@/features/courses/courses.css";
+import { businessHref } from "@/features/public-store/api";
+import "@/features/public-store/client-store.css";
 
 const contactLabel: Record<string, string> = { PHONE: "Teléfono", EMAIL: "Correo", WHATSAPP: "WhatsApp" };
 
@@ -27,39 +29,56 @@ export default async function PublicCoursesPage({ searchParams }: { searchParams
   }
 
   return (
-    <main className="content">
-      <header className="page-header"><div>
-        <h1 className="page-title">{catalog ? `Cursos · ${catalog.business.name}` : "Cursos"}</h1>
-        <p>Consultá las sesiones publicadas y contactá a la barbería para más información.</p>
-        {catalog?.business.bookingEnabled && <Link href={`/reservar?businessId=${catalog.business.id}`} className="button secondary">Reservar un turno en esta barbería</Link>}
-        <Link href={businessId ? "/cursos/publicos" : "/"} className="button ghost">{businessId ? "Ver otras barberías" : "Volver al inicio"}</Link>
-      </div></header>
+    <main className="store-content store-courses">
+      <header className="store-page-heading">
+        <Link className="button ghost" href={businessHref("/", catalog?.business.id ?? "", { tienda: "1" })} aria-label="Volver al inicio">
+          <ArrowLeft size={18} aria-hidden="true" /> Inicio
+        </Link>
+        <h1>Cursos</h1>
+        {catalog && <p className="muted">{catalog.business.name}</p>}
+      </header>
 
-      {error && <p role="alert" className="status-pill danger">{error}</p>}
+      {error && <p role="alert" className="notice error">{error}</p>}
       {!error && (catalog ? catalog.courses.length === 0 : businesses.length === 0) &&
-        <EmptyState title="No hay cursos publicados" detail="Las ofertas publicadas se mostrarán acá." />}
+        <EmptyState title="No hay cursos publicados" detail={catalog ? "Podés consultar los cursos de otras barberías." : "Las barberías con cursos publicados aparecerán acá."} />}
 
-      <div className="record-list">
+      <div className="store-course-list">
         {businesses.map((business) => (
-          <Link key={business.id} className="record-row" href={`/cursos/publicos?businessId=${business.id}`}>{business.name}</Link>
+          <Link key={business.id} className="store-course-link" href={businessHref("/cursos/publicos", business.id)}>
+            <CalendarDays size={20} aria-hidden="true" /><strong>{business.name}</strong><ArrowRight size={18} aria-hidden="true" />
+          </Link>
         ))}
         {catalog?.courses.map((course) => {
           const sessions = catalog.sessions.filter((session) => session.courseId === course.id);
           const contact = course.contactChannel && course.contactValue && contactHref(course.contactChannel, course.contactValue);
           return (
-            <article key={course.id} className="record-row">
-              <div><strong>{course.title}</strong><StatusPill tone="positive">Publicado</StatusPill></div>
+            <article key={course.id} id={`curso-${course.id}`} className="store-course-card">
+              <h2>{course.title}</h2>
               {course.summary && <p>{course.summary}</p>}
-              {course.description && <p>{course.description}</p>}
-              {sessions.length > 0 && <ul>{sessions.map((session) => (
-                <li key={session.id}>{new Date(session.start).toLocaleString("es-AR", { timeZone: session.timezone, dateStyle: "long", timeStyle: "short" })}{session.instructorName && ` · ${session.instructorName}`}</li>
-              ))}</ul>}
-              {course.contactChannel && contactLabel[course.contactChannel] && course.contactValue &&
-                <p><strong>{contactLabel[course.contactChannel]}:</strong> {contact ? <a href={contact}>{course.contactValue}</a> : course.contactValue}</p>}
+              {course.description && course.description !== course.summary && <p className="muted">{course.description}</p>}
+              {sessions.length > 0 && <div>
+                <h3>Fechas publicadas</h3>
+                <ul>{sessions.map((session) => (
+                  <li key={session.id}>
+                    <time dateTime={session.start}>{new Date(session.start).toLocaleString("es-AR", { timeZone: session.timezone, dateStyle: "long", timeStyle: "short" })}</time>
+                    {session.instructorName && <span>{session.instructorName}</span>}
+                  </li>
+                ))}</ul>
+              </div>}
+              {course.contactChannel && contactLabel[course.contactChannel] && course.contactValue && (
+                <p>{contact
+                  ? <a className="button secondary" href={contact}>Consultar por {contactLabel[course.contactChannel]}</a>
+                  : <><strong>{contactLabel[course.contactChannel]}</strong> {course.contactValue}</>}
+                </p>
+              )}
             </article>
           );
         })}
       </div>
+      {businessId && <footer className="store-footer">
+        <Link href="/cursos/publicos">Ver otras barberías</Link>
+        {catalog?.business.bookingEnabled && <Link href={businessHref("/reservar", catalog.business.id)}>Reservar un turno</Link>}
+      </footer>}
     </main>
   );
 }

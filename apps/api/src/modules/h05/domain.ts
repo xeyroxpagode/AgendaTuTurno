@@ -27,6 +27,14 @@ export function requireCapability(actor: Actor, capability: Capability): void {
   }
 }
 
+/** Autoridad de lectura compuesta: alcanza con una de las capacidades
+ * explícitas. Cada comando sigue exigiendo su propia capability. */
+export function requireAnyCapability(actor: Actor, capabilities: readonly Capability[]): void {
+  if (!capabilities.some((capability) => actor.capabilities.has(capability))) {
+    throw new DomainError("FORBIDDEN", `Missing capability: ${capabilities.join(" | ")}`, 403);
+  }
+}
+
 export function missing(resource: string): DomainError {
   return new DomainError("NOT_FOUND", `No encontramos ${resource} en este negocio`, 404);
 }

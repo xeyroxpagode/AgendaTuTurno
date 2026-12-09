@@ -1,0 +1,40 @@
+.team-content .directory-tools {
+  display: grid;
+  gap: 8px;
+}
+
+.team-content .directory-filter-row select,
+.team-content .directory-filter-row .icon-button,
+.team-content .mobile-back {
+  min-height: var(--touch, 44px);
+}
+
+.team-content .staff-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 12px;
+  min-height: 56px;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.team-content .staff-row :is(.staff-name, .staff-meta) {
+  display: block;
+}
+
+.team-content .staff-row[aria-pressed="true"] {
+  background: var(--surface-selected);
+}
+
+.team-content .staff-row:focus-visible {
+  outline-offset: -4px;
+}
+
+.team-content .member-panel .detail-head h2 { margin-top: 0; }
+.team-member-dialog h2 { margin-top: 0; }
+.team-member-dialog .modal-actions { position: static; padding: 0; background: none; }
+
+@media (max-width: 360px) {
+  .team-content .staff-row { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+  .team-content .staff-row .yk-pill { max-width: 100%; }
+}

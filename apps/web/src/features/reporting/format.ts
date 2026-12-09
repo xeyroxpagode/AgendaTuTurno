@@ -7,7 +7,7 @@ import type { Completeness, Interval, ReadState } from "./api";
  * convierte la representación para mostrar; NUNCA se suman importes ni se
  * derivan estados en el cliente. `null` se muestra como «Desconocido».
  */
-export function formatMinor(minor: string | null, currency: string | null): string {
+export function formatMinor(minor: string | null, currency: string | null, showUnknownCurrency = true): string {
   if (minor === null) return "Desconocido";
   const raw = minor.trim();
   if (!/^-?\d+$/.test(raw)) return "Desconocido";
@@ -16,7 +16,7 @@ export function formatMinor(minor: string | null, currency: string | null): stri
   const major = (digits.length > 2 ? digits.slice(0, -2) : "0").replace(/\B(?=(\d{3})+(?!\d))/g, ".");
   const cents = digits.slice(-2).padStart(2, "0");
   const amount = `${negative ? "-" : ""}${major},${cents}`;
-  return currency ? `${amount} ${currency}` : `${amount} (moneda desconocida)`;
+  return currency ? `${amount} ${currency}` : showUnknownCurrency ? `${amount} (moneda desconocida)` : amount;
 }
 
 export function formatCount(value: number | null | undefined): string {
@@ -50,7 +50,7 @@ export function stateLabel(state: ReadState): string {
   const labels: Record<ReadState, string> = {
     LOADING: "Cargando",
     SUCCESS: "Correcto",
-    ZERO: "Cero real",
+    ZERO: "Sin importes",
     EMPTY: "Sin registros",
     NOT_APPLICABLE: "No aplicable",
     NOT_CONFIGURED: "Sin configurar",

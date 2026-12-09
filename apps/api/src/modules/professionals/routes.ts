@@ -14,7 +14,14 @@ export async function registerProfessionalRoutes(app:FastifyInstance){
   async function authenticate(request:FastifyRequest){request.actor=await authorizationService.authenticate(request);}
   function requireCapability(request:FastifyRequest,capability:Parameters<typeof authorizationService.require>[1]):Actor{if(!request.actor)throw new DomainError("UNAUTHENTICATED","Authentication required",401);authorizationService.require(request.actor,capability);return request.actor;}
   const profileParams={type:"object",required:["professionalProfileId"],properties:{professionalProfileId:uuid}};
-  const presentation={professionalDisplayName:{type:["string","null"],maxLength:80},bio:{type:["string","null"],maxLength:500},publicTitle:{type:["string","null"],maxLength:80}};
+  const presentation={
+    professionalDisplayName:{type:["string","null"],maxLength:80},
+    bio:{type:["string","null"],maxLength:500},
+    publicTitle:{type:["string","null"],maxLength:80},
+    photoUrl:{type:["string","null"],maxLength:2000,pattern:"^(https://|/)"},
+    workUrl:{type:["string","null"],maxLength:2000,pattern:"^(https://|/)"},
+    workLabel:{type:["string","null"],maxLength:80}
+  };
   app.get("/v1/professionals/me",{preHandler:authenticate,schema:{tags:["professionals"],summary:"Get my Professional Profile"}},async request=>getMyProfessionalProfile(requireCapability(request,"professionals.self.read")));
   app.patch("/v1/professionals/me",{preHandler:authenticate,schema:mutation("Update my Professional Profile",undefined,{type:"object",required:["expectedRevision"],additionalProperties:false,properties:{expectedRevision:revision,professionalDisplayName:presentation.professionalDisplayName,bio:presentation.bio}})},async request=>updateMyProfessionalProfile(requireCapability(request,"professionals.self.update"),request.body,operationId(request.headers)));
   app.get("/v1/professionals",{preHandler:authenticate,schema:{tags:["professionals"],summary:"List Professional Profiles"}},async request=>listProfessionalProfiles(requireCapability(request,"professionals.read"),professionalQuerySchema.parse(request.query)));

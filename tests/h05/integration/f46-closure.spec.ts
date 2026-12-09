@@ -119,8 +119,9 @@ describe("H05 F46 cierre — atomicidad y efecto externo", () => {
       const simulated = await readExternalConfirmation();
       expect(simulated.confirmedAt).toBe(confirmation.confirmedAt);
 
-      const [checkoutAfterResolve] = await database.client`select status::text status from checkout.checkouts where id = ${checkoutId}`;
+      const [checkoutAfterResolve] = await database.client`select status::text status, confirmed_minor::int "confirmedMinor" from checkout.checkouts where id = ${checkoutId}`;
       expect(String(checkoutAfterResolve!.status)).toBe("MONEY_CONFIRMED");
+      expect(Number(checkoutAfterResolve!.confirmedMinor)).toBe(5_000);
 
       // Paso 3 — fallo físico inducido DESPUÉS del dinero confirmado.
       await database.client`update inventory.locations set active = false where business_id = ${owner.businessId} and id = ${locationId}`;

@@ -1,0 +1,96 @@
+{
+  "date": "2026-12-04T16:29:50.098Z",
+  "checks": [
+    {
+      "name": "rail-agenda-320",
+      "status": "verified",
+      "columns": 5,
+      "days": 3,
+      "overflow": false
+    },
+    {
+      "name": "rail-agenda-360",
+      "status": "verified",
+      "columns": 5,
+      "days": 3,
+      "overflow": false
+    },
+    {
+      "name": "rail-agenda-375",
+      "status": "verified",
+      "columns": 5,
+      "days": 3,
+      "overflow": false
+    },
+    {
+      "name": "rail-agenda-390",
+      "status": "verified",
+      "columns": 7,
+      "days": 5,
+      "overflow": false
+    },
+    {
+      "name": "rail-agenda-430",
+      "status": "verified",
+      "columns": 7,
+      "days": 5,
+      "overflow": false
+    },
+    {
+      "name": "rail-agenda-768",
+      "status": "verified",
+      "columns": 7,
+      "days": 5,
+      "overflow": false
+    },
+    {
+      "name": "rail-agenda-1280",
+      "status": "verified",
+      "columns": 7,
+      "days": 5,
+      "overflow": false
+    },
+    {
+      "name": "rail-agenda-1440",
+      "status": "verified",
+      "columns": 7,
+      "days": 5,
+      "overflow": false
+    },
+    {
+      "name": "cursor-cajas-cerradas-sin-omisiones-db",
+      "status": "verified",
+      "rows": 11,
+      "pages": 6
+    },
+    {
+      "name": "balance-ventas-filtrado-antes-de-limite-db",
+      "status": "verified",
+      "rows": 0,
+      "pages": 1
+    },
+    {
+      "name": "cursor-checkouts-sin-omisiones-db",
+      "status": "verified",
+      "rows": 35,
+      "pages": 18
+    },
+    {
+      "name": "atenciones-sin-venta-activa-y-cursor-db",
+      "status": "verified",
+      "rows": 23,
+      "pages": 12
+    },
+    {
+      "name": "fallo-fuente-caja-no-borra-pendientes-ni-infiere-cerrada",
+      "status": "verified",
+      "limit": "403 inyectado en red; no demuestra autorización de cierre sin apertura"
+    }
+  ],
+  "errors": [],
+  "limits": [
+    "Navegador emulado",
+    "Dataset QA existente; páginas de dos elementos, no campaña de carga",
+    "No modifica roles ni permisos"
+  ]
+}

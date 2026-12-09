@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { EmptyState, StatusPill } from "@youngkingz/ui";
+import { ErrorState, LoadingState, StatusPill } from "@youngkingz/ui";
 import { ApiError } from "@/lib/api/client";
 import type { WeeklyScheduleWeek } from "@youngkingz/contracts";
 import { getMySchedule } from "./api";
@@ -27,8 +26,8 @@ export function MyScheduleWorkspace() {
     return () => controller.abort();
   }, [load]);
 
-  if (loading) return <div className="content account-content"><div className="skeleton schedule-skeleton" role="status" aria-label="Cargando tu horario" /></div>;
-  if (loadError || !schedule) return <div className="content account-content"><EmptyState title="No pudimos abrir tu horario" detail={loadError || "Tu horario no está disponible."} action={<Link className="button" href="/account">Volver a Mi cuenta</Link>} /></div>;
+  if (loading) return <LoadingState label="Cargando tu horario…" />;
+  if (loadError || !schedule) return <ErrorState title="Error de horario" message={loadError || "Tu horario no está disponible."} onRetry={() => { setLoading(true); load(); }} />;
 
   return (
     <div className="content account-content schedule-detail">

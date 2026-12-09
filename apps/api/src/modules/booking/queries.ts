@@ -15,6 +15,21 @@ import type { Actor } from "../iam/authorization.js";
 
 export type AgendaScope = { staffMemberId?: string };
 
+// Proyección de coordinación: no inferir atención a partir del horario ni de
+// una lista paginada de atenciones. La misma reserva y tenant son la relación.
+function attendanceScope(actor: Actor) {
+  return sql`(${actor.capabilities.has("attendance.read.all")} or performed.id is not null)`;
+}
+function attendanceJoin(actor: Actor) {
+  return sql`left join lateral (
+    select att.id, att.status from attendance.attendances att
+    where att.business_id=r.business_id and att.reservation_id=r.id
+      and (${actor.capabilities.has("attendance.read.all")} or (${actor.capabilities.has("attendance.read")} and att.attended_by_staff_member_id=${actor.staffMemberId}))
+    order by (att.status <> 'IN_PROGRESS') desc, att.updated_at desc, att.id desc
+    limit 1
+  ) performed on true`;
+}
+
 /**
  * Alcance de lectura de la agenda.
  * · `bookings.read`      → agenda compartida del Business (todos los profesionales).
@@ -50,6 +65,9 @@ export type AgendaRow = {
   serviceNames: string[];
   arrivedAt: string | null;
   noShowAt: string | null;
+  attendanceKnown: boolean;
+  attendanceId: string | null;
+  attendanceStatus: string | null;
 };
 
 export async function listStaffAgenda(actor: Actor, query: AgendaQuery) {
@@ -81,8 +99,10 @@ export async function listStaffAgenda(actor: Actor, query: AgendaQuery) {
            (select max(e.occurred_at) from booking.reservation_events e
              where e.business_id = r.business_id and e.reservation_id = r.id
                and e.event_type = 'ARRIVAL_REGISTERED') "arrivedAt",
-           r.no_show_at "noShowAt"
-      from booking.reservations r
+            r.no_show_at "noShowAt", ${attendanceScope(actor)} "attendanceKnown",
+            performed.id "attendanceId", performed.status::text "attendanceStatus"
+       from booking.reservations r
+       ${attendanceJoin(actor)}
      where r.business_id = ${actor.businessId}
        ${statusFilter} ${staffFilter} ${fromFilter} ${toFilter} ${cursorFilter}
      order by r.starts_at asc, r.id asc
@@ -135,8 +155,10 @@ export async function getStaffReservationDetail(actor: Actor, reservationId: str
                       where i.business_id = r.business_id and i.reservation_id = r.id), '{}') "serviceNames",
            (select max(e.occurred_at) from booking.reservation_events e
              where e.business_id = r.business_id and e.reservation_id = r.id
-               and e.event_type = 'ARRIVAL_REGISTERED') "arrivedAt"
-      from booking.reservations r
+                and e.event_type = 'ARRIVAL_REGISTERED') "arrivedAt",
+            ${attendanceScope(actor)} "attendanceKnown", performed.id "attendanceId", performed.status::text "attendanceStatus"
+       from booking.reservations r
+       ${attendanceJoin(actor)}
      where r.business_id = ${actor.businessId} and r.id = ${reservationId}`);
   if (!reservation) throw new DomainError("BOOKING_NOT_FOUND", "Reservation not found", 404);
   if (scope.staffMemberId && reservation.staffMemberId !== scope.staffMemberId) {

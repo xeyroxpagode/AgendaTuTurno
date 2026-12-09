@@ -1,0 +1,30 @@
+{
+  "date": "2026-12-04T16:29:25.039Z",
+  "checks": [
+    {
+      "name": "reserva-asistida-ui-y-recovery-404-replay-original",
+      "status": "verified",
+      "sameOperationId": true
+    },
+    {
+      "name": "reserva-persistencia-db-e-idempotencia-api",
+      "status": "verified",
+      "rows": 1
+    },
+    {
+      "name": "llegada-atencion-directa-ui-api-db",
+      "status": "verified",
+      "attendanceWrites": 1,
+      "reservationLinked": true,
+      "noAutomaticSale": true,
+      "noAutomaticConsumption": true
+    }
+  ],
+  "errors": [],
+  "qaFixture": "C02 Simplificacion QA mx97807c",
+  "limitations": [
+    "Navegador emulado",
+    "Atención sintética explícita de QA; no acto real",
+    "No Caja ni consumos ni MFA probados en este recorrido"
+  ]
+}

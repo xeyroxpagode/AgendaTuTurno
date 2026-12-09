@@ -1,0 +1,46 @@
+{
+  "timestamp": "2026-12-03T13:35:12.067Z",
+  "base": "http://127.0.0.1:3100",
+  "api": "http://127.0.0.1:4100",
+  "results": [
+    {
+      "role": "reception",
+      "width": 390,
+      "url": "/inicio-equipo",
+      "headings": [],
+      "actions": [
+        "Agenda",
+        "Caja",
+        "Inventario",
+        "Más",
+        "Agenda",
+        "Caja",
+        "Inventario",
+        "Más"
+      ],
+      "overflow": false,
+      "screenshot": ".pcs/evidence/c02-baseline/reception-390.png",
+      "limitation": "Observación de raíz tras login UI; no prueba operación de negocio, persistencia ni aceptación artística."
+    },
+    {
+      "role": "reception",
+      "width": 1280,
+      "url": "/inicio-equipo",
+      "headings": [],
+      "actions": [
+        "Agenda",
+        "Caja",
+        "Inventario",
+        "Más",
+        "Agenda",
+        "Caja",
+        "Inventario",
+        "Más"
+      ],
+      "overflow": false,
+      "screenshot": ".pcs/evidence/c02-baseline/reception-1280.png",
+      "limitation": "Observación de raíz tras login UI; no prueba operación de negocio, persistencia ni aceptación artística."
+    }
+  ],
+  "physicalDevice": "PHYSICAL_DEVICE_NOT_TESTED"
+}

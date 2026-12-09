@@ -1,8 +1,11 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 import { useCallback, useEffect, useState } from "react";
-import { Button, EmptyState, StatusPill } from "@youngkingz/ui";
+import { Button, EmptyState, EntityRow, ErrorState, IconButton, LoadingState, StatusPill, SuccessState, Timeline } from "@youngkingz/ui";
+import { ModalSurface } from "@youngkingz/ui/interaction";
+import { ChevronRight } from "lucide-react";
 import { ApiError, api } from "@/lib/api/client";
 import { getAgendaReservation, type AgendaDetail } from "@/features/agenda/api";
 import { financeApi, releaseOperationId, stableOperationId } from "@/features/finance/api";
@@ -11,6 +14,7 @@ import {
   registerWalkIn, setAttendanceState,
   type AttendanceDetail, type AttendanceStatus, type StaffOption,
 } from "./api";
+import "../agenda/agenda.css";
 
 /**
  * H03.U06 · CAP-03-08 · Prestación real (Attendance).
@@ -19,7 +23,7 @@ import {
  * Business) lo decide el servidor; aquí se refleja.
  *
  * Dos recorridos:
- *  · atención desde una reserva (introduciendo el `reservationId`);
+ *  · atención desde el detalle de una reserva en la Agenda;
  *  · walk-in: atención SIN reserva, con contacto mínimo y sin cuenta CLIENT.
  */
 
@@ -39,6 +43,14 @@ const statusLabel = (status: AttendanceStatus): string => ({
 
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
 const dayOf = (iso: string) => new Date(iso).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" });
+const eventLabel: Record<string, string> = {
+  ATTENDANCE_REGISTERED: "Atención registrada",
+  ATTENDANCE_WALKIN_REGISTERED: "Atención sin turno registrada",
+  ATTENDANCE_COMPLETED: "Atención completada",
+  ATTENDANCE_PARTIAL: "Atención parcial",
+  ATTENDANCE_INTERRUPTED: "Atención interrumpida",
+  ATTENDANCE_CORRECTED: "Atención corregida",
+};
 
 export function AttendanceWorkspace() {
   const [capabilities, setCapabilities] = useState<string[]>([]);
@@ -60,11 +72,15 @@ export function AttendanceWorkspace() {
   type AttendanceTerminalStatus = "COMPLETED" | "PARTIAL" | "INTERRUPTED";
   const [form, setForm] = useState({ reservationId: "", staffMemberId: "", name: "", phone: "", service: "", minutes: "30", notes: "", status: "COMPLETED" as AttendanceTerminalStatus });
   const [correction, setCorrection] = useState({ reason: "", service: "", minutes: "", notes: "", status: "COMPLETED" as AttendanceTerminalStatus });
+  const router = useRouter();
 
   const can = useCallback((capability: string) => capabilities.includes(capability), [capabilities]);
   const canRegister = can("attendance.register");
   const canCorrect = can("attendance.correct");
   const sharedScope = role !== "BARBER";
+  const reservedItems = linkedReservation?.items ?? [];
+  const hasReservedServices = reservedItems.length > 0;
+  const writtenDuration = Number(form.minutes);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -88,7 +104,9 @@ export function AttendanceWorkspace() {
   useEffect(() => { void load(); }, [load]);
 
   useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get("reservation");
+    const search = new URLSearchParams(window.location.search);
+    const id = search.get("reservation");
+    if (!id && search.get("walkIn") === "1") setCreating(true);
     if (!id) return;
     void getAgendaReservation(id).then((booking) => {
       setLinkedReservation(booking);
@@ -106,13 +124,30 @@ export function AttendanceWorkspace() {
     setDetailLoading(true);
     setError("");
     try {
-      setDetail(await getAttendance(id));
+      const result = await getAttendance(id);
+      setDetail(result);
+      setCorrection({ reason: "", service: "", minutes: "", notes: "", status: result.attendance.status === "IN_PROGRESS" ? "COMPLETED" : result.attendance.status });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo abrir la atención.");
     } finally {
       setDetailLoading(false);
     }
   }, []);
+
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("atencion");
+    if (id) void open(id);
+  }, [open]);
+
+  function closeDetail() {
+    if (busy) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("atencion")) {
+      url.searchParams.delete("atencion");
+      window.history.replaceState(null, "", `${url.pathname}${url.search}`);
+    }
+    setDetail(null);
+  }
 
   async function run(action: () => Promise<unknown>, success: string) {
     setBusy(true);
@@ -140,9 +175,7 @@ export function AttendanceWorkspace() {
     <div className="content attendance-content">
       <header className="page-header">
         <div>
-          <span className="eyebrow">CAP-03-08</span>
-          <h1 className="page-title">Atención real</h1>
-          <p>{sharedScope ? "Lo que efectivamente se prestó en el negocio." : "Las atenciones que registraste."}</p>
+          <h1 className="page-title">{sharedScope ? "Atenciones" : "Mis atenciones"}</h1>
         </div>
         {canRegister && (
           <Button onClick={() => { setCreating((value) => !value); setMessage(""); setError(""); }} disabled={busy}>
@@ -151,8 +184,8 @@ export function AttendanceWorkspace() {
         )}
       </header>
 
-      {error && <div className="notice error" role="alert">{error} <Button className="ghost" onClick={() => void load()}>Reintentar</Button></div>}
-      {message && <div className="notice success" role="status">{message}</div>}
+      {!detail && error && <ErrorState title="Error de atenciones" message={error} onRetry={() => void load()} />}
+      {!detail && message && <SuccessState title="Operación registrada" message={message} />}
 
       <div className="agenda-toolbar" role="group" aria-label="Filtros de atenciones">
         <label className="agenda-date">Estado
@@ -175,12 +208,10 @@ export function AttendanceWorkspace() {
 
       {creating && canRegister && (
         <section className="agenda-create" aria-label="Registrar atención">
-          <h2>Nueva atención</h2>
+          <h2>{linkedReservation ? "Atender turno" : "Atender sin turno"}</h2>
+          {!linkedReservation && <IconButton label="Ir a Agenda" onClick={() => router.push("/agenda")}><ChevronRight size={18} /></IconButton>}
           <div className="agenda-form">
-            {linkedReservation ? <p>Turno de {linkedReservation.reservation.customerName} · {linkedReservation.reservation.localDate}</p> :
-              <label>Reserva (opcional)
-                <input value={form.reservationId} onChange={(event) => setForm((value) => ({ ...value, reservationId: event.target.value.trim() }))} placeholder="Sin reserva = walk-in" />
-              </label>}
+            {linkedReservation && <p>Turno de <strong>{linkedReservation.reservation.customerName ?? "Cliente"}</strong> · {dayOf(linkedReservation.reservation.startsAt)}</p>}
             <label>Profesional responsable
               {sharedScope ? (
                 <select value={form.staffMemberId} onChange={(event) => setForm((value) => ({ ...value, staffMemberId: event.target.value }))}>
@@ -190,18 +221,20 @@ export function AttendanceWorkspace() {
                   ))}
                 </select>
               ) : (
-                <input value={staffMemberId} readOnly aria-label="Profesional responsable" />
+                <input value="Vos" readOnly aria-label="Profesional responsable" />
               )}
             </label>
             {!linkedReservation && <>
-            <label>Nombre del cliente<input value={form.name} onChange={(event) => setForm((value) => ({ ...value, name: event.target.value }))} placeholder="Obligatorio en walk-in" /></label>
-            <label>Teléfono<input value={form.phone} onChange={(event) => setForm((value) => ({ ...value, phone: event.target.value }))} placeholder="Obligatorio en walk-in" /></label>
+            <label>Nombre del cliente<input autoComplete="name" value={form.name} onChange={(event) => setForm((value) => ({ ...value, name: event.target.value }))} /></label>
+            <label>Teléfono<input type="tel" autoComplete="tel" value={form.phone} onChange={(event) => setForm((value) => ({ ...value, phone: event.target.value }))} /></label>
+            </>}
+            {!hasReservedServices && <>
             <label>Servicio realizado<input value={form.service} onChange={(event) => setForm((value) => ({ ...value, service: event.target.value }))} /></label>
             <label>Duración total (min)<input type="number" min="0" max="1440" value={form.minutes} onChange={(event) => setForm((value) => ({ ...value, minutes: event.target.value }))} /></label>
             </>}
-            {linkedReservation && <fieldset>
+            {hasReservedServices && <fieldset>
               <legend>Servicios realizados</legend>
-              {linkedReservation.items.map((item) => (
+              {reservedItems.map((item) => (
                 <label className="check-row" key={item.position}>
                   <input type="checkbox" checked={performedPositions.includes(item.position)} onChange={(event) => {
                     const checked = event.target.checked;
@@ -220,13 +253,13 @@ export function AttendanceWorkspace() {
           </div>
           <Button
             disabled={busy || !(sharedScope ? form.staffMemberId : staffMemberId)
-              || (linkedReservation ? performedPositions.length === 0 : !form.service.trim())
+              || (hasReservedServices ? performedPositions.length === 0 : !form.service.trim() || !form.minutes || !Number.isInteger(writtenDuration) || writtenDuration < 0 || writtenDuration > 1440)
               || (!form.reservationId.trim() && (!form.name.trim() || !form.phone.trim()))}
             onClick={() => run(async () => {
-              const services = linkedReservation ? linkedReservation.items.filter((item) => performedPositions.includes(item.position)).map((item) => ({
+              const services = hasReservedServices ? reservedItems.filter((item) => performedPositions.includes(item.position)).map((item) => ({
                 serviceId: item.serviceId, name: item.serviceName, durationMinutes: item.durationMinutes,
                 priceMinor: item.priceMinor, currency: "ARS" as const
-              })) : [{ name: form.service.trim(), durationMinutes: Number(form.minutes) || 0 }];
+              })) : [{ name: form.service.trim(), durationMinutes: writtenDuration }];
               const responsible = sharedScope ? form.staffMemberId : staffMemberId;
               if (form.reservationId.trim()) {
                 const { registerAttendanceFromReservation } = await import("./api");
@@ -254,53 +287,42 @@ export function AttendanceWorkspace() {
           >
             {busy ? "Registrando…" : "Guardar atención"}
           </Button>
-          <p className="muted">Sin reserva se registra una atención sin turno: no se crea ninguna reserva ni cuenta de cliente.</p>
         </section>
       )}
 
-      {loading ? (
-        <div className="stack skeleton-list" aria-busy="true" aria-label="Cargando atenciones">{[1, 2, 3].map((item) => <div className="skeleton" key={item} />)}</div>
-      ) : items.length === 0 ? (
+      {loading ? <LoadingState label="Cargando atenciones…" /> : items.length === 0 ? (
         <EmptyState
           title="Sin atenciones registradas"
           detail="Todavía no hay atenciones para los filtros seleccionados."
           action={canRegister ? <Button onClick={() => setCreating(true)}>Registrar atención</Button> : undefined}
         />
       ) : (
-        <ul className="reservation-list">
+        <div className="reservation-list">
           {items.map((item) => (
-            <li key={item.id}>
-              <button className="agenda-item" onClick={() => void open(item.id)} aria-label={`Abrir atención de ${item.contact.name ?? "cliente"} el ${dayOf(item.startedAt)}`}>
-                <span className="agenda-time">{dayOf(item.startedAt)} {timeOf(item.startedAt)}</span>
-                <span className="agenda-main">
-                  <strong>{item.contact.name ?? "Cliente"}</strong>
-                  <span className="muted">{item.servicesPerformed.map((service) => service.name).join(" · ") || "Sin servicios"}</span>
-                </span>
-                {item.walkIn && <StatusPill tone="warning">Sin turno</StatusPill>}
-                <StatusPill tone={statusTone(item.status)}>{statusLabel(item.status)}</StatusPill>
-              </button>
-            </li>
+            <EntityRow key={item.id} label={item.contact.name ?? "Cliente"} subtitle={dayOf(item.startedAt) + " " + timeOf(item.startedAt) + " · " + (item.servicesPerformed.map((service) => service.name).join(" · ") || "Sin servicios")} onSelect={() => void open(item.id)} trailing={<><StatusPill tone={statusTone(item.status)}>{statusLabel(item.status)}</StatusPill>{item.walkIn && <StatusPill tone="warning">Sin turno</StatusPill>}</>} />
           ))}
-        </ul>
+        </div>
       )}
 
-      {detailLoading && <div className="skeleton" aria-busy="true" />}
+      {detailLoading && <LoadingState label="Cargando detalle de atención…" />}
 
       {detail && (
-        <section className="agenda-detail" aria-label="Detalle de la atención">
+        <ModalSurface className="agenda-detail attendance-detail yk-sheet" labelId="attendance-detail-title" initialFocus="#attendance-detail-title" onDismiss={closeDetail}>
           <header className="agenda-detail-head">
             <div>
               <span className="eyebrow">Atención</span>
-              <h2>{detail.attendance.contact.name ?? "Cliente"}</h2>
+              <h2 tabIndex={-1} id="attendance-detail-title">{detail.attendance.contact.name ?? "Cliente"}</h2>
               <p className="muted">{dayOf(detail.attendance.startedAt)} · {timeOf(detail.attendance.startedAt)}</p>
             </div>
             <div className="inline">
               {detail.attendance.walkIn && <StatusPill tone="warning">Sin turno</StatusPill>}
               <StatusPill tone={statusTone(detail.attendance.status)}>{statusLabel(detail.attendance.status)}</StatusPill>
               {can("inventory.consume")&&detail.attendance.status!=="IN_PROGRESS"&&<Link className="button" href={`${role==='BARBER'?'/insumos':'/inventario'}?attendance=${detail.attendance.id}&professional=${detail.attendance.attendedByStaffMemberId}`}>Registrar consumo real</Link>}
-              <Button className="ghost" onClick={() => setDetail(null)} aria-label="Cerrar detalle">Cerrar</Button>
+              <Button className="ghost" disabled={busy} onClick={closeDetail} aria-label="Cerrar detalle">Cerrar</Button>
             </div>
           </header>
+          {error && <ErrorState title="Error de detalle" message={error} />}
+          {message && <SuccessState title="Operación registrada" message={message} />}
 
           <div className="agenda-detail-grid">
             <div>
@@ -330,25 +352,11 @@ export function AttendanceWorkspace() {
             </div>
             <div>
               <h3>Historial</h3>
-              <ul className="agenda-history">
-                {detail.events.map((event) => (
-                  <li key={event.sequence}>
-                    <span className="agenda-event-type">{event.eventType}</span>
-                    <span className="muted">{timeOf(event.occurredAt)} · rev {event.beforeRevision ?? "—"}→{event.afterRevision ?? "—"}</span>
-                  </li>
-                ))}
-              </ul>
+              <Timeline events={detail.events.map((event) => ({ time: dayOf(event.occurredAt) + " · " + timeOf(event.occurredAt), label: eventLabel[event.eventType] ?? "Atención actualizada", status: "neutral" }))} />
               {detail.corrections.length > 0 && (
                 <>
                   <h3>Correcciones</h3>
-                  <ul className="agenda-history">
-                    {detail.corrections.map((item) => (
-                      <li key={item.id}>
-                        <span className="agenda-event-type">{item.reason}</span>
-                        <span className="muted">{item.changedByName ?? "Staff"} · {dayOf(item.changedAt)} {timeOf(item.changedAt)}</span>
-                      </li>
-                    ))}
-                  </ul>
+                  <Timeline events={detail.corrections.map((item) => ({ time: dayOf(item.changedAt) + " · " + timeOf(item.changedAt), label: item.reason, status: "neutral" }))} />
                 </>
               )}
             </div>
@@ -393,6 +401,9 @@ export function AttendanceWorkspace() {
               <label className="agenda-reason">Servicio corregido
                 <input value={correction.service} onChange={(event) => setCorrection((value) => ({ ...value, service: event.target.value }))} placeholder="Ej: Corte 20 min" />
               </label>
+              {correction.service.trim() && <label className="agenda-reason">Duración corregida (min)
+                <input type="number" min="0" max="1440" value={correction.minutes} onChange={(event) => setCorrection((value) => ({ ...value, minutes: event.target.value }))} />
+              </label>}
               <label className="agenda-reason">Estado corregido
                 <select value={correction.status} onChange={(event) => setCorrection((value) => ({ ...value, status: event.target.value as AttendanceTerminalStatus }))}>
                   <option value="COMPLETED">Completada</option>
@@ -400,9 +411,10 @@ export function AttendanceWorkspace() {
                   <option value="INTERRUPTED">Interrumpida</option>
                 </select>
               </label>
-              <Button disabled={busy || correction.reason.trim().length < 3} onClick={() => run(async () => {
+              <Button disabled={busy || correction.reason.trim().length < 3 || Boolean(correction.service.trim() && !correction.minutes)} onClick={() => run(async () => {
                 await correctAttendance(detail.attendance.id, {
                   reason: correction.reason.trim(),
+                  ...(correction.status !== detail.attendance.status ? { status: correction.status } : {}),
                   ...(correction.service.trim() ? {
                     servicesPerformedSnapshot: [{ name: correction.service.trim(), durationMinutes: Number(correction.minutes) || 0 }]
                   } : {}),
@@ -415,7 +427,7 @@ export function AttendanceWorkspace() {
               </Button>
             </div>
           )}
-        </section>
+        </ModalSurface>
       )}
     </div>
   );

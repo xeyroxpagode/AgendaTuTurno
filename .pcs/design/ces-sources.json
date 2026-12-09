@@ -1,0 +1,525 @@
+{
+  "schemaVersion": 1,
+  "sources": [
+    {
+      "source_id": "SRC-HEX-1796263966813-9c33502f28ba8057980aef68e540e39e",
+      "type": "audiovisual-annotation",
+      "location": ".tmp/ces-campaign-01/sources/ELRESTO/1796263966813-9c33502f28ba8057980aef68e540e39e.hexannotation",
+      "annotationId": "1796263966813-9c33502f28ba8057980aef68e540e39e",
+      "durationMs": 515829,
+      "videoOffsetMs": 571,
+      "transcriptSource": "hex",
+      "transcriptModel": "parakeet_v3",
+      "keyframes": [
+        {
+          "index": 1,
+          "annotationMs": 59162,
+          "file": "frames/frame-01.png"
+        },
+        {
+          "index": 2,
+          "annotationMs": 65479,
+          "file": "frames/frame-02.png"
+        },
+        {
+          "index": 3,
+          "annotationMs": 69981,
+          "file": "frames/frame-03.png"
+        },
+        {
+          "index": 4,
+          "annotationMs": 95075,
+          "file": "frames/frame-04.png"
+        },
+        {
+          "index": 5,
+          "annotationMs": 112166,
+          "file": "frames/frame-05.png"
+        },
+        {
+          "index": 6,
+          "annotationMs": 117559,
+          "file": "frames/frame-06.png"
+        },
+        {
+          "index": 7,
+          "annotationMs": 122046,
+          "file": "frames/frame-07.png"
+        },
+        {
+          "index": 8,
+          "annotationMs": 266734,
+          "file": "frames/frame-08.png"
+        },
+        {
+          "index": 9,
+          "annotationMs": 270283,
+          "file": "frames/frame-09.png"
+        },
+        {
+          "index": 10,
+          "annotationMs": 365700,
+          "file": "frames/frame-10.png"
+        },
+        {
+          "index": 11,
+          "annotationMs": 444432,
+          "file": "frames/frame-11.png"
+        },
+        {
+          "index": 12,
+          "annotationMs": 501921,
+          "file": "frames/frame-12.png"
+        }
+      ],
+      "probe": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "codec_name": "h264",
+            "width": 1920,
+            "height": 1072
+          }
+        ],
+        "format": {
+          "duration": "515.292867"
+        }
+      },
+      "files": [
+        {
+          "name": "annotation.json",
+          "bytes": 1081715,
+          "sha256": "9bcce1ba44a5e25aebdb79779a8bfef2156fe3f50af418347748e6c58417a14d"
+        },
+        {
+          "name": "recording.mp4",
+          "bytes": 265533124,
+          "sha256": "599ef8ad4d067ed923f5447061b6e2f4d5c96e5a342733ad8356fed89039aa4e"
+        },
+        {
+          "name": "audio.wav",
+          "bytes": 16506284,
+          "sha256": "e597b25090b5cde1d9e60f5feb48aee659dbe62b10671900013482b8fb66bc9d"
+        },
+        {
+          "name": "summary.md",
+          "bytes": 6850,
+          "sha256": "e92b2edeed6b217ae54b30ccd281e6820d5ab1aef1d36c006a2bb51c90750a74"
+        }
+      ],
+      "verification": {
+        "extracted": true,
+        "metadataProbed": true,
+        "perceptualReview": "PENDING",
+        "continuousVideo": "NOT_RUN",
+        "audioListening": "NOT_RUN"
+      }
+    },
+    {
+      "source_id": "SRC-HEX-1796264535498-ea7c74a4f5250208a55c293eb4c50e0d",
+      "type": "audiovisual-annotation",
+      "location": ".tmp/ces-campaign-01/sources/ELRESTO/1796264535498-ea7c74a4f5250208a55c293eb4c50e0d.hexannotation",
+      "annotationId": "1796264535498-ea7c74a4f5250208a55c293eb4c50e0d",
+      "durationMs": 317934,
+      "videoOffsetMs": 549,
+      "transcriptSource": "hex",
+      "transcriptModel": "parakeet_v3",
+      "keyframes": [
+        {
+          "index": 1,
+          "annotationMs": 35723,
+          "file": "frames/frame-01.png"
+        },
+        {
+          "index": 2,
+          "annotationMs": 75681,
+          "file": "frames/frame-02.png"
+        },
+        {
+          "index": 3,
+          "annotationMs": 102734,
+          "file": "frames/frame-03.png"
+        },
+        {
+          "index": 4,
+          "annotationMs": 114843,
+          "file": "frames/frame-04.png"
+        },
+        {
+          "index": 5,
+          "annotationMs": 127864,
+          "file": "frames/frame-05.png"
+        },
+        {
+          "index": 6,
+          "annotationMs": 130993,
+          "file": "frames/frame-06.png"
+        },
+        {
+          "index": 7,
+          "annotationMs": 181371,
+          "file": "frames/frame-07.png"
+        },
+        {
+          "index": 8,
+          "annotationMs": 223582,
+          "file": "frames/frame-08.png"
+        },
+        {
+          "index": 9,
+          "annotationMs": 236912,
+          "file": "frames/frame-09.png"
+        },
+        {
+          "index": 10,
+          "annotationMs": 242676,
+          "file": "frames/frame-10.png"
+        },
+        {
+          "index": 11,
+          "annotationMs": 256441,
+          "file": "frames/frame-11.png"
+        },
+        {
+          "index": 12,
+          "annotationMs": 264008,
+          "file": "frames/frame-12.png"
+        }
+      ],
+      "probe": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "codec_name": "h264",
+            "width": 1920,
+            "height": 1072
+          }
+        ],
+        "format": {
+          "duration": "317.418767"
+        }
+      },
+      "files": [
+        {
+          "name": "annotation.json",
+          "bytes": 561541,
+          "sha256": "93dad303e1d50442ba2b0c14251ff6e193941dce7f9f6d45e5aea9e02aabdd17"
+        },
+        {
+          "name": "recording.mp4",
+          "bytes": 163992775,
+          "sha256": "a2f69809db6f68ac7db5bf48f5bb5c7cc17389daba59b5a6089b9b307939a45a"
+        },
+        {
+          "name": "audio.wav",
+          "bytes": 10171498,
+          "sha256": "bd437ece62f2109e5edcdf50563b56eabbf51532756913171ec7d693d2f43357"
+        },
+        {
+          "name": "summary.md",
+          "bytes": 4421,
+          "sha256": "69a159ab3353463bff2eb87dcc37d933b6cfa0c74f7c065b0733c6c429b564ae"
+        }
+      ],
+      "verification": {
+        "extracted": true,
+        "metadataProbed": true,
+        "perceptualReview": "PENDING",
+        "continuousVideo": "NOT_RUN",
+        "audioListening": "NOT_RUN"
+      }
+    },
+    {
+      "source_id": "SRC-HEX-1796309964875-c0172612682d1aa9ae024957a184ea55",
+      "type": "audiovisual-annotation",
+      "location": ".tmp/ces-campaign-01/sources/ELRESTO/1796309964875-c0172612682d1aa9ae024957a184ea55.hexannotation",
+      "annotationId": "1796309964875-c0172612682d1aa9ae024957a184ea55",
+      "durationMs": 146022,
+      "videoOffsetMs": 281,
+      "transcriptSource": "hex",
+      "transcriptModel": "parakeet_v3",
+      "keyframes": [
+        {
+          "index": 1,
+          "annotationMs": 5651,
+          "file": "frames/frame-01.png"
+        },
+        {
+          "index": 2,
+          "annotationMs": 17139,
+          "file": "frames/frame-02.png"
+        },
+        {
+          "index": 3,
+          "annotationMs": 20280,
+          "file": "frames/frame-03.png"
+        },
+        {
+          "index": 4,
+          "annotationMs": 42920,
+          "file": "frames/frame-04.png"
+        },
+        {
+          "index": 5,
+          "annotationMs": 45608,
+          "file": "frames/frame-05.png"
+        },
+        {
+          "index": 6,
+          "annotationMs": 64740,
+          "file": "frames/frame-06.png"
+        },
+        {
+          "index": 7,
+          "annotationMs": 85860,
+          "file": "frames/frame-07.png"
+        },
+        {
+          "index": 8,
+          "annotationMs": 104076,
+          "file": "frames/frame-08.png"
+        },
+        {
+          "index": 9,
+          "annotationMs": 131744,
+          "file": "frames/frame-09.png"
+        }
+      ],
+      "probe": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "codec_name": "h264",
+            "width": 1920,
+            "height": 1072
+          }
+        ],
+        "format": {
+          "duration": "145.774500"
+        }
+      },
+      "files": [
+        {
+          "name": "annotation.json",
+          "bytes": 318292,
+          "sha256": "ec6bda34898734d97dcabd0586a1b64a72aed499ae56f5cba8077fcededb41ec"
+        },
+        {
+          "name": "recording.mp4",
+          "bytes": 75154286,
+          "sha256": "2caa1a72537f14722402e161daee591f9e4cdab9d780564d0c886dccecdbe39f"
+        },
+        {
+          "name": "audio.wav",
+          "bytes": 4672684,
+          "sha256": "1306c5b10ff39c9a084376301f8cd8cc15afde842c3f9b63a1123f5336d43392"
+        },
+        {
+          "name": "summary.md",
+          "bytes": 2563,
+          "sha256": "f4303b143d6f55b7f9f601ba2d9a4c82f011af6a53abaf62bf63255ab3f7c216"
+        }
+      ],
+      "verification": {
+        "extracted": true,
+        "metadataProbed": true,
+        "perceptualReview": "PENDING",
+        "continuousVideo": "NOT_RUN",
+        "audioListening": "NOT_RUN"
+      }
+    },
+    {
+      "source_id": "SRC-HEX-1796506310054-6d8ad5b545391582b2c79f6a5021ef70",
+      "type": "audiovisual-annotation",
+      "location": ".tmp/ces-campaign-01/sources/ELRESTO/1796506310054-6d8ad5b545391582b2c79f6a5021ef70.hexannotation",
+      "annotationId": "1796506310054-6d8ad5b545391582b2c79f6a5021ef70",
+      "durationMs": 24076,
+      "videoOffsetMs": 1269,
+      "transcriptSource": "hex",
+      "transcriptModel": "parakeet_v3",
+      "keyframes": [
+        {
+          "index": 1,
+          "annotationMs": 1576,
+          "file": "frames/frame-01.png"
+        },
+        {
+          "index": 2,
+          "annotationMs": 4449,
+          "file": "frames/frame-02.png"
+        },
+        {
+          "index": 3,
+          "annotationMs": 16375,
+          "file": "frames/frame-03.png"
+        },
+        {
+          "index": 4,
+          "annotationMs": 22561,
+          "file": "frames/frame-04.png"
+        }
+      ],
+      "probe": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "codec_name": "h264",
+            "width": 1920,
+            "height": 1072
+          }
+        ],
+        "format": {
+          "duration": "22.838967"
+        }
+      },
+      "files": [
+        {
+          "name": "annotation.json",
+          "bytes": 145696,
+          "sha256": "5c664d390b42ecb24b94d3c32019647422fedea2f739d498f0898fd29496a94f"
+        },
+        {
+          "name": "recording.mp4",
+          "bytes": 11652511,
+          "sha256": "72e68aca2e54cf5dc6ebd3ec3fb6d9d07c8401fc3cab376a09c1ea6d0b20fe61"
+        },
+        {
+          "name": "audio.wav",
+          "bytes": 770604,
+          "sha256": "0198f441ca1a3808cf33341ca44ecafd576c9da139ce17bbb2b6c6849ba4673f"
+        },
+        {
+          "name": "summary.md",
+          "bytes": 831,
+          "sha256": "0375b59795febd4cf3da27c32959a29d823adb5fd3cba4e3816fbf7b78c06203"
+        }
+      ],
+      "verification": {
+        "extracted": true,
+        "metadataProbed": true,
+        "perceptualReview": "PENDING",
+        "continuousVideo": "NOT_RUN",
+        "audioListening": "NOT_RUN"
+      }
+    },
+    {
+      "source_id": "SRC-LAMASIMPORTANTE",
+      "type": "audiovisual-annotation",
+      "location": ".tmp/ces-campaign-01/sources/LAMASIMPORTANTE",
+      "annotationId": "1796614526619-f6a6386deda6df1086000cdc39236c74",
+      "durationMs": 650174,
+      "videoOffsetMs": 237,
+      "transcriptSource": "hex",
+      "transcriptModel": "parakeet_v3",
+      "keyframes": [
+        {
+          "index": 1,
+          "annotationMs": 173787,
+          "file": "frames/frame-01.png"
+        },
+        {
+          "index": 2,
+          "annotationMs": 181721,
+          "file": "frames/frame-02.png"
+        },
+        {
+          "index": 3,
+          "annotationMs": 239901,
+          "file": "frames/frame-03.png"
+        },
+        {
+          "index": 4,
+          "annotationMs": 311321,
+          "file": "frames/frame-04.png"
+        },
+        {
+          "index": 5,
+          "annotationMs": 403382,
+          "file": "frames/frame-05.png"
+        },
+        {
+          "index": 6,
+          "annotationMs": 406024,
+          "file": "frames/frame-06.png"
+        },
+        {
+          "index": 7,
+          "annotationMs": 436851,
+          "file": "frames/frame-07.png"
+        },
+        {
+          "index": 8,
+          "annotationMs": 462392,
+          "file": "frames/frame-08.png"
+        },
+        {
+          "index": 9,
+          "annotationMs": 553988,
+          "file": "frames/frame-09.png"
+        },
+        {
+          "index": 10,
+          "annotationMs": 562794,
+          "file": "frames/frame-10.png"
+        },
+        {
+          "index": 11,
+          "annotationMs": 568958,
+          "file": "frames/frame-11.png"
+        },
+        {
+          "index": 12,
+          "annotationMs": 596259,
+          "file": "frames/frame-12.png"
+        }
+      ],
+      "probe": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "codec_name": "h264",
+            "width": 1920,
+            "height": 1072
+          }
+        ],
+        "format": {
+          "duration": "649.966567"
+        }
+      },
+      "files": [
+        {
+          "name": "annotation.json",
+          "bytes": 1980776,
+          "sha256": "d4e1a1e34efedee574b07653283b3e9eef7b708bdb490fe17a6555271023ed68"
+        },
+        {
+          "name": "recording.mp4",
+          "bytes": 334559235,
+          "sha256": "9a966e3b91b93d32ce3cadc86ae8f4bb32757ca69a61742f34a81f25a8015bc0"
+        },
+        {
+          "name": "audio.wav",
+          "bytes": 20805164,
+          "sha256": "d0f2e91c6a3e2fff39fa296ea724a12bce8851b416c032f9206a0a543af6f9b4"
+        },
+        {
+          "name": "summary.md",
+          "bytes": 8612,
+          "sha256": "7d7b7e322aadcd16f9912de5da0a33fa93daeaac89403ce2065e49d34665c5b0"
+        }
+      ],
+      "verification": {
+        "extracted": true,
+        "metadataProbed": true,
+        "perceptualReview": "PENDING",
+        "continuousVideo": "NOT_RUN",
+        "audioListening": "NOT_RUN"
+      }
+    }
+  ]
+}

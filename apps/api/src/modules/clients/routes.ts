@@ -5,7 +5,7 @@ import { DomainError } from "@youngkingz/contracts";
 import { operationId } from "../system/operations.js";
 import { clientSearchQuerySchema } from "@youngkingz/contracts";
 import { createClientProfile, updateClientProfile, addClientContact, updateClientContact, createClientNote } from "./commands.js";
-import { searchClientProfiles, getClientProfile, listClientNotes, listClientAccountLinks } from "./queries.js";
+import { searchClientProfiles, getClientProfile, listClientContacts, listClientNotes, listClientAccountLinks } from "./queries.js";
 
 const uuid = { type: "string", format: "uuid" } as const;
 const clientParam = z.object({ id: z.string().uuid() });
@@ -64,7 +64,7 @@ export async function registerClientsRoutes(app: FastifyInstance) {
     const a = requireCapability(request, "clients.read");
     const profile = await getClientProfile(a, clientParam.parse(request.params).id);
     if (!profile) throw new DomainError("NOT_FOUND", "La ficha de cliente no existe", 404);
-    return profile;
+    return { ...profile, contacts: await listClientContacts(a, profile.id) };
   });
 
   // PATCH /v1/clients/:id — corrección con control de revisión (clients.manage)

@@ -5,6 +5,7 @@ type ProfileRow = {
   id: string; businessId: string; name: string; firstName: string | null; lastName: string | null;
   lifecycleState: string; revision: number | string; idempotencyKey: string | null;
   createdAt: string; updatedAt: string;
+  primaryContact?: { type: string; value: string } | null;
 };
 type ContactRow = {
   id: string; businessId: string; clientProfileId: string; type: string; value: string;
@@ -47,7 +48,11 @@ export async function searchClientProfiles(actor: Actor, input: { q?: string; cu
   const items = await rows<ProfileRow>(sql`
     select id, business_id "businessId", name, first_name "firstName", last_name "lastName",
            lifecycle_state "lifecycleState", revision, idempotency_key "idempotencyKey",
-           created_at "createdAt", updated_at "updatedAt"
+            created_at "createdAt", updated_at "updatedAt",
+            (select jsonb_build_object('type',contact.type,'value',contact.value)
+               from clients.client_contacts contact
+              where contact.business_id=client_profiles.business_id and contact.client_profile_id=client_profiles.id
+              order by contact.is_primary desc,contact.created_at,contact.id limit 1) "primaryContact"
     ${base} ${where} ${cursorWhere}
     order by updated_at desc, id asc
     limit ${limit + 1}`);
@@ -62,6 +67,7 @@ export async function searchClientProfiles(actor: Actor, input: { q?: string; cu
       firstName: row.firstName ?? undefined, lastName: row.lastName ?? undefined,
       lifecycleState: row.lifecycleState as "active" | "archived",
       revision: Number(row.revision), createdAt: String(row.createdAt), updatedAt: String(row.updatedAt)
+      , primaryContact: row.primaryContact ?? null
     })),
     nextCursor,
     total

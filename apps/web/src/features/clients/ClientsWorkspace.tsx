@@ -1,7 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { Button, EmptyState, Field, StatusPill } from "@youngkingz/ui";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Button, EmptyState, ErrorState, Field, IconButton, LoadingState, Summary, SuccessState } from "@youngkingz/ui";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import Link from "next/link";
+import { ModalSurface } from "@youngkingz/ui/interaction";
+import { useStaffAccess } from "@/components/AppShell";
+import { BookingDirect } from "@/features/booking/BookingDirect";
+import "./clients.css";
 import {
   searchClients,
   createClient,
@@ -22,6 +28,9 @@ type View = "list" | "detail" | "edit";
 type ContactForm = { type: "telefono" | "email" | "whatsapp"; value: string; label: string; isPrimary: boolean };
 
 export function ClientsWorkspace() {
+  const access = useStaffAccess();
+  const can = (capability: string) => Boolean(access?.context.capabilities.includes(capability));
+  const [bookingOpen, setBookingOpen] = useState(false);
   const [view, setView] = useState<View>("list");
   const [query, setQuery] = useState("");
   const [profiles, setProfiles] = useState<ClientProfileSummary[]>([]);
@@ -37,20 +46,23 @@ export function ClientsWorkspace() {
   const [editForm, setEditForm] = useState<UpdateClientProfileInput>({ expectedRevision: 0, name: "", firstName: undefined, lastName: undefined });
   const [contactForm, setContactForm] = useState<ContactForm>({ type: "telefono", value: "", label: "", isPrimary: false });
   const [noteText, setNoteText] = useState("");
+  const pageRequest = useRef(0);
   const profile = profiles.find((p) => p.id === selected);
 
   const load = useCallback(async () => {
+    const request = ++pageRequest.current;
     setLoading(true);
     setError("");
     try {
       const result = await searchClients(query.trim() || undefined, undefined, 20);
+      if (request !== pageRequest.current) return;
       setProfiles(result.items);
       setNextCursor(result.nextCursor);
       setTotal(result.total);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudieron cargar los clientes.");
+      if (request === pageRequest.current) setError(err instanceof Error ? err.message : "No se pudieron cargar los clientes.");
     } finally {
-      setLoading(false);
+      if (request === pageRequest.current) setLoading(false);
     }
   }, [query]);
 
@@ -83,11 +95,12 @@ export function ClientsWorkspace() {
     setBusy(true);
     setError("");
     try {
-      const result = await createClient(createForm);
+      const result = await createClient({ ...createForm, contacts: createForm.contacts?.filter((contact) => contact.value.trim()) });
       setMessage("Cliente creado.");
       setCreateForm(null);
       await load();
       setSelected(result.clientProfileId);
+      setView("detail");
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo crear el cliente.");
     } finally {
@@ -160,29 +173,27 @@ export function ClientsWorkspace() {
       <div className="content clients-content">
         <header className="page-header">
           <div>
-            <span className="eyebrow">Clientes · CRM</span>
+            <Link href="/mas" className="button ghost" aria-label="Volver a Más"><ChevronLeft size={18} /></Link>
             <h1 className="page-title">Clientes</h1>
-            <p>Fichas comerciales independientes de cuentas y reservas.</p>
           </div>
           <div className="inline">
-            <Button onClick={openCreate} disabled={busy}>Nuevo cliente</Button>
+            {can("clients.manage") && <Button onClick={openCreate} disabled={busy}><Plus size={17} />Nuevo cliente</Button>}
           </div>
         </header>
-        {error && <div className="notice error" role="alert">{error}</div>}
-        {message && <div className="notice success" role="status">{message}</div>}
+        {error && <ErrorState title="Error de clientes" message={error} />}
+        {message && <SuccessState title="Operación registrada" message={message} />}
         {createForm && (
           <section className="stack" style={{ marginTop: "1rem" }}>
             <h3>Nuevo cliente</h3>
             <form className="stack" onSubmit={saveCreate}>
-              <Field label="Nombre comercial" value={createForm.name} onChange={(event) => setCreateForm({ ...createForm, name: event.currentTarget.value })} required />
-              <Field label="Nombre" value={createForm.firstName ?? ""} onChange={(event) => setCreateForm({ ...createForm, firstName: event.currentTarget.value || undefined })} />
-              <Field label="Apellido" value={createForm.lastName ?? ""} onChange={(event) => setCreateForm({ ...createForm, lastName: event.currentTarget.value || undefined })} />
+              <Field label="Nombre y apellido" value={createForm.name} onChange={(event) => setCreateForm({ ...createForm, name: event.currentTarget.value })} required />
               <Field label="Contacto principal" value={createForm.contacts?.[0]?.value ?? ""} onChange={(event) => {
                 const contacts = createForm.contacts ?? [];
                 if (contacts.length === 0) contacts.push({ type: "telefono", value: "", label: "", isPrimary: true });
                 contacts[0].value = event.currentTarget.value;
                 setCreateForm({ ...createForm, contacts });
               }} />
+              <details><summary>Más detalles</summary><Field label="Nombre" value={createForm.firstName ?? ""} onChange={(event) => setCreateForm({ ...createForm, firstName: event.currentTarget.value || undefined })} /><Field label="Apellido" value={createForm.lastName ?? ""} onChange={(event) => setCreateForm({ ...createForm, lastName: event.currentTarget.value || undefined })} /></details>
               <div className="modal-actions">
                 <Button type="button" onClick={() => setCreateForm(null)}>Cancelar</Button>
                 <Button type="submit" disabled={busy || !createForm.name.trim()}>Crear cliente</Button>
@@ -195,9 +206,7 @@ export function ClientsWorkspace() {
             <div className="directory-tools">
               <Field label="Buscar cliente" value={query} onChange={(event) => setQuery(event.currentTarget.value)} placeholder="Nombre o contacto" />
             </div>
-            {loading ? (
-              <div className="stack skeleton-list"><div className="skeleton" /><div className="skeleton" /><div className="skeleton" /></div>
-            ) : profiles.length ? (
+            {loading ? <LoadingState label="Cargando clientes…" /> : profiles.length ? (
               <>
                 <div className="directory-list">
                   {profiles.map((item) => (
@@ -214,7 +223,7 @@ export function ClientsWorkspace() {
                         <div className="staff-name">{item.name}</div>
                         <div className="staff-meta">{item.primaryContact ? `${clientContactLabel(item.primaryContact.type as "telefono" | "email" | "whatsapp")}: ${item.primaryContact.value}` : "Sin contacto"}</div>
                       </div>
-                      <StatusPill tone={item.lifecycleState === "active" ? "neutral" : "warning"}>{item.lifecycleState === "active" ? "Activo" : "Archivado"}</StatusPill>
+                      <ChevronRight size={17} aria-hidden="true" />
                     </button>
                   ))}
                 </div>
@@ -225,42 +234,6 @@ export function ClientsWorkspace() {
               <EmptyState title="Sin clientes" detail="No hay fichas que coincidan con la búsqueda." action={<Button onClick={openCreate}>Crear el primero</Button>} />
             )}
           </div>
-          {selected && profile ? (
-            <div className="detail member-panel">
-              <header className="detail-head">
-                <button className="button ghost" onClick={() => { setSelected(null); setView("list"); }}>← Volver al listado</button>
-                <h2>{profile.name}</h2>
-                <p className="muted">{clientProfileDisplayName(profile)} · Revisión {profile.revision}</p>
-              </header>
-              <section className="stack">
-                <h3>Contactos</h3>
-                <p className="muted">Los contactos son datos comerciales, no identidad acreditada.</p>
-                <form className="stack" onSubmit={(event) => { event.preventDefault(); addContact(); }}>
-                  <Field label="Tipo" value={contactForm.type} onChange={(event) => setContactForm({ ...contactForm, type: event.currentTarget.value as ContactForm["type"] })}>
-                    <select value={contactForm.type} onChange={(event) => setContactForm({ ...contactForm, type: event.currentTarget.value as ContactForm["type"] })}>
-                      <option value="telefono">Teléfono</option>
-                      <option value="email">Email</option>
-                      <option value="whatsapp">WhatsApp</option>
-                    </select>
-                  </Field>
-                  <Field label="Valor" value={contactForm.value} onChange={(event) => setContactForm({ ...contactForm, value: event.currentTarget.value })} placeholder="Teléfono, email o WhatsApp" />
-                  <Field label="Etiqueta" value={contactForm.label} onChange={(event) => setContactForm({ ...contactForm, label: event.currentTarget.value })} placeholder="Ej. trabajo, casa" />
-                  <label className="yk-field"><input type="checkbox" checked={contactForm.isPrimary} onChange={(event) => setContactForm({ ...contactForm, isPrimary: event.currentTarget.checked })} /> Principal</label>
-                  <Button type="submit" disabled={busy || !contactForm.value.trim()}>Agregar contacto</Button>
-                </form>
-                <h3>Notas internas</h3>
-                <p className="muted">Las notas son internas del negocio y no se exponen públicamente.</p>
-                <form className="stack" onSubmit={saveNote}>
-                  <Field label="Nota" value={noteText} onChange={(event) => setNoteText(event.currentTarget.value)} placeholder="Escribí una nota interna…" />
-                  <Button type="submit" disabled={busy || !noteText.trim()}>Registrar nota</Button>
-                </form>
-                <h3>Vínculos de cuenta</h3>
-                <p className="muted">Los vínculos requieren acreditación de titularidad (procedimiento U02/U04).</p>
-                <Button onClick={() => { listClientAccountLinks(profile.id).then((links) => setMessage(links.length ? `${links.length} vínculo(s) registrado(s).` : "Sin vínculos.")); }}>Ver vínculos</Button>
-              </section>
-              <Button onClick={openEdit} disabled={busy}>Editar ficha</Button>
-            </div>
-          ) : null}
         </section>
       </div>
     );
@@ -271,26 +244,22 @@ export function ClientsWorkspace() {
       <div className="content clients-content">
         <header className="page-header">
           <div>
-            <button className="button ghost" onClick={() => { setSelected(null); setView("list"); }}>← Volver</button>
+            <IconButton label="Volver al listado" onClick={() => { setSelected(null); setView("list"); }}><ChevronLeft size={18} /></IconButton>
             <h1 className="page-title">{profile.name}</h1>
           </div>
         </header>
-        {message && <div className="notice success" role="status">{message}</div>}
+        {error && <ErrorState title="Error de clientes" message={error} />}
+        {message && <SuccessState title="Operación registrada" message={message} />}
+        <div className="client-context-actions">{can("bookings.create") && <Button onClick={() => setBookingOpen(true)}>Nuevo turno</Button>}{can("clients.manage") && <Button variant="secondary" onClick={openEdit} disabled={busy}>Editar datos</Button>}</div>
+        <p>{profile.primaryContact?.value ?? "Sin contacto principal"}</p>
+        {bookingOpen && <ModalSurface labelId="client-booking-title" className="reception-booking-dialog yk-sheet" onDismiss={() => setBookingOpen(false)}><span className="sr-only" id="client-booking-title">Nuevo turno para {profile.name}</span><BookingDirect initialClientId={profile.id} initialContact={{ name: profile.name, phone: ["telefono", "whatsapp"].includes(profile.primaryContact?.type ?? "") ? profile.primaryContact?.value : "", email: profile.primaryContact?.type === "email" ? profile.primaryContact.value : "" }} onClose={() => setBookingOpen(false)} onCreated={() => { setBookingOpen(false); setMessage("Turno confirmado."); }} /></ModalSurface>}
         <section className="stack">
-          <h2>Ficha de cliente</h2>
-          <dl className="detail-grid">
-            <dt>Nombre comercial</dt><dd>{profile.name}</dd>
-            <dt>Nombre y apellido</dt><dd>{clientProfileDisplayName(profile) || "—"}</dd>
-            <dt>Estado</dt><dd><StatusPill tone={profile.lifecycleState === "active" ? "neutral" : "warning"}>{profile.lifecycleState === "active" ? "Activo" : "Archivado"}</StatusPill></dd>
-            <dt>Revisión</dt><dd>{profile.revision}</dd>
-            <dt>Contacto principal</dt><dd>{profile.primaryContact ? `${clientContactLabel(profile.primaryContact.type as "telefono" | "email" | "whatsapp")}: ${profile.primaryContact.value}` : "Sin contacto"}</dd>
-            <dt>Creada</dt><dd>{new Date(profile.createdAt).toLocaleDateString()}</dd>
-            <dt>Modificada</dt><dd>{new Date(profile.updatedAt).toLocaleDateString()}</dd>
-          </dl>
-          <div className="inline">
-            <Button onClick={openEdit} disabled={busy}>Editar datos</Button>
-            <Button className="ghost" onClick={() => { setView("list"); }}>Volver al listado</Button>
-          </div>
+          <details><summary>Más información de la ficha</summary>
+          <Summary items={[{ label: "Nombre comercial", value: profile.name }, { label: "Nombre y apellido", value: clientProfileDisplayName(profile) || "—" }, { label: "Estado", value: profile.lifecycleState === "active" ? "Activo" : "Archivado" }, { label: "Revisión", value: profile.revision }, { label: "Contacto principal", value: profile.primaryContact ? `${clientContactLabel(profile.primaryContact.type as "telefono" | "email" | "whatsapp")}: ${profile.primaryContact.value}` : "Sin contacto" }, { label: "Creada", value: new Date(profile.createdAt).toLocaleDateString() }, { label: "Modificada", value: new Date(profile.updatedAt).toLocaleDateString() }]} />
+          </details>
+          {can("clients.manage") && <details><summary>Agregar contacto</summary><form className="stack" onSubmit={(event) => { event.preventDefault(); void addContact(); }}><Field label="Tipo"><select value={contactForm.type} onChange={(event) => setContactForm({ ...contactForm, type: event.target.value as ContactForm["type"] })}><option value="telefono">Teléfono</option><option value="whatsapp">WhatsApp</option><option value="email">Correo</option></select></Field><Field label="Contacto" value={contactForm.value} onChange={(event) => setContactForm({ ...contactForm, value: event.target.value })} /><label><input type="checkbox" checked={contactForm.isPrimary} onChange={(event) => setContactForm({ ...contactForm, isPrimary: event.target.checked })} />Contacto principal</label><Button disabled={busy || !contactForm.value.trim()}>Agregar contacto</Button></form></details>}
+          {can("clients.notes.manage") && <details><summary>Nota interna</summary><p className="muted">Solo visible para el negocio.</p><form className="stack" onSubmit={saveNote}><Field label="Nota" value={noteText} onChange={(event) => setNoteText(event.target.value)} /><Button disabled={busy || !noteText.trim()}>Guardar nota</Button></form></details>}
+          {can("clients.links.read") && <details><summary>Vínculos de cuenta</summary><p className="muted">El contacto comercial no acredita la titularidad de una cuenta.</p><Button variant="ghost" onClick={() => void listClientAccountLinks(profile.id).then((links) => setMessage(links.length ? `${links.length} vínculos registrados.` : "Sin vínculos."), () => setError("No pudimos consultar los vínculos."))}>Consultar vínculos</Button></details>}
         </section>
       </div>
     );
@@ -301,7 +270,7 @@ export function ClientsWorkspace() {
       <div className="content clients-content">
         <header className="page-header">
           <div>
-            <button className="button ghost" onClick={() => setView("detail")}>← Volver</button>
+            <IconButton label="Volver al detalle" onClick={() => setView("detail")}><ChevronLeft size={18} /></IconButton>
             <h1 className="page-title">Editar cliente</h1>
           </div>
         </header>

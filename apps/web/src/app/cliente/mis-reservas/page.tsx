@@ -6,9 +6,7 @@ export default function Page() {
     <main className="client-private">
       <ClientPrivateNav current="reservations" />
       <section className="client-private-content">
-        <p className="eyebrow">Agenda personal</p>
-        <h1>Mis reservas</h1>
-        <p className="muted">Tus reservas vinculadas a tu cuenta YoungKingz. Cada una conserva su propio negocio y su zona horaria congelada.</p>
+        <h1>Mis turnos</h1>
         <ClientReservations />
       </section>
     </main>

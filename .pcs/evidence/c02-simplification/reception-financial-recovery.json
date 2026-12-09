@@ -1,0 +1,43 @@
+{
+  "date": "2026-12-04T16:29:41.572Z",
+  "checks": [
+    {
+      "name": "seguir-trabajando-conserva-cantidad-sin-crear-venta",
+      "status": "verified"
+    },
+    {
+      "name": "seguir-trabajando-conserva-importe-y-nombre",
+      "status": "verified"
+    },
+    {
+      "name": "apertura-no-recibida-interrupcion-y-replay-original-ui-api-db",
+      "status": "verified",
+      "samePayload": true,
+      "sameOperationId": true
+    },
+    {
+      "name": "respuesta-egreso-perdida-recuperada-sin-segundo-post",
+      "status": "verified",
+      "movementCount": 1
+    },
+    {
+      "name": "ingreso-manual-ui-api-db",
+      "status": "verified"
+    },
+    {
+      "name": "cierre-caja-qa-propia-sin-modificar-sesiones-previas",
+      "status": "verified",
+      "differenceMinor": 0
+    },
+    {
+      "name": "historial-cerradas-conteo-y-movimientos-contextual",
+      "status": "verified"
+    }
+  ],
+  "errors": [],
+  "qaFixture": "Caja C02 recovery QA mx978fai",
+  "limits": [
+    "QA local emulado",
+    "No nueva prueba de tarjeta incierta, devoluciones o entrega"
+  ]
+}

@@ -2,12 +2,17 @@
 import "./inventory.css";
 
 import { cloneElement, useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, Box, Check, ChevronRight, MoreHorizontal, PackagePlus, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { ArrowLeft, ArrowRight, Box, ChevronRight, MoreHorizontal, PackagePlus, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import { ModalSurface } from "@youngkingz/ui/interaction";
+import { Button, ErrorState, StatusPill, SuccessState, UnknownState } from "@youngkingz/ui";
 import { api, ApiError } from "@/lib/api/client";
 import { inventoryItemSchema, inventoryMovementSchema, inventoryValidationMessage, MAX_STOCK } from "@youngkingz/contracts";
 import { loadInventory, loadMovements, mutateInventory, operationStatus, type InventorySnapshot, type PendingInventoryOperation, type StockCount, type StockItem, type StockLocation, type StockMovement, type StockPosition } from "./api";
 import { OrdersWorkspace } from "@/features/orders/OrdersWorkspace";
+import { getAttendance, listAttendances, type AttendanceSummary } from "@/features/attendance/api";
+import { ReceptionInventory } from "./ReceptionInventory";
 
 type Context={businessId:string;roleAssignmentId:string;role:string;staffMemberId:string;capabilities:string[]};
 type Flow='NEW'|'EDIT'|'OPENING'|'RECEIPT'|'TRANSFER'|'REALLOCATE'|'LOSS'|'RETURN'|'ISSUE'|'CONSUME'|'COUNT'|'MINIMUM'|'CORRECT'|'LIFECYCLE'|'LOCATION'|'ACCESS'|'ADJUST';
@@ -19,40 +24,64 @@ const kindLabel:Record<string,string>={OPENING:'Recuento inicial',RECEIPT:'Entra
 const useLabel=(use:string)=>use==='SALE'?'Producto · Venta':use==='INTERNAL'?'Insumo · Uso interno':'Producto · Uso mixto';
 const money=(value:number)=>new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:2}).format(value/100);
 const empty:InventorySnapshot={items:[],locations:[],positions:[],counts:[],professionals:[]};
+const attendanceStatus = { COMPLETED: 'Completada', PARTIAL: 'Parcial', INTERRUPTED: 'Interrumpida' } as Record<string, string>;
+
+function supplyStock(positions: StockPosition[]) {
+  return {
+    available: positions.reduce((total, position) => total + Math.max(0, position.physical), 0),
+    discrepancy: positions.some((position) => position.physical < 0),
+    belowMinimum: positions.some((position) => position.minimum !== null && position.physical < position.minimum),
+  };
+}
 const localNow=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);};
 const integer=(s:string)=>{const n=Number(s);if(s.trim()===''||!Number.isInteger(n)||n<0||n>MAX_STOCK)throw new Error(`Ingresá unidades enteras entre 0 y ${MAX_STOCK.toLocaleString('es-AR')}.`);return n;};
 const toMinor=(s:string)=>{if(!s.trim())return null;const n=Number(s.replace(',','.'));if(!Number.isFinite(n)||n<0||Math.round(n*100)>MAX_STOCK)throw new Error('Revisá el importe.');return Math.round(n*100);};
 
-function InventoryDialog({title,children,close,inspector=false,dirty=false,locked=false}:{title:string;children:ReactNode;close:()=>void;inspector?:boolean;dirty?:boolean;locked?:boolean}){
-  const ref=useRef<HTMLDialogElement>(null);const [discard,setDiscard]=useState(false);const onClose=useRef(close);onClose.current=close;
-  const requestClose=()=>{if(locked)return;if(dirty)setDiscard(true);else close();};
-  useEffect(()=>{const previous=document.activeElement as HTMLElement|null;const dialog=ref.current;dialog?.showModal();const target=inspector?dialog?.querySelector<HTMLElement>('h2'):dialog?.querySelector<HTMLElement>('input:not([readonly]),select,textarea')??dialog?.querySelector<HTMLElement>('h2');target?.focus();const bodyOverflow=document.body.style.overflow;document.body.style.overflow='hidden';return()=>{dialog?.close();document.body.style.overflow=bodyOverflow;if(previous?.isConnected)previous.focus();else document.querySelector<HTMLElement>('.inv-context h1')?.focus();};},[]);
-  useEffect(()=>{const target=discard?ref.current?.querySelector<HTMLElement>('.inv-discard button'):ref.current?.querySelector<HTMLElement>('input:not([readonly]),select,textarea');target?.focus();},[discard]);
-  return <dialog ref={ref} className={`inv-dialog ${inspector?'inv-inspector':'inv-flow'}`} aria-labelledby="inv-dialog-title" onKeyDown={e=>{
-    if(e.key!=='Tab')return;
-    const controls=[...e.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),a[href],[tabindex="0"]')].filter(el=>el.getClientRects().length>0);
-    const first=controls[0],last=controls.at(-1);
-    if(!first){e.preventDefault();return;}
-    if(e.shiftKey&&(document.activeElement===first||!controls.includes(document.activeElement as HTMLElement))){e.preventDefault();last?.focus();}
-    else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
-  }} onCancel={e=>{e.preventDefault();requestClose();}} onClick={e=>{if(e.target===e.currentTarget)requestClose();}}>
-    <header><h2 id="inv-dialog-title" tabIndex={-1}>{title}</h2><button type="button" className="inv-icon" aria-label="Cerrar" disabled={locked} onClick={requestClose}><X size={20}/></button></header>
-    {discard?<div className="inv-discard"><h3>¿Descartar cambios?</h3><p>Los datos que escribiste todavía no se guardaron.</p><button className="button primary" onClick={()=>setDiscard(false)}>Seguir editando</button><button className="button" onClick={()=>onClose.current()}>Descartar cambios</button></div>:children}
-  </dialog>;
+function InventoryDialog({title,children,close,inspector=false,dirty=false,locked=false}:{title:string;children:ReactNode|((requestClose:()=>void)=>ReactNode);close:()=>void;inspector?:boolean;dirty?:boolean;locked?:boolean}){
+  const titleId = useId();
+  const [discard, setDiscard] = useState(false);
+  const keepEditing = useRef<HTMLButtonElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const wasDiscarding = useRef(false);
+  const requestClose = () => {
+    if (locked) return;
+    if (dirty) setDiscard(true);
+    else close();
+  };
+  useEffect(() => {
+    if (discard) keepEditing.current?.focus();
+    else if (wasDiscarding.current) closeButton.current?.focus();
+    wasDiscarding.current = discard;
+  }, [discard]);
+  return <ModalSurface className={`inv-dialog ${inspector ? "inv-inspector" : "inv-flow"}`}
+    labelId={titleId} initialFocus={inspector ? "h2" : "input:not([readonly]):not(:disabled), select:not(:disabled), textarea:not(:disabled)"}
+    onDismiss={requestClose}>
+    <header><h2 id={titleId} tabIndex={-1}>{title}</h2><button ref={closeButton} type="button" className="inv-icon" aria-label="Cerrar" disabled={locked} onClick={requestClose}><X size={20} aria-hidden="true" /></button></header>
+    {discard ? <div className="inv-discard">
+      <h3>¿Descartar cambios?</h3><p>Los datos que escribiste todavía no se guardaron.</p>
+      <button ref={keepEditing} className="button primary" onClick={() => setDiscard(false)}>Seguir editando</button>
+      <button className="button" onClick={close}>Descartar cambios</button>
+    </div> : typeof children === 'function' ? children(requestClose) : children}
+  </ModalSurface>;
 }
 function Field({label,children,help}:{label:string;children:ReactNode;help?:string}){const id=useId();return <div className="inv-field"><label htmlFor={id}>{label}</label>{cloneElement(children as ReactElement<{id:string;'aria-describedby'?:string}>,{id,'aria-describedby':help?`${id}-help`:undefined})}{help&&<small id={`${id}-help`}>{help}</small>}</div>;}
 
 export function InventoryWorkspace({supplies=false,initialView='ROOT',initialItemId,initialCreate=false}:{supplies?:boolean;initialView?:'ROOT'|'CATALOG'|'HISTORY'|'LOCATIONS'|'COUNTS'|'PEDIDOS';initialItemId?:string;initialCreate?:boolean}){
-  const router=useRouter();const params=useSearchParams();const [context,setContext]=useState<Context|null>(null);const [data,setData]=useState(empty);
+  const params=useSearchParams();const [context,setContext]=useState<Context|null>(null);const [data,setData]=useState(empty);
+  const [receptionPurpose,setReceptionPurpose]=useState<'SALE'|'INTERNAL'>('SALE');
   const [loading,setLoading]=useState(true);const [error,setError]=useState('');const [message,setMessage]=useState('');const [offline,setOffline]=useState(false);
   const [view,setView]=useState<'ROOT'|'CATALOG'|'HISTORY'|'LOCATIONS'|'COUNTS'|'PEDIDOS'>(initialView);const [query,setQuery]=useState('');const [menu,setMenu]=useState(false);const [filters,setFilters]=useState(false);const [attentionOnly,setAttentionOnly]=useState(false);const [filterLocation,setFilterLocation]=useState('');const [useFilter,setUseFilter]=useState('ALL');
   const [selected,setSelected]=useState<StockItem|null>(null);const [flow,setFlow]=useState<Flow|null>(null);const [draft,setDraft]=useState<Draft|null>(null);const [dirty,setDirty]=useState(false);const [preview,setPreview]=useState(false);const [formError,setFormError]=useState('');const [busy,setBusy]=useState(false);const submitting=useRef(false);
-  const [createdItem,setCreatedItem]=useState<StockItem|null>(null);
+  const [_createdItem,setCreatedItem]=useState<StockItem|null>(null);
   const [pending,setPending]=useState<PendingInventoryOperation|null>(null);const [canReplay,setCanReplay]=useState(false);const [movement,setMovement]=useState<StockMovement|null>(null);const [count,setCount]=useState<StockCount|null>(null);const [editLocation,setEditLocation]=useState<StockLocation|null>(null);
   const [history,setHistory]=useState<StockMovement[]>([]);const [nextCursor,setNextCursor]=useState<string|null>(null);const [historySku,setHistorySku]=useState('');const [historyLoading,setHistoryLoading]=useState(false);
-  const [attendances,setAttendances]=useState<{id:string;status:string;attendedByStaffMemberId:string;revision:number;startedAt:string}[]>([]);
+  const [attendances,setAttendances]=useState<AttendanceSummary[]>([]);
+  const [attendanceError, setAttendanceError] = useState("");
   const entryConsumed=useRef(false);
+  const entryAttendanceId = params.get('attendance');
   const can=(c:string)=>context?.capabilities.includes(c)??false;const barber=context?.role==='BARBER';const canOperate=can('inventory.operate');const canManage=can('inventory.manage');const canAdjust=can('inventory.adjust');
+  const operational = supplies || barber || (context?.role==='RECEPTIONIST'&&receptionPurpose==='INTERNAL');
+  const [_consumptionReturn, setConsumptionReturn] = useState<string | null>(null);
   const storageKey=context?`ykz-h04-draft:${context.businessId}:${context.staffMemberId}:${context.roleAssignmentId}`:'';const pendingKey=context?`ykz-h04-pending:${context.businessId}:${context.staffMemberId}`:'';
   const load=useCallback(async()=>{
     const [c,s]=await Promise.all([api<Context>('/v1/iam/context'),loadInventory()]);setContext(c);setData(s);setSelected(old=>old?s.items.find(i=>i.id===old.id)??null:null);return s;
@@ -63,7 +92,24 @@ export function InventoryWorkspace({supplies=false,initialView='ROOT',initialIte
   useEffect(()=>{if(context&&flow&&!context.capabilities.includes(flowAuthority[flow])){setFlow(null);setDraft(null);setDirty(false);setSelected(null);setError('Tus permisos actuales no permiten retomar ese borrador.');}},[context?.capabilities,flow]);
   useEffect(()=>{const guard=(e:BeforeUnloadEvent)=>{if(dirty||pending||busy){e.preventDefault();e.returnValue='';}};window.addEventListener('beforeunload',guard);return()=>window.removeEventListener('beforeunload',guard);},[dirty,pending,busy]);
   useEffect(()=>{document.querySelector('.app-shell')?.classList.toggle('inventory-focused',!!flow);return()=>document.querySelector('.app-shell')?.classList.remove('inventory-focused');},[flow]);
-  useEffect(()=>{if(flow!=='CONSUME')return;api<{items:typeof attendances}>('/v1/attendance').then(r=>setAttendances(r.items.filter(a=>a.status!=='IN_PROGRESS'))).catch(()=>setAttendances([]));},[flow]);
+  useEffect(() => {
+    if (flow !== 'CONSUME') return;
+    let live = true;
+    setAttendanceError('');
+    setAttendances([]);
+    void listAttendances().then(async ({ items }) => {
+      const terminal = items.filter((item) => item.status !== 'IN_PROGRESS');
+      if (entryAttendanceId && !terminal.some((item) => item.id === entryAttendanceId)) {
+        const { attendance } = await getAttendance(entryAttendanceId);
+        if (attendance.status === 'IN_PROGRESS') throw new Error('La atención todavía está en curso.');
+        terminal.unshift(attendance);
+      }
+      if (live) setAttendances(terminal);
+    }).catch(() => {
+      if (live) setAttendanceError('No se pudieron consultar las atenciones.');
+    });
+    return () => { live = false; };
+  }, [flow, entryAttendanceId]);
   useEffect(()=>{if(!context||entryConsumed.current)return;entryConsumed.current=true;
     if(sessionStorage.getItem(storageKey))return;
     if(params.get('attendance')&&context.capabilities.includes('inventory.consume'))openFlow('CONSUME',null);
@@ -74,13 +120,27 @@ export function InventoryWorkspace({supplies=false,initialView='ROOT',initialIte
   const change=(patch:Partial<Draft>)=>{if(busy||pending)return;setDraft(d=>d?{...d,...patch}:d);setDirty(true);setPreview(false);setFormError('');};
   const changeLine=(index:number,patch:Partial<DraftLine>)=>{if(!draft)return;change({lines:draft.lines.map((l,i)=>i===index?{...l,...patch}:l)});};
   const linePosition=(line:DraftLine):StockPosition|undefined=>data.positions.find(p=>p.sku===line.sku&&p.locationId===line.locationId&&p.purpose===line.purpose);
-  function closeFlow(){const consumeEntry=flow==='CONSUME'&&params.has('attendance');setFlow(null);setDraft(null);setDirty(false);setPreview(false);setFormError('');setEditLocation(null);if(storageKey)sessionStorage.removeItem(storageKey);if(consumeEntry)router.replace(supplies||context?.role==='BARBER'?'/insumos':'/inventario');}
+  function closeFlow() {
+    if (flow === 'CONSUME' && entryAttendanceId) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('attendance');
+      url.searchParams.delete('professional');
+      window.history.replaceState(null, '', url);
+    }
+    setFlow(null);
+    setDraft(null);
+    setDirty(false);
+    setPreview(false);
+    setFormError('');
+    setEditLocation(null);
+    if (storageKey) sessionStorage.removeItem(storageKey);
+  }
   function openFlow(kind:Flow,article:StockItem|null=selected,c?:StockCount,loc?:StockLocation){
     if(pending){setError('Consultá el estado de la operación pendiente antes de continuar.');return;}
     setCreatedItem(null);setSelected(article);setCount(c??null);setEditLocation(loc??null);setFlow(kind);setDirty(false);setPreview(false);setFormError('');setMenu(false);
     const defaultItem=article??data.items.find(i=>i.active&&(kind!=='CONSUME'||i.use!=='SALE'));
     const purpose=kind==='CONSUME'||defaultItem?.use==='INTERNAL'?'INTERNAL':'SALE';
-    const defaultPosition=data.positions.find(p=>p.sku===defaultItem?.sku&&p.purpose===purpose);
+    const defaultPosition=data.positions.find(p=>p.sku===defaultItem?.sku&&p.purpose===purpose&&data.locations.some(l=>l.id===p.locationId&&l.active));
     const locationId=c?.locationId??loc?.id??defaultPosition?.locationId??data.locations.find(l=>l.active)?.id??'';
     setDraft({name:article?.name??loc?.name??'',sku:article?.sku??'',description:article?.description??'',category:article?.category??'',use:article?.use??'INTERNAL',price:article?.priceMinor==null?'':String(article.priceMinor/100),cost:article?.costMinor==null?'':String(article.costMinor/100),parentId:article?.parentId??'',imageUrl:article?.imageUrl??'',
       lines:[{sku:c?.sku??defaultItem?.sku??'',locationId:kind==='MINIMUM'?'':locationId,purpose:c?.purpose??purpose,quantity:String(kind==='RECEIPT'&&article?.minimum?Math.max(1,article.minimum-article.physical):1)}],reason:kind==='OPENING'?'Recuento físico inicial':kind==='CORRECT'?'':c?.reason??'',effectiveAt:localNow(),destinationLocationId:data.locations.find(l=>l.active&&l.id!==locationId)?.id??'',destinationPurpose:purpose==='SALE'?'INTERNAL':'SALE',usedByStaffMemberId:params.get('professional')??context?.staffMemberId??'',attendanceId:params.get('attendance')??'',observed:c?String(c.observed):'',minimum:article?.minimum==null?'':String(article.minimum),staffMemberId:loc?.staffMemberId??'',sourceReference:'',fitForUse:false,allowed:true,active:loc?.active??true});
@@ -111,6 +171,10 @@ export function InventoryWorkspace({supplies=false,initialView='ROOT',initialIte
     return {id:crypto.randomUUID(),path,method,body};
   }
   async function committed(op:PendingInventoryOperation,result?:Record<string,unknown>){
+    if (op.path === '/v1/inventory/consumptions') {
+      const { attendanceId } = op.body as { attendanceId: string | null };
+      setConsumptionReturn(attendanceId ?? null);
+    }
     setPending(null);setCanReplay(false);sessionStorage.removeItem(pendingKey);closeFlow();setMessage(result?.discrepancy?'Operación confirmada. Se conservó la discrepancia de stock.':flow==='NEW'?'Artículo creado. Todavía no tiene existencias.':'Operación confirmada.');
     try{const s=await load();if(op.path==='/v1/inventory/items'&&op.method==='POST')setCreatedItem(s.items.find(i=>i.id===result?.id)??null);if(view==='HISTORY')await showHistory(historySku);}catch{setError('La operación se confirmó. No pudimos actualizar la lectura; recargá el inventario.');}
   }
@@ -126,42 +190,107 @@ export function InventoryWorkspace({supplies=false,initialView='ROOT',initialIte
   }
   async function submit(e:FormEvent){e.preventDefault();if(busy||pending||offline||loading)return;try{const op=operation();if(!preview){setPreview(true);return;}await execute(op);}catch(e){setFormError(inventoryValidationMessage(e));}}
   async function reconcile(){if(!pending||busy)return;setBusy(true);try{const r=await operationStatus(pending.id);if(r.status==='SUCCEEDED')await committed(pending,r.responseBody);else if(r.status==='FAILED'){setPending(null);sessionStorage.removeItem(pendingKey);setFormError('La operación no se confirmó. Revisá los datos antes de volver a enviar.');setPreview(false);}else setFormError('La operación sigue en procesamiento. Volvé a consultar su estado.');}catch(e){if(e instanceof ApiError&&e.status===404){setCanReplay(true);setFormError('No se encontró un intento confirmado. Podés reenviar la operación original con su misma identidad.');}else setFormError('No pudimos consultar el estado. Conservamos la identidad de la operación.');}finally{setBusy(false);}}
-  const visible=data.items.filter(i=>(view==='CATALOG'||i.active)&&(!barber||i.use!=='SALE')&&`${i.name} ${i.sku} ${i.category} ${useLabel(i.use)}`.toLocaleLowerCase().includes(query.toLocaleLowerCase())&&(useFilter==='ALL'||i.use===useFilter)&&(!filterLocation||data.positions.some(p=>p.sku===i.sku&&p.locationId===filterLocation)));
-  const critical=visible.filter(i=>['LOW','ZERO','NEGATIVE'].includes(i.criticality));
+  const activeLocations = data.locations.filter((location) => location.active);
+  const activeLocationIds = new Set(activeLocations.map((location) => location.id));
+  const availablePositions = (sku: string, locationId?: string) => data.positions.filter((position) =>
+    position.sku === sku && position.purpose === 'INTERNAL' && activeLocationIds.has(position.locationId) && (!locationId || position.locationId === locationId));
+  const visible=data.items.filter(i=>(view==='CATALOG'||i.active)&&(!operational||i.use!=='SALE')&&`${i.name} ${i.sku} ${i.category} ${useLabel(i.use)}`.toLocaleLowerCase().includes(query.toLocaleLowerCase())&&(useFilter==='ALL'||i.use===useFilter)&&(!filterLocation||(operational?availablePositions(i.sku,filterLocation).length>0:data.positions.some(p=>p.sku===i.sku&&p.locationId===filterLocation))));
+  const critical=operational?[]:visible.filter(i=>['LOW','ZERO','NEGATIVE'].includes(i.criticality));
   const visibleRows=attentionOnly?critical:visible;
-  function row(i:StockItem){const status=i.criticality;return <button key={i.id} className="inv-row" onClick={()=>setSelected(i)}><span className="inv-row-main"><strong>{i.name}</strong><small>{useLabel(i.use)}{view==='CATALOG'?` · ${i.active?'Activo':'Inactivo'}${i.published?' · Publicado':''}`:''}</small>{status==='LOW'&&view!=='CATALOG'&&<small className="inv-warning">Falta {i.shortage} para el mínimo</small>}{status==='NEGATIVE'&&<small className="inv-danger">Saldo negativo · requiere revisión</small>}</span>{view!=='CATALOG'&&<span className={`inv-quantity ${status==='ZERO'||status==='NEGATIVE'?'inv-danger':status==='LOW'?'inv-warning':''}`}>{i.physical}<small>{status==='NO_POSITION'?'Sin existencias registradas':status==='ZERO'?'Sin stock':'unidades'}</small></span>}<ChevronRight size={16} aria-hidden="true"/></button>;}
+  function row(i: StockItem) {
+    if (operational) {
+      const positions = availablePositions(i.sku, filterLocation);
+      const stock = supplyStock(positions);
+      return <button type="button" key={i.id} className="inv-row" aria-haspopup="dialog" onClick={() => setSelected(i)}>
+        <span className="inv-row-main"><strong>{i.name}</strong>{i.category && <small>{i.category}</small>}
+          {stock.discrepancy ? <small className="inv-danger">Saldo pendiente de revisión</small> : stock.belowMinimum && <small className="inv-warning">Por debajo del mínimo de la ubicación</small>}
+        </span>
+        <span className="inv-quantity">{positions.length ? stock.available : '—'}<small>{!positions.length ? 'Sin saldo registrado' : stock.available === 0 ? 'Sin unidades para uso' : 'Unidades para uso'}</small></span>
+        <ChevronRight size={16} aria-hidden="true" />
+      </button>;
+    }
+    const status=i.criticality;
+    return <button key={i.id} className="inv-row" aria-haspopup="dialog" onClick={()=>setSelected(i)}><span className="inv-row-main"><strong>{i.name}</strong><small>{useLabel(i.use)}{view==='CATALOG'?` · ${i.active?'Activo':'Inactivo'}${i.published?' · Publicado':''}`:''}</small>{status==='LOW'&&view!=='CATALOG'&&<small className="inv-warning">Falta {i.shortage} para el mínimo</small>}{status==='NEGATIVE'&&<small className="inv-danger">Saldo negativo · requiere revisión</small>}</span>{view!=='CATALOG'&&<span className={`inv-quantity ${status==='ZERO'||status==='NEGATIVE'?'inv-danger':status==='LOW'?'inv-warning':''}`}>{i.physical}<small>{status==='NO_POSITION'?'Sin existencias registradas':status==='ZERO'?'Sin stock':'unidades'}</small></span>}<ChevronRight size={16} aria-hidden="true"/></button>;
+  }
   const activeTitle=view==='CATALOG'?'Artículos':view==='HISTORY'?'Movimientos':view==='LOCATIONS'?'Ubicaciones':view==='COUNTS'?'Recuentos':view==='PEDIDOS'?'Pedidos':supplies||barber?'Insumos':'Inventario';
   if(loading&&!context)return <section className="content inv-content" aria-busy="true"><h1>Inventario</h1><p role="status">Cargando existencias…</p><div className="inv-skeleton"/></section>;
-  if(!context)return <section className="content inv-content"><h1>Inventario</h1><p role="alert">{error}</p><button className="button" onClick={refresh}>Reintentar</button></section>;
+  if(!context)return <section className="content inv-content"><h1>Inventario</h1><ErrorState title="Error de inventario" message={error} onRetry={refresh} /></section>;
+  const selectedPositions = selected && operational ? availablePositions(selected.sku) : [];
+  const selectedSupply = supplyStock(selectedPositions);
+  const receptionRoot=context.role==='RECEPTIONIST'&&view==='ROOT';
   return <section className="inv-content" aria-label={activeTitle}>
-    <header className="inv-context"><button className="inv-icon" aria-label="Volver" onClick={()=>{if(view!=='ROOT'){setView('ROOT');setQuery('');}else router.push('/account');}}><ArrowLeft size={20}/></button><h1 tabIndex={-1}>{activeTitle}</h1><div className="inv-context-actions">{canOperate&&view==='ROOT'&&<button className="button primary inv-desktop" onClick={()=>openFlow('RECEIPT',null)}><PackagePlus size={18}/>Registrar mercadería</button>}{canManage&&view==='CATALOG'&&<button className="inv-icon" aria-label="Crear artículo" onClick={()=>openFlow('NEW',null)}><Plus size={22}/></button>}<button className="inv-icon" aria-label="Más opciones de inventario" aria-expanded={menu} onClick={()=>setMenu(!menu)}><MoreHorizontal size={22}/></button></div></header>
+    {!receptionRoot&&<header className="inv-context">{view!=='ROOT'&&<button className="inv-icon" aria-label="Volver al inventario" onClick={()=>{setView('ROOT');setQuery('');}}><ArrowLeft size={20}/></button>}<h1 tabIndex={-1}>{activeTitle}</h1><div className="inv-context-actions">{canOperate&&view==='ROOT'&&<button className="button primary inv-desktop" onClick={()=>openFlow('RECEIPT',null)}><PackagePlus size={18}/>Registrar mercadería</button>}{canManage&&view==='CATALOG'&&<button className="inv-icon" aria-label="Crear artículo" onClick={()=>openFlow('NEW',null)}><Plus size={22}/></button>}<button className="inv-icon" aria-label="Más opciones de inventario" aria-expanded={menu} onClick={()=>setMenu(!menu)}><MoreHorizontal size={22}/></button></div></header>}
     {menu&&<div className="inv-menu" role="navigation" aria-label="Opciones de inventario">{canOperate&&<button onClick={()=>openFlow('RECEIPT',null)}>Registrar mercadería</button>}<button onClick={()=>void showHistory()}>Historial de movimientos</button>{canManage&&<button onClick={async()=>{setMenu(false);try{const r=await api<{consistent:boolean}>('/v1/inventory/reconciliation');setMessage(r.consistent?'Ledger comprobado. Todas las posiciones y versiones coinciden.':'Detectamos diferencias entre el ledger y sus posiciones. Requiere revisión técnica.');}catch(e){setError(e instanceof Error?e.message:'No pudimos comprobar el ledger.');}}}>Comprobar ledger</button>}{can('orders.read')&&<button onClick={()=>{setView('PEDIDOS');setMenu(false);}}>Pedidos</button>}{!barber&&<><button onClick={()=>{setView('CATALOG');setMenu(false);}}>Gestionar artículos</button><button onClick={()=>{setView('LOCATIONS');setMenu(false);}}>Ubicaciones</button><button onClick={()=>{setView('COUNTS');setMenu(false);}}>Recuentos y discrepancias</button></>}{can('inventory.consume')&&<button onClick={()=>openFlow('CONSUME',null)}>Registrar consumo</button>}</div>}
     <div className="inv-canvas">
       {view==='PEDIDOS'&&<OrdersWorkspace/>}
       {offline&&<p className="inv-banner inv-warning" role="status">Sin conexión. Podés consultar la última lectura; las operaciones están pausadas.</p>}
-      {error&&<div className="inv-banner" role="alert">{error}<button className="button" onClick={refresh}>Actualizar</button></div>}
-      {message&&<div className="inv-success" role="status"><Check size={18}/><p>{message}</p>{createdItem&&<div className="inline">{canAdjust&&<button className="button" onClick={()=>openFlow('OPENING',createdItem)}>Registrar stock inicial</button>}<button className="button" onClick={()=>setCreatedItem(null)}>Listo</button></div>}</div>}
-      {pending&&<div className="inv-banner"><strong>No pudimos confirmar esta operación.</strong><p>Conservamos su identidad para evitar duplicados.</p><button className="button primary" onClick={reconcile} disabled={busy}>Consultar estado</button>{canReplay&&<button className="button" disabled={busy||offline} onClick={()=>execute(pending)}>Reenviar operación original</button>}</div>}
-      {['ROOT','CATALOG'].includes(view)&&<><div className="inv-searchbar"><label className="inv-search"><Search size={20}/><span className="sr-only">Buscar producto o insumo</span><input placeholder="Buscar producto o insumo…" value={query} onChange={e=>setQuery(e.target.value)}/></label><button className="inv-icon inv-filter" aria-label="Filtrar inventario" aria-expanded={filters} onClick={()=>setFilters(!filters)}><SlidersHorizontal size={20}/></button></div>
-        {filters&&<div className="inv-filters"><Field label="Estado"><select value={attentionOnly?'ATTENTION':'ALL'} onChange={e=>setAttentionOnly(e.target.value==='ATTENTION')}><option value="ALL">Todos</option><option value="ATTENTION">Necesitan atención</option></select></Field><Field label="Uso"><select value={useFilter} onChange={e=>setUseFilter(e.target.value)}><option value="ALL">Todos los usos</option><option value="SALE">Venta</option><option value="INTERNAL">Uso interno</option><option value="MIXED">Mixto</option></select></Field><Field label="Ubicación"><select value={filterLocation} onChange={e=>setFilterLocation(e.target.value)}><option value="">Todas</option>{data.locations.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select></Field></div>}
+      {error&&<ErrorState title="Error de inventario" message={error} onRetry={refresh} />}
+      {message&&<SuccessState title="Operación registrada" message={message} />}
+      {pending&&<UnknownState title="Resultado de operación incierto" message="Conservamos su identidad para evitar duplicados." onCheck={reconcile} />}
+      {receptionRoot&&<ReceptionInventory data={data} purpose={receptionPurpose} onPurpose={setReceptionPurpose} query={query} onQuery={setQuery} onSelect={setSelected} onReceipt={canOperate?()=>openFlow('RECEIPT',null):undefined} onOrders={can('orders.read')?()=>setView('PEDIDOS'):undefined} onMenu={()=>setMenu(!menu)}/>}
+      {!receptionRoot&&['ROOT','CATALOG'].includes(view)&&<>
+        <div className="inv-searchbar"><label className="inv-search"><Search size={20} aria-hidden="true"/><span className="sr-only">{operational?'Buscar insumo':'Buscar producto o insumo'}</span><input type="search" placeholder={operational?'Buscar insumo…':'Buscar producto o insumo…'} value={query} onChange={e=>setQuery(e.target.value)}/></label><button type="button" className="inv-icon inv-filter" aria-label={operational?'Filtrar insumos':'Filtrar inventario'} aria-expanded={filters} onClick={()=>setFilters(!filters)}><SlidersHorizontal size={20} aria-hidden="true"/></button></div>
+        {filters&&<div className="inv-filters">{!operational&&<><Field label="Estado"><select value={attentionOnly?'ATTENTION':'ALL'} onChange={e=>setAttentionOnly(e.target.value==='ATTENTION')}><option value="ALL">Todos</option><option value="ATTENTION">Necesitan atención</option></select></Field><Field label="Uso"><select value={useFilter} onChange={e=>setUseFilter(e.target.value)}><option value="ALL">Todos los usos</option><option value="SALE">Venta</option><option value="INTERNAL">Uso interno</option><option value="MIXED">Mixto</option></select></Field></>}<Field label="Ubicación"><select value={filterLocation} onChange={e=>setFilterLocation(e.target.value)}><option value="">Todas</option>{(operational?activeLocations:data.locations).map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select></Field></div>}
+        {operational&&<div className="inv-supply-actions">
+          {can('inventory.consume')&&<Button onClick={()=>openFlow('CONSUME',null)}>Registrar consumo</Button>}
+          <Button variant="secondary" onClick={()=>void showHistory()}>Consumos recientes</Button>
+        </div>}
         <div className={`inv-root-grid ${critical.length&&view==='ROOT'?'has-attention':''}`}>
           {critical.length>0&&view==='ROOT'&&<aside className="inv-attention"><h2>Necesitan atención <span>{critical.length}</span></h2>{critical.map(row)}</aside>}
-          <div className="inv-list"><h2>{view==='CATALOG'?'Catálogo de artículos':'Todo el inventario'}</h2>{visibleRows.map(row)}
-            {!data.items.length?<div className="inv-empty"><Box size={32}/><h3>Todavía no hay artículos.</h3><p>Los artículos definen qué productos e insumos controla YoungKingZ.</p>{canManage&&<button className="button primary" onClick={()=>openFlow('NEW',null)}>Crear artículo</button>}</div>:!visibleRows.length&&<div className="inv-empty"><h3>{query?`No encontramos artículos para “${query}”`:'No hay artículos con esos filtros.'}</h3><p>Revisá el nombre o probá otra búsqueda.</p><button className="button" onClick={()=>{setQuery('');setAttentionOnly(false);setFilterLocation('');setUseFilter('ALL');}}>Limpiar búsqueda</button></div>}
+          <div className="inv-list"><h2>{view==='CATALOG'?'Catálogo de artículos':operational?'Existencias para uso interno':'Todo el inventario'}</h2>{visibleRows.map(row)}
+            {!data.items.length?<div className="inv-empty"><Box size={32} aria-hidden="true"/><h3>{operational?'Todavía no hay insumos registrados':'Todavía no hay artículos'}</h3>{canManage&&!operational&&<button className="button primary" onClick={()=>openFlow('NEW',null)}>Crear artículo</button>}</div>:!visibleRows.length&&<div className="inv-empty"><h3>{query?`Sin resultados para “${query}”`:'No hay artículos con esos filtros'}</h3><button className="button" onClick={()=>{setQuery('');setAttentionOnly(false);setFilterLocation('');setUseFilter('ALL');}}>Limpiar búsqueda</button></div>}
           </div>
         </div></>}
       {view==='LOCATIONS'&&<><div className="inv-section-head"><h2>Dónde están las existencias</h2>{canManage&&<button className="button primary" onClick={()=>openFlow('LOCATION',null)}>Crear ubicación</button>}</div>{data.locations.map(l=><article key={l.id} className="inv-record"><div><strong>{l.name}</strong><p>{l.staffMemberId?`Atribuida a ${l.professionalName}`:'Compartida'} · {l.active?'Activa':'Inactiva'}</p></div>{canManage&&<div className="inline"><button className="button" onClick={()=>openFlow('LOCATION',null,undefined,l)}>Editar</button><button className="button" onClick={()=>openFlow('ACCESS',null,undefined,l)}>Autorizar acceso</button></div>}</article>)}{!data.locations.length&&<p>Todavía no hay ubicaciones. Creá Barra, Depósito o una ubicación atribuida a un profesional.</p>}</>}
-      {view==='HISTORY'&&<><div className="inv-section-head"><h2>{historySku?`Historial · ${historySku}`:'Hechos físicos registrados'}</h2><button className="button" onClick={()=>void showHistory(historySku)}>Actualizar</button></div>{history.map(m=><article className="inv-history-row" key={m.id}><time>{new Date(m.effectiveAt).toLocaleString('es-AR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</time><div><strong>{kindLabel[m.kind]??m.kind}</strong><p>{m.entries.map(e=>`${data.items.find(i=>i.sku===e.sku)?.name??e.sku}: ${e.delta>0?'+':''}${e.delta} · ${data.locations.find(l=>l.id===e.locationId)?.name??'Ubicación'} · ${e.purpose==='SALE'?'Venta':'Uso interno'}`).join(' → ')}</p><small>{m.actorName} · {m.reason}</small>{m.usedByStaffMemberId&&<p>Utilizado por {data.professionals.find(p=>p.id===m.usedByStaffMemberId)?.name??'Profesional'}{m.attendanceId?' · Con atención':' · Consumo independiente'}</p>}{m.discrepancy&&<p className="inv-warning">Discrepancia conservada</p>}{m.correctsId&&<small>Compensa movimiento {m.correctsId}</small>}{m.corrected&&<small> · Tiene corrección</small>}<details><summary>Trazabilidad</summary><code>Operación {m.operationId}</code><code>Movimiento {m.id}</code>{m.sourceReference&&<code>Referencia {m.sourceReference}</code>}</details></div>{canAdjust&&!m.corrected&&m.kind!=='DELIVERY'&&<button className="button" onClick={()=>{setMovement(m);openFlow('CORRECT',null);}}>Corregir</button>}</article>)}{!history.length&&!historyLoading&&<p>Sin movimientos registrados.</p>}{historyLoading&&<p role="status">Cargando movimientos…</p>}{nextCursor&&<button className="button" disabled={historyLoading} onClick={moreHistory}>Ver más movimientos</button>}</>}
+      {view==='HISTORY'&&<>
+        <div className="inv-section-head"><h2>{historySku ? data.items.find(i=>i.sku===historySku)?.name ?? 'Historial del artículo' : barber ? 'Mis consumos' : 'Hechos físicos registrados'}</h2><button className="button" onClick={()=>void showHistory(historySku)}>Actualizar</button></div>
+        {history.map(m=><article className="inv-history-row" key={m.id}>
+          <time dateTime={m.effectiveAt}>{new Date(m.effectiveAt).toLocaleString('es-AR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</time>
+          <div><strong>{kindLabel[m.kind]??'Movimiento registrado'}</strong>
+            <p>{m.entries.map(e=>`${data.items.find(i=>i.sku===e.sku)?.name??e.sku}: ${e.delta>0?'+':''}${e.delta} · ${data.locations.find(l=>l.id===e.locationId)?.name??'Ubicación'} · ${e.purpose==='SALE'?'Venta':'Uso interno'}`).join(' → ')}</p>
+            <small>{m.actorName} · {m.reason}</small>
+            {m.usedByStaffMemberId&&<p>Utilizado por {data.professionals.find(p=>p.id===m.usedByStaffMemberId)?.name??'Profesional'}{!m.attendanceId&&' · Consumo independiente'}</p>}
+            {m.attendanceId&&can('attendance.read')&&<Link className="button" href={`/attendance?atencion=${m.attendanceId}`}>Ver atención vinculada</Link>}
+            {m.discrepancy&&<p className="inv-warning">Discrepancia conservada</p>}
+            {m.correctsId&&<small>Compensa un movimiento anterior</small>}{m.corrected&&<small> · Tiene corrección</small>}
+            <details><summary>Trazabilidad</summary><code>Operación {m.operationId}</code><code>Movimiento {m.id}</code>{m.correctsId&&<code>Movimiento original {m.correctsId}</code>}{m.sourceReference&&<code>Referencia {m.sourceReference}</code>}</details>
+          </div>
+          {canAdjust&&!m.corrected&&m.kind!=='DELIVERY'&&<button className="button" onClick={()=>{setMovement(m);openFlow('CORRECT',null);}}>Corregir</button>}
+        </article>)}
+        {!history.length&&!historyLoading&&<p>{barber?'Todavía no hay consumos registrados.':'Sin movimientos registrados.'}</p>}
+        {historyLoading&&<p role="status">Cargando movimientos…</p>}
+        {nextCursor&&<button className="button" disabled={historyLoading} onClick={moreHistory}>Ver más movimientos</button>}
+      </>}
       {view==='COUNTS'&&<><div className="inv-section-head"><h2>Observaciones físicas</h2>{canOperate&&<button className="button primary" onClick={()=>openFlow('COUNT',null)}>Contar stock</button>}</div>{data.counts.map(c=><article className="inv-record" key={c.id}><div><strong>{data.items.find(i=>i.sku===c.sku)?.name??c.sku} · {data.locations.find(l=>l.id===c.locationId)?.name}</strong><p>Sistema: {c.referenceQuantity} · Conté: {c.observed} · Diferencia: {c.observed-c.referenceQuantity}</p><small>{c.adjusted?'Recuento confirmado':c.currentVersion!==c.referenceVersion?'Obsoleto: requiere nueva observación':'Observación conservada, sin ajuste automático'}</small></div>{!c.adjusted&&canAdjust&&(c.currentVersion===c.referenceVersion?<button className="button" onClick={()=>openFlow('ADJUST',data.items.find(i=>i.sku===c.sku)??null,c)}>Revisar ajuste</button>:<button className="button" onClick={()=>openFlow('COUNT',data.items.find(i=>i.sku===c.sku)??null,c)}>Revalidar recuento</button>)}</article>)}{!data.counts.length&&<p>Sin recuentos registrados.</p>}</>}
     </div>
-    {selected&&!flow&&<InventoryDialog title={selected.name} inspector close={()=>setSelected(null)}><div className="inv-dialog-body"><p className="inv-muted">{useLabel(selected.use)} · {selected.sku}</p><div className="inv-stock-hero"><span>{selected.physical<0?'DISCREPANCIA':selected.criticality==='LOW'?'NECESITA ATENCIÓN':selected.physical===0?'SIN STOCK':'EN STOCK'}</span><strong>{selected.physical}</strong>{selected.criticality==='LOW'&&<p>Falta {selected.shortage} para el mínimo</p>}</div>
-      <h3>Existencias por ubicación</h3>{data.locations.map(l=>{const ps=data.positions.filter(p=>p.sku===selected.sku&&p.locationId===l.id);return ps.length?<div className="inv-stat" key={l.id}><span>{l.name}<small>{l.professionalName?`Atribuido a ${l.professionalName}`:'Compartido'}</small>{ps[0]?.minimum!==null&&ps[0]?.minimum!==undefined&&<small>Mínimo en esta ubicación: {ps[0].minimum}</small>}</span><strong>{ps.reduce((s,p)=>s+p.physical,0)}</strong></div>:null;})}<div className="inv-stat"><span>Total físico</span><strong>{selected.physical}</strong></div>
-      {selected.use==='MIXED'&&<><h3>Destino de uso</h3><div className="inv-stat"><span>Para venta</span><strong>{selected.salePhysical}</strong></div><div className="inv-stat"><span>Uso interno</span><strong>{selected.internalPhysical}</strong></div></>}
-      {!barber&&<><div className="inv-stat"><span>Comprometido</span><strong>{selected.committed}</strong></div><div className="inv-stat"><span>Disponible para venta</span><strong>{selected.sellable}</strong></div></>}
-      <h3>Datos del artículo</h3><dl className="inv-data"><div><dt>Unidad</dt><dd>{selected.unit}</dd></div><div><dt>Mínimo general</dt><dd>{selected.minimum===null?'Sin configurar':selected.minimum}</dd></div>{selected.priceMinor!==null&&<div><dt>Precio de venta</dt><dd>{money(selected.priceMinor)}</dd></div>}{can('inventory.cost.read')&&<div><dt>Costo de referencia</dt><dd>{selected.costMinor===null?'Sin configurar':money(selected.costMinor)}</dd></div>}<div><dt>Estado</dt><dd>{selected.active?'Activo':'Inactivo'}</dd></div></dl>
+    {selected&&!flow&&<InventoryDialog title={selected.name} inspector close={()=>setSelected(null)}><div className="inv-dialog-body">
+      {operational ? <>
+        <div className="inv-stock-hero">
+          <span>Unidades para uso interno</span><strong>{selectedPositions.length ? selectedSupply.available : '—'}</strong>
+          {!selectedPositions.length && <StatusPill>Sin saldo registrado</StatusPill>}
+          {selectedSupply.discrepancy && <StatusPill tone="danger">Saldo pendiente de revisión</StatusPill>}
+        </div>
+        <div className="inv-supply-locations"><h3>Existencias por ubicación</h3>
+          {selectedPositions.map((position) => {
+            const location = activeLocations.find((item) => item.id === position.locationId);
+            return <div className="inv-stat" key={position.locationId}>
+              <span>{location?.name}<small>{location?.professionalName ? `Atribuida a ${location.professionalName}` : 'Compartida'}</small></span>
+              <strong>{position.physical}</strong>
+            </div>;
+          })}
+          {!selectedPositions.length && <p className="inv-muted">Todavía no hay posiciones de uso interno en ubicaciones activas.</p>}
+        </div>
+      </> : <>
+        <p className="inv-muted">{useLabel(selected.use)} · {selected.sku}</p>
+        <div className="inv-stock-hero"><span>{selected.criticality==='NO_POSITION'?'Sin posición registrada':selected.physical<0?'Discrepancia':selected.criticality==='LOW'?'Necesita atención':selected.physical===0?'Sin stock':'En stock'}</span><strong>{selected.criticality==='NO_POSITION'?'—':selected.physical}</strong>{selected.criticality==='LOW'&&<p>Falta {selected.shortage} para el mínimo</p>}</div>
+        <h3>Existencias por ubicación</h3>{data.locations.map(l=>{const ps=data.positions.filter(p=>p.sku===selected.sku&&p.locationId===l.id);return ps.length?<div className="inv-stat" key={l.id}><span>{l.name}<small>{l.professionalName?`Atribuido a ${l.professionalName}`:'Compartido'}</small>{ps[0]?.minimum!==null&&ps[0]?.minimum!==undefined&&<small>Mínimo en esta ubicación: {ps[0].minimum}</small>}</span><strong>{ps.reduce((s,p)=>s+p.physical,0)}</strong></div>:null;})}
+        {selected.use==='MIXED'&&<><h3>Destino de uso</h3><div className="inv-stat"><span>Para venta</span><strong>{selected.salePhysical}</strong></div><div className="inv-stat"><span>Uso interno</span><strong>{selected.internalPhysical}</strong></div></>}
+        <div className="inv-stat"><span>Comprometido</span><strong>{selected.committed}</strong></div><div className="inv-stat"><span>Disponible para venta</span><strong>{selected.sellable}</strong></div>
+        <h3>Datos del artículo</h3><dl className="inv-data"><div><dt>Unidad</dt><dd>{selected.unit}</dd></div><div><dt>Mínimo general</dt><dd>{selected.minimum===null?'Sin configurar':selected.minimum}</dd></div>{selected.priceMinor!==null&&<div><dt>Precio de venta</dt><dd>{money(selected.priceMinor)}</dd></div>}{can('inventory.cost.read')&&<div><dt>Costo de referencia</dt><dd>{selected.costMinor===null?'Sin configurar':money(selected.costMinor)}</dd></div>}<div><dt>Estado</dt><dd>{selected.active?'Activo':'Inactivo'}</dd></div></dl>
+      </>}
       {selected.description&&<p>{selected.description}</p>}<div className="inv-detail-actions">{selected.active&&<>{canOperate&&<button className="button primary" onClick={()=>openFlow('RECEIPT')}>Registrar entrada</button>}{can('inventory.consume')&&selected.use!=='SALE'&&<button className="button primary" onClick={()=>openFlow('CONSUME')}>Registrar consumo</button>}{canOperate&&<><button className="button" onClick={()=>openFlow('COUNT')}>Contar stock</button><button className="button" onClick={()=>openFlow('TRANSFER')}>Mover stock</button><button className="button" onClick={()=>openFlow('LOSS')}>Registrar pérdida</button><button className="button" onClick={()=>openFlow('RETURN')}>Devolución física</button><button className="button" onClick={()=>openFlow('ISSUE')}>Salida física</button>{selected.use==='MIXED'&&<button className="button" onClick={()=>openFlow('REALLOCATE')}>Cambiar destino de uso</button>}</>}{canAdjust&&!data.positions.some(p=>p.sku===selected.sku)&&<button className="button" onClick={()=>openFlow('OPENING')}>Registrar stock inicial</button>}</>}
       <button className="button" onClick={()=>void showHistory(selected.sku)}>Historial del artículo</button>{canManage&&<><button className="button" onClick={()=>openFlow('EDIT')}>Editar artículo</button><button className="button" onClick={()=>openFlow('MINIMUM')}>Configurar mínimo</button><button className="button" onClick={()=>openFlow('LIFECYCLE')}>{selected.active?'Desactivar artículo':'Reactivar artículo'}</button>{selected.active&&selected.use!=='INTERNAL'&&<button className="button" disabled={busy} onClick={()=>execute({id:crypto.randomUUID(),path:`/v1/inventory/items/${selected.id}/publish`,method:'POST',body:{expectedRevision:selected.revision,published:!selected.published}})}>{selected.published?'Despublicar':'Publicar'}</button>}</>}</div></div></InventoryDialog>}
-    {flow&&draft&&<InventoryDialog title={titles[flow]} close={closeFlow} dirty={dirty} locked={busy||!!pending}><form onSubmit={submit} className="inv-form" aria-busy={busy}><div className="inv-dialog-body"><fieldset className="inv-fields" disabled={busy||!!pending||loading}>
+    {flow&&draft&&<InventoryDialog title={titles[flow]} close={closeFlow} dirty={dirty} locked={busy||!!pending}>{requestClose=><form onSubmit={submit} className="inv-form" aria-busy={busy}><div className="inv-dialog-body"><fieldset className="inv-fields" disabled={busy||!!pending||loading}>
       {['NEW','EDIT'].includes(flow)?<><Field label="Nombre"><input autoFocus required maxLength={120} value={draft.name} onChange={e=>change({name:e.target.value})}/></Field>{flow==='NEW'&&<><Field label="SKU"><input required maxLength={64} value={draft.sku} onChange={e=>change({sku:e.target.value})}/></Field><Field label="Variante de"><select value={draft.parentId} onChange={e=>change({parentId:e.target.value})}><option value="">Artículo independiente</option>{data.items.filter(i=>!i.parentId&&i.active).map(i=><option key={i.id} value={i.id}>{i.name}</option>)}</select></Field></>}
         <Field label="Uso"><select value={draft.use} onChange={e=>change({use:e.target.value as Draft['use']})}><option value="SALE">Se vende</option><option value="INTERNAL">Se usa en el local</option><option value="MIXED">Ambas</option></select></Field><Field label="Unidad"><input value="Unidad completa" readOnly/></Field>{draft.use!=='INTERNAL'&&<Field label="Precio de venta (ARS)"><input inputMode="decimal" required value={draft.price} onChange={e=>change({price:e.target.value})}/></Field>}{can('inventory.cost.read')&&<Field label="Costo de referencia (ARS, opcional)"><input inputMode="decimal" value={draft.cost} onChange={e=>change({cost:e.target.value})}/></Field>}{flow==='NEW'&&<Field label="Mínimo inicial (opcional)" help="Este mínimo no crea existencias."><input inputMode="numeric" type="number" min={0} step={1} max={MAX_STOCK} value={draft.minimum} onChange={e=>change({minimum:e.target.value})}/></Field>}<Field label="Categoría (opcional)"><input maxLength={80} value={draft.category} onChange={e=>change({category:e.target.value})}/></Field><Field label="Descripción (opcional)"><textarea maxLength={2000} value={draft.description} onChange={e=>change({description:e.target.value})}/></Field><Field label="Imagen (URL, opcional)"><input type="url" value={draft.imageUrl} onChange={e=>change({imageUrl:e.target.value})}/></Field>{data.items.some(i=>i.name.toLowerCase()===draft.name.toLowerCase()&&i.id!==selected?.id)&&<p className="inv-warning">Ya existe un artículo con ese nombre. Revisá si es una variante.</p>}<p className="inv-muted">Crear un artículo no crea stock. Podés registrar el recuento inicial después.</p></>
       :flow==='LOCATION'?<><Field label="Nombre de la ubicación"><input autoFocus required value={draft.name} onChange={e=>change({name:e.target.value})}/></Field><Field label="Atribución física"><select value={draft.staffMemberId} onChange={e=>change({staffMemberId:e.target.value})}><option value="">Compartida</option>{data.professionals.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>{editLocation&&<label className="check-row"><input type="checkbox" checked={draft.active} onChange={e=>change({active:e.target.checked})}/>Ubicación activa</label>}</>
@@ -176,7 +305,7 @@ export function InventoryWorkspace({supplies=false,initialView='ROOT',initialIte
         {flow==='TRANSFER'&&<Field label="Hacia"><select required value={draft.destinationLocationId} onChange={e=>change({destinationLocationId:e.target.value})}><option value="">Elegir destino</option>{data.locations.filter(l=>l.active&&l.id!==draft.lines[0]!.locationId).map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select></Field>}
         {flow==='REALLOCATE'&&<Field label="Hacia"><select value={draft.destinationPurpose} onChange={e=>change({destinationPurpose:e.target.value as Draft['destinationPurpose']})}><option value="SALE">Para venta</option><option value="INTERNAL">Uso interno</option></select></Field>}
         {flow==='COUNT'&&<Field label="Cantidad contada"><input required type="number" min={0} max={MAX_STOCK} step={1} inputMode="numeric" value={draft.observed} onChange={e=>change({observed:e.target.value})}/></Field>}
-        {flow==='CONSUME'&&<><Field label="Profesional que utilizó el material"><select required value={draft.usedByStaffMemberId} onChange={e=>change({usedByStaffMemberId:e.target.value,attendanceId:''})}>{data.professionals.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></Field><Field label="Atención vinculada"><select value={draft.attendanceId} onChange={e=>change({attendanceId:e.target.value})}><option value="">Consumo operativo independiente</option>{attendances.filter(a=>a.attendedByStaffMemberId===draft.usedByStaffMemberId).map(a=><option key={a.id} value={a.id}>{new Date(a.startedAt).toLocaleString('es-AR')} · {a.status}</option>)}</select></Field><p className="inv-info">La ubicación indica de dónde salió el material. El profesional indica quién lo utilizó. Si el saldo digital es insuficiente, registraremos la realidad y conservaremos la discrepancia.</p></>}
+        {flow==='CONSUME'&&<><Field label="Profesional que utilizó el material"><select required value={draft.usedByStaffMemberId} onChange={e=>change({usedByStaffMemberId:e.target.value,attendanceId:''})}>{data.professionals.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></Field><Field label="Atención vinculada"><select value={draft.attendanceId} onChange={e=>change({attendanceId:e.target.value})}><option value="">Consumo operativo independiente</option>{draft.attendanceId&&!attendances.some(a=>a.id===draft.attendanceId)&&<option value={draft.attendanceId}>{attendanceError?'Atención vinculada · datos sin cargar':'Consultando atención…'}</option>}{attendances.filter(a=>a.attendedByStaffMemberId===draft.usedByStaffMemberId).map(a=><option key={a.id} value={a.id}>{new Date(a.startedAt).toLocaleString('es-AR')} · {a.contact.name??'Cliente'} · {attendanceStatus[a.status]}</option>)}</select></Field>{attendanceError&&<p className="inv-warning" role="status">{attendanceError}</p>}<p className="inv-info">Si el saldo digital es insuficiente, se registrará el consumo y quedará una discrepancia para revisar.</p></>}
         {['RETURN','ISSUE'].includes(flow)&&<Field label="Referencia del hecho físico"><input required value={draft.sourceReference} onChange={e=>change({sourceReference:e.target.value})}/></Field>}
         {flow==='RETURN'&&<><label className="check-row"><input required type="checkbox" checked={draft.fitForUse} onChange={e=>change({fitForUse:e.target.checked})}/>Las unidades están aptas para volver al stock</label><p>Esto registra la devolución física. No devuelve dinero automáticamente.</p></>}
         <Field label="Fecha y hora del hecho"><input type="datetime-local" required value={draft.effectiveAt} onChange={e=>change({effectiveAt:e.target.value})}/></Field>
@@ -196,6 +325,6 @@ export function InventoryWorkspace({supplies=false,initialView='ROOT',initialIte
         <small>La operación se registra una sola vez y conserva su auditoría.</small></div>}
       </fieldset>{formError&&<div className="inv-form-error" role="alert">{formError}{formError.includes('cambió')&&<button className="button" type="button" onClick={async()=>{if(await refresh())setFormError('');setPreview(false);}}>Actualizar y revisar</button>}</div>}
       {pending&&<div className="inv-detail-actions"><button type="button" className="button" disabled={busy} onClick={reconcile}>Consultar estado</button>{canReplay&&<button type="button" className="button primary" disabled={busy||offline} onClick={()=>execute(pending)}>Reenviar operación original</button>}</div>}
-      </div><footer className="inv-flow-footer"><button type="button" className="button" disabled={busy||!!pending} onClick={()=>{if(dirty){setFormError('Para salir, cerrá el formulario y elegí si querés descartar los cambios.');}else closeFlow();}}>Cancelar</button><button className="button primary" type="submit" disabled={busy||!!pending||offline||loading}>{busy?'Procesando…':preview?flow==='NEW'?'Crear artículo':flow==='OPENING'?'Registrar stock inicial':flow==='COUNT'?'Guardar observación':flow==='REALLOCATE'?`Pasar a ${draft.destinationPurpose==='SALE'?'venta':'uso interno'}`:'Confirmar operación':'Revisar operación'}</button></footer></form></InventoryDialog>}
+      </div><footer className="inv-flow-footer"><button type="button" className="button" disabled={busy||!!pending} onClick={requestClose}>Cancelar</button><button className="button primary" type="submit" disabled={busy||!!pending||offline||loading}>{busy?'Procesando…':preview?flow==='NEW'?'Crear artículo':flow==='OPENING'?'Registrar stock inicial':flow==='COUNT'?'Guardar observación':flow==='REALLOCATE'?`Pasar a ${draft.destinationPurpose==='SALE'?'venta':'uso interno'}`:'Confirmar operación':'Revisar operación'}</button></footer></form>}</InventoryDialog>}
   </section>;
 }

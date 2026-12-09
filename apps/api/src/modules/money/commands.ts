@@ -569,9 +569,12 @@ export async function resolveMoneyOperation(actor: Actor, moneyOperationId: stri
     await tx`
       update system.operation_attempts set status='SUCCEEDED', response_status=200, response_body=${JSON.stringify(snapshot)}::jsonb, completed_at=now()
        where operation_id = ${operation.operationId} and business_id = ${actor.businessId}`;
-    // El checkout coordinado refleja el resultado real del cobro resuelto.
+    // El checkout coordinado refleja el resultado real del cobro resuelto:
+    // snapshot y saldo deben derivar del dinero confirmado, no del pronóstico
+    // inicial. La dirección del pago permanece en money_allocations.
     await tx`
-      update checkout.checkouts set status='MONEY_CONFIRMED', updated_at=now()
+      update checkout.checkouts
+         set status='MONEY_CONFIRMED', confirmed_minor=${confirmedMinor}, revision=revision+1, updated_at=now()
        where business_id = ${actor.businessId} and money_operation_id = ${moneyOperationId} and status = 'UNKNOWN'`;
 
     // El dinero recién confirmado se aplica a su destino con las MISMAS

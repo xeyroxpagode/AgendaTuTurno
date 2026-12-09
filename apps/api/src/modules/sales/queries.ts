@@ -16,15 +16,17 @@ export const saleQuerySchema = z.object({
   balance: z.enum(["PENDING", "PARTIAL", "SETTLED", "ALL"]).default("ALL"),
   attendanceId: z.string().uuid().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
-  before: z.string().datetime().optional()
+  before: z.string().datetime().optional(),
+  beforeId: z.string().uuid().optional()
 }).strict();
 
 export async function listSales(actor: Actor, query: z.infer<typeof saleQuerySchema>) {
   requireCapability(actor, "sales.create");
   const items = await rows<{ totalMinor: number; settledMinor: number }>(sql`
-    select s.id, s.status::text status, s.source::text source, s.attendance_id "attendanceId",
+    with scoped as (select s.id, s.status::text status, s.source::text source, s.attendance_id "attendanceId",
            s.currency, s.total_minor::int "totalMinor", s.revision::int revision,
-           s.confirmed_at "confirmedAt", s.cancelled_at "cancelledAt", s.created_at "createdAt",
+            s.confirmed_at "confirmedAt", s.cancelled_at "cancelledAt",
+            to_char(s.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') "createdAt",
            coalesce((
              select sum(a.amount_minor)::int from money.money_allocations a
                join money.money_operations m on m.business_id=a.business_id and m.id=a.money_operation_id
@@ -38,11 +40,12 @@ export async function listSales(actor: Actor, query: z.infer<typeof saleQuerySch
      where s.business_id=${actor.businessId}
        ${query.status !== "ALL" ? sql`and s.status=${query.status}` : sql``}
        ${query.attendanceId ? sql`and s.attendance_id=${query.attendanceId}` : sql``}
-       ${query.before ? sql`and s.created_at < ${query.before}` : sql``}
-     order by s.created_at desc, s.id desc
+        ${query.before ? query.beforeId ? sql`and (s.created_at,s.id)<(${query.before}::timestamptz,${query.beforeId}::uuid)` : sql`and s.created_at<${query.before}::timestamptz` : sql``}
+    ) select * from scoped
+      where ${query.balance}='ALL' or (case when "settledMinor"<=0 then 'PENDING' when "settledMinor">="totalMinor" then 'SETTLED' else 'PARTIAL' end)=${query.balance}
+      order by "createdAt" desc, id desc
      limit ${query.limit}`);
-  return items.map((item) => ({ ...item, balance: deriveSaleBalance(item.totalMinor, item.settledMinor) }))
-    .filter((item) => query.balance === "ALL" || item.balance === query.balance);
+  return items.map((item) => ({ ...item, balance: deriveSaleBalance(item.totalMinor, item.settledMinor) }));
 }
 
 export async function getSale(actor: Actor, saleId: string) {

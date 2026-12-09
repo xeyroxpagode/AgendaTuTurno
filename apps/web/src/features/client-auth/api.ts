@@ -4,7 +4,7 @@ import type { ClientMeResponse, ClientStatusResponse } from "@youngkingz/contrac
 export type ClientReservation = {
   id: string;
   businessId: string;
-  status: "CONFIRMED" | "CANCELLED";
+  status: "CONFIRMED" | "CANCELLED" | "NO_SHOW";
   revision: number;
   staffMemberId: string;
   startsAt: string;
@@ -62,7 +62,7 @@ export const clientApi = {
   reservation: (id: string) => api<ClientReservationDetail>(`/v1/client/reservations/${id}`),
   cancelReservation: (id: string, expectedRevision: number, reason?: string) => api<{ reservationId: string; status: "CANCELLED"; cancelledAt: string; released: boolean; replayed: boolean }>(`/v1/client/reservations/${id}/cancel`, { method: "POST", operationId: crypto.randomUUID(), body: JSON.stringify({ expectedRevision, ...(reason ? { reason } : {}) }) }),
   rescheduleReservation: (id: string, expectedRevision: number, localDate: string, visibleStart: string) => api<{ reservationId: string; status: "CONFIRMED"; startsAt: string; endsAt: string; replayed: boolean }>(`/v1/client/reservations/${id}/reschedule`, { method: "POST", operationId: crypto.randomUUID(), body: JSON.stringify({ expectedRevision, localDate, visibleStart }) }),
-  confirmReservation: (quote: string) => api<ClientConfirmResult>("/v1/client/reservations", { method: "POST", operationId: crypto.randomUUID(), body: JSON.stringify({ quote, acceptTerms: true }) }),
+  confirmReservation: (quote: string, operationId = crypto.randomUUID()) => api<ClientConfirmResult>("/v1/client/reservations", { method: "POST", operationId, body: JSON.stringify({ quote, acceptTerms: true }) }),
   availabilitySearch: (businessId: string, input: { serviceIds: string[]; fromDate: string; throughDate: string; professionalPreference: { type: "ANY" } | { type: "SPECIFIC"; staffMemberId: string } }) => api<ClientAvailabilitySearch>(`/v1/public/businesses/${businessId}/availability/search`, { method: "POST", body: JSON.stringify(input) }),
   associateGuestReservation: (id: string, guestToken: string) => api<{ reservationId: string; ownerType: "CLIENT"; guestAccess: "REVOKED" }>(`/v1/client/reservations/${id}/associate`, { method: "POST", operationId: crypto.randomUUID(), headers: { "x-guest-token": guestToken }, body: JSON.stringify({}) })
 };

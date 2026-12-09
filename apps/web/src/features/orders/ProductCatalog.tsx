@@ -1,10 +1,15 @@
 "use client";
 
 import "./orders.css";
+import "@/features/public-store/client-store.css";
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { formatARS, ordersApi, type PublicProduct } from "./api";
+import { ShoppingBag } from "lucide-react";
+import { Button, EmptyState } from "@youngkingz/ui";
+import { QuantityStepper } from "@youngkingz/ui/interaction";
+import { businessHref, formatPrice } from "@/features/public-store/api";
+import { ordersApi, type PublicProduct } from "./api";
 
 /**
  * T061 + T062 + T063 · Recorrido Cliente/Guest.
@@ -23,8 +28,7 @@ function useBusinessId(): string {
   return businessId;
 }
 
-export function ProductCatalog() {
-  const businessId = useBusinessId();
+export function ProductCatalog({ businessId }: { businessId: string }) {
   const [products, setProducts] = useState<PublicProduct[]>([]);
   const [draft, setDraft] = useState<DraftLine[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
@@ -67,9 +71,11 @@ export function ProductCatalog() {
     });
   }
 
-  function remove(sku: string) {
+  function setQuantity(sku: string, quantity: number) {
     setDraft((old) => {
-      const next = old.filter((line) => line.sku !== sku);
+      const next = quantity === 0
+        ? old.filter((line) => line.sku !== sku)
+        : old.map((line) => line.sku === sku ? { ...line, quantity } : line);
       sessionStorage.setItem(storageKey, JSON.stringify(next));
       return next;
     });
@@ -98,12 +104,12 @@ export function ProductCatalog() {
   }
 
   return (
-    <section className="ord-workspace" aria-label="Catálogo de productos">
-      <header className="ord-header"><h2>Productos para retiro</h2></header>
-      {!businessId && <p className="ord-banner" role="alert">Indicá un negocio con el parámetro <code>?businessId=…</code>.</p>}
-      {error && <div className="ord-banner" role="alert">{error}</div>}
-      <p role="status" aria-live="polite">
-        {state === "loading" ? "Cargando catálogo…" : state === "error" ? "No se pudo cargar el catálogo." : `${products.length} producto(s) disponible(s)`}
+    <section className="ord-workspace store-product-catalog" aria-labelledby="store-product-title">
+      <header className="store-page-heading"><h1 id="store-product-title">Productos</h1></header>
+      {error && <p className="notice error" role="alert">{error}</p>}
+      {state === "error" && <Button type="button" variant="secondary" onClick={() => { setError(""); void load(); }}>Volver a cargar el catálogo</Button>}
+      <p role="status" aria-live="polite" className={state === "loading" ? "muted" : "sr-only"}>
+        {state === "loading" ? "Cargando catálogo…" : state === "error" ? "No se pudo cargar el catálogo." : `${products.length} ${products.length === 1 ? "producto disponible" : "productos disponibles"}`}
       </p>
       {credential && (
         <div className="ord-banner ord-ok" role="status">
@@ -113,43 +119,51 @@ export function ProductCatalog() {
         </div>
       )}
       <div className="ord-grid">
-        <div className="ord-list" role="list">
-          {products.map((product) => (
-            <div key={product.sku} className="ord-row" role="listitem">
-              <strong><Link href={`/productos/${product.sku}?businessId=${businessId}`}>{product.name}</Link></strong>
-              <small>{product.category}</small>
-              <span className="ord-amount">{formatARS(product.priceMinor)}</span>
-              <button className="button primary" onClick={() => add(product)}>Agregar</button>
-            </div>
-          ))}
-          {state === "ready" && !products.length && <p className="ord-muted" role="status">No hay productos publicados.</p>}
+        <div>
+          {products.length > 0 && <ul className="store-catalog-grid">
+            {products.map((product) => (
+              <li key={product.sku} className="store-catalog-card">
+                <Link href={businessHref(`/productos/${encodeURIComponent(product.sku)}`, businessId)} className="store-catalog-card-link">
+                  {product.imageUrl
+                    ? <img src={product.imageUrl} alt="" width={320} height={240} loading="lazy" />
+                    : <span className="store-product-placeholder" aria-hidden="true"><ShoppingBag size={24} /></span>}
+                  <span>
+                    {product.category && <small>{product.category}</small>}
+                    <strong>{product.name}</strong>
+                    <span>{formatPrice(product.priceMinor, product.currency)}</span>
+                  </span>
+                </Link>
+                <Button type="button" variant="secondary" aria-label={`Agregar ${product.name} a la solicitud`}
+                  disabled={busy || (draft.find((line) => line.sku === product.sku)?.quantity ?? 0) >= 99} onClick={() => add(product)}>Agregar</Button>
+              </li>
+            ))}
+          </ul>}
+          {state === "ready" && !products.length && <EmptyState title="No hay productos publicados" detail="Cuando la barbería publique productos, aparecerán acá." />}
         </div>
         <aside className="ord-detail" aria-label="Solicitud en borrador">
-          <h3>Tu solicitud</h3>
+          <h2>Tu solicitud</h2>
           {draft.length ? (
             <>
               <ul className="ord-lines">
                 {draft.map((line) => (
                   <li key={line.sku}>
-                    <span>{line.name}<small>{line.sku}</small></span>
-                    <span>{line.quantity} u.</span>
-                    <span className="ord-amount">{formatARS(line.priceMinor * line.quantity)}</span>
-                    <button className="button" onClick={() => remove(line.sku)} aria-label={`Quitar ${line.name}`}>×</button>
+                    <span>{line.name}</span>
+                    <QuantityStepper label={line.name} value={line.quantity} disabled={busy} onChange={(quantity) => setQuantity(line.sku, quantity)} />
+                    <span className="ord-amount">{formatPrice(line.priceMinor * line.quantity)}</span>
                   </li>
                 ))}
               </ul>
-              <p className="ord-total">Total <strong>{formatARS(draft.reduce((sum, line) => sum + line.priceMinor * line.quantity, 0))}</strong></p>
-              <button className="button primary" disabled={busy} onClick={() => void submit()}>Enviar solicitud</button>
+              <p className="ord-total">Total estimado <strong>{formatPrice(draft.reduce((sum, line) => sum + line.priceMinor * line.quantity, 0))}</strong></p>
+              <Button type="button" loading={busy} onClick={() => void submit()}>Enviar solicitud</Button>
             </>
-          ) : <p className="ord-muted">Elegí productos para armar tu solicitud. Nada se guarda hasta enviarla.</p>}
+          ) : <p className="ord-muted">Agregá los productos que querés solicitar.</p>}
         </aside>
       </div>
     </section>
   );
 }
 
-export function ProductDetail({ sku }: { sku: string }) {
-  const businessId = useBusinessId();
+export function ProductDetail({ sku, businessId }: { sku: string; businessId: string }) {
   const [product, setProduct] = useState<PublicProduct | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -159,18 +173,25 @@ export function ProductDetail({ sku }: { sku: string }) {
     });
   }, [businessId, sku]);
   return (
-    <section className="ord-workspace" aria-label="Detalle de producto">
-      <p><Link href={`/productos?businessId=${businessId}`}>← Volver al catálogo</Link></p>
+    <section className="ord-workspace store-product-detail" aria-label="Detalle de producto">
+      <p><Link className="button ghost" href={businessHref("/productos", businessId)}>Volver al catálogo</Link></p>
+      {!businessId && <p className="notice">Elegí una barbería para consultar este producto.</p>}
+      {businessId && !product && !error && <p role="status">Cargando producto…</p>}
       {error && <div className="ord-banner" role="alert">{error}</div>}
       {product && (
-        <article className="ord-detail">
-          <h2>{product.name}</h2>
-          <p>{product.description}</p>
-          <p className="ord-amount">{formatARS(product.priceMinor)} · {product.currency}</p>
-          {product.variants.length > 0 && <ul>{product.variants.map((variant) => (
-            <li key={variant.sku}>{variant.name} · {formatARS(variant.priceMinor)}</li>
-          ))}</ul>}
-          <small>El catálogo no informa stock exacto ni ubicación.</small>
+        <article>
+          {product.imageUrl && <img className="ord-product-hero" src={product.imageUrl} alt="" width={320} height={240} />}
+          <div className="store-product-summary">
+            <h1>{product.name}</h1>
+            <p className="store-product-price">{formatPrice(product.priceMinor, product.currency)}</p>
+            <p className="muted">{product.description}</p>
+            {product.variants.length > 0 && <section aria-labelledby="product-variants">
+              <h2 id="product-variants">Variantes</h2>
+              <ul>{product.variants.map((variant) => (
+                <li key={variant.sku}><span>{variant.name}</span><strong>{formatPrice(variant.priceMinor, product.currency)}</strong></li>
+              ))}</ul>
+            </section>}
+          </div>
         </article>
       )}
     </section>

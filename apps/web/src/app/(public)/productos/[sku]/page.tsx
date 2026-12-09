@@ -1,6 +1,10 @@
 import { ProductDetail } from "@/features/orders/ProductCatalog";
 
-export default async function ProductoPage({ params }: { params: Promise<{ sku: string }> }) {
+export default async function ProductoPage({ params, searchParams }: {
+  params: Promise<{ sku: string }>; searchParams: Promise<{ businessId?: string }>;
+}) {
   const { sku } = await params;
-  return <main className="content"><ProductDetail sku={sku.toUpperCase()} /></main>;
+  const { businessId } = await searchParams;
+  return <main className="store-content"><ProductDetail key={`${businessId}:${sku}`} sku={sku.toUpperCase()}
+    businessId={typeof businessId === "string" ? businessId : ""} /></main>;
 }

@@ -1,0 +1,139 @@
+{
+  "label": "IAM_ME_CONC_5",
+  "url": "https://youngkingz-api-staging.onrender.com/v1/iam/me",
+  "startedAt": "2026-11-27T02:39:10.099Z",
+  "finishedAt": "2026-11-27T02:39:19.494Z",
+  "config": {
+    "samples": 12,
+    "concurrency": 5,
+    "timeoutMs": 90000,
+    "delayMs": 300,
+    "keepAlive": false,
+    "method": "GET"
+  },
+  "stats": {
+    "requested": 12,
+    "completed": 12,
+    "successes": 12,
+    "errors": 0,
+    "http4xx5xx": 0,
+    "medianMs": 2327.8,
+    "p95Ms": 3396.3,
+    "maxMs": 3396.3,
+    "ttfbMedianMs": 2327.6,
+    "ttfbP95Ms": 3396,
+    "connectMedianMs": 11,
+    "tlsMedianMs": 22.6,
+    "bytesMedian": 172
+  },
+  "rows": [
+    {
+      "status": 200,
+      "bytes": 172,
+      "connectMs": 42.5,
+      "tlsMs": 49.8,
+      "ttfbMs": 2429.9,
+      "totalMs": 2430.3,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 172,
+      "connectMs": 12.8,
+      "tlsMs": 23.1,
+      "ttfbMs": 1704,
+      "totalMs": 1705.4,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 172,
+      "connectMs": 12.6,
+      "tlsMs": 23.9,
+      "ttfbMs": 3396,
+      "totalMs": 3396.3,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 172,
+      "connectMs": 11.1,
+      "tlsMs": 25.3,
+      "ttfbMs": 2734.5,
+      "totalMs": 2734.7,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 172,
+      "connectMs": 11,
+      "tlsMs": 26.8,
+      "ttfbMs": 3087.1,
+      "totalMs": 3087.4,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 172,
+      "connectMs": 11.7,
+      "tlsMs": 22.4,
+      "ttfbMs": 2327.6,
+      "totalMs": 2327.8,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 172,
+      "connectMs": 10.2,
+      "tlsMs": 16.5,
+      "ttfbMs": 1645.7,
+      "totalMs": 1646.3,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 172,
+      "connectMs": 10.4,
+      "tlsMs": 18.3,
+      "ttfbMs": 2006.4,
+      "totalMs": 2006.7,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 172,
+      "connectMs": 9.2,
+      "tlsMs": 22.6,
+      "ttfbMs": 2683.4,
+      "totalMs": 2683.7,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 172,
+      "connectMs": 267.2,
+      "tlsMs": 272.6,
+      "ttfbMs": 2914.8,
+      "totalMs": 2915,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 172,
+      "connectMs": 7,
+      "tlsMs": 12.8,
+      "ttfbMs": 2130.1,
+      "totalMs": 2130.4,
+      "error": null
+    },
+    {
+      "status": 200,
+      "bytes": 172,
+      "connectMs": 6,
+      "tlsMs": 14.5,
+      "ttfbMs": 1873.2,
+      "totalMs": 1873.7,
+      "error": null
+    }
+  ]
+}

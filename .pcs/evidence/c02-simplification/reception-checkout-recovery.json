@@ -1,0 +1,31 @@
+{
+  "date": "2026-12-04T16:15:36.004Z",
+  "checks": [
+    {
+      "name": "checkout-no-recibido-404-replay-dto-e-identidad-original-ui-api-db",
+      "status": "verified"
+    },
+    {
+      "name": "checkout-parcial-respuesta-perdida-recarga-consulta-sin-segundo-post",
+      "status": "verified",
+      "checkoutCount": 2
+    },
+    {
+      "name": "nuevo-cobro-legitimo-tras-parcial-recuperado-identidad-liberada",
+      "status": "verified",
+      "checkoutCount": 3,
+      "settledExactly": true
+    }
+  ],
+  "errors": [],
+  "backendReplay": {
+    "status": 200,
+    "code": null,
+    "noSecondEffect": true,
+    "verdict": "verified"
+  },
+  "limits": [
+    "QA local emulado; transferencias y evidencias sintéticas",
+    "No certifica red bancaria ni idempotencia backend completa"
+  ]
+}

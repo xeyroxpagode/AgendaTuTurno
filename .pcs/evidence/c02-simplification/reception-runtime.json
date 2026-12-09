@@ -1,0 +1,65 @@
+{
+  "date": "2026-12-03T19:32:29.481Z",
+  "checks": [
+    {
+      "name": "reception-agenda-runtime",
+      "status": "observed"
+    },
+    {
+      "name": "agenda-320",
+      "status": "observed",
+      "headings": [
+        "Hoy",
+        "Presentes0",
+        "Próximos turnos3"
+      ]
+    },
+    {
+      "name": "agenda-390",
+      "status": "observed",
+      "headings": [
+        "Hoy",
+        "Presentes0",
+        "Próximos turnos3"
+      ]
+    },
+    {
+      "name": "agenda-768",
+      "status": "observed",
+      "headings": [
+        "Hoy",
+        "Presentes0",
+        "Próximos turnos3"
+      ]
+    },
+    {
+      "name": "agenda-1280",
+      "status": "observed",
+      "headings": [
+        "Hoy",
+        "Presentes0",
+        "Próximos turnos3"
+      ]
+    },
+    {
+      "name": "agenda-1440",
+      "status": "observed",
+      "headings": [
+        "Hoy",
+        "Presentes0",
+        "Próximos turnos3"
+      ]
+    },
+    {
+      "name": "revision-editable-y-cancelacion-selector",
+      "status": "observed"
+    },
+    {
+      "name": "avisos-reales",
+      "status": "observed"
+    }
+  ],
+  "errors": [],
+  "mutations": "No ejecutadas en este recorrido",
+  "physicalDevice": "NOT_TESTED"
+}

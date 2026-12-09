@@ -1,0 +1,70 @@
+/* CES F12 · Commercial preview components · tokens del sistema visual */
+/* Reutilizan --canvas, --panel, --line, --text, --muted, --brand, --accent-text,
+   --radius-*, --space-*, --touch, --duration, --ease de globals.css. */
+
+.ces-commercial-hero {
+  position: relative; isolation: isolate; overflow: hidden;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: end;
+  min-height: clamp(260px, 38vw, 430px);
+  padding: clamp(var(--space-5), 7vw, var(--space-8));
+  background: linear-gradient(155deg, var(--raised), var(--panel) 55%, var(--surface-muted));
+  border: 0;
+  border-radius: var(--radius-lg);
+}
+.ces-hero-media { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.52; }
+.ces-hero-veil { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(180deg, transparent 20%, var(--canvas-veil) 92%); }
+.ces-hero-content { display: grid; justify-items: start; gap: var(--space-2); max-width: 46ch; }
+.ces-hero-place { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--accent-text); font-size: 0.85rem; font-weight: 700; }
+.ces-hero-title { max-width: 17ch; overflow-wrap: anywhere; font-size: clamp(2.25rem, 7.3vw, 5rem); font-weight: 750; margin: 0; }
+.ces-hero-business { color: var(--muted); margin: 0; }
+.ces-hero-button { margin-block-start: var(--space-5); }
+.ces-hero-switch { justify-self: start; display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--touch); color: var(--accent-text); font-weight: 650; font-size: 0.875rem; }
+.ces-hero-closed { color: var(--muted); margin: 0; }
+
+.ces-service { min-width: 0; }
+.ces-service summary {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  min-height: 64px;
+  color: var(--text); font-size: 1rem;
+}
+.ces-service summary > span:first-child,
+.ces-service summary > span:nth-child(2) { color: var(--text); font-size: 1rem; }
+.ces-service summary small { display: block; color: var(--muted); font-size: 0.875rem; }
+.ces-service summary > svg:last-child { color: var(--muted); transition: transform var(--duration) var(--ease); }
+.ces-service[open] summary > svg:last-child { transform: rotate(180deg); }
+.ces-service-body { display: grid; justify-items: start; gap: var(--space-2); padding-inline: var(--space-2); }
+.ces-service-body ul { list-style: none; margin: 0; padding: 0; color: var(--muted); }
+.ces-service-reserve { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--touch); color: var(--accent-text); font-weight: 650; font-size: 0.875rem; }
+
+.ces-professional-card { min-width: 0; border: 1px solid var(--line-subtle); border-radius: var(--radius-md); overflow: hidden; background: var(--panel); }
+.ces-professional-media { display: block; width: 100%; aspect-ratio: 4/3; object-fit: cover; background: var(--raised); }
+.ces-professional-gradient { background: linear-gradient(145deg, var(--surface-selected), var(--surface-muted)); }
+.ces-professional-body { display: grid; gap: var(--space-2); padding: var(--space-3); }
+.ces-professional-identity { display: flex; align-items: center; gap: var(--space-3); }
+.ces-professional-identity strong { font-size: 1rem; }
+.ces-professional-identity small, .ces-work-label { color: var(--muted); font-size: 0.82rem; }
+.ces-professional-avatar { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
+.ces-professional-body p { margin: 0; color: var(--muted); font-size: 0.88rem; }
+.ces-professional-body ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+.ces-professional-schedules { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--touch); color: var(--accent-text); font-weight: 650; font-size: 0.875rem; }
+.ces-initials { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--surface-selected); color: var(--accent-text); font-size: 0.8rem; font-weight: 700; }
+
+.ces-product-grid, .ces-team-grid { display: grid; gap: var(--space-2); min-width: 0; }
+.ces-team-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 268px), 1fr)); align-items: start; }
+.ces-product-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 136px), 1fr)); list-style: none; margin: 0; padding: 0; }
+.ces-product-link { display: grid; min-height: 100%; align-content: start; border: 1px solid var(--line-subtle); border-radius: var(--radius-md); background: var(--panel); }
+.ces-product-link > img, .ces-product-placeholder { width: 100%; height: auto; aspect-ratio: 4/3; border-radius: var(--radius-md) var(--radius-md) 0 0; object-fit: cover; }
+.ces-product-placeholder { display: grid; place-items: center; background: var(--raised); color: var(--muted); }
+.ces-product-link > span:last-child { display: grid; gap: var(--space-1); padding: var(--space-3); overflow-wrap: anywhere; }
+.ces-product-link > span:last-child > strong { color: var(--text); font-size: 1rem; }
+.ces-product-link > span:last-child > small { display: block; color: var(--muted); font-size: 0.875rem; }
+
+.ces-course-link { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--touch); color: var(--accent-text); font-weight: 650; font-size: 0.875rem; }
+.ces-course-link > span > strong { color: var(--text); }
+.ces-course-link > span > small { display: block; color: var(--muted); font-size: 0.875rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ces-service summary > svg:last-child { transition: none; }
+  .ces-service[open] summary > svg:last-child { transform: none; }
+}

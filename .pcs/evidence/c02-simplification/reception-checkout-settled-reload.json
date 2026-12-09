@@ -1,0 +1,17 @@
+{
+  "date": "2026-12-04T16:29:32.650Z",
+  "checks": [
+    {
+      "name": "cobro-saldado-respuesta-perdida-reanudado-tras-recarga-ui-api-db",
+      "status": "verified",
+      "postCount": 1,
+      "checkoutCount": 1,
+      "confirmed": 2500000
+    }
+  ],
+  "errors": [],
+  "limits": [
+    "Transferencia y evidencia sintéticas de QA, sin red bancaria",
+    "Un solo intento pendiente por función; varios pendientes no probados"
+  ]
+}

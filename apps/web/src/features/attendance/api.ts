@@ -63,6 +63,9 @@ export type AttendanceDetail = {
 };
 
 export type AttendanceQuery = {
+  unbilled?: boolean;
+  before?: string;
+  beforeId?: string;
   staffMemberId?: string;
   status?: "ALL" | AttendanceStatus;
   walkIn?: "ALL" | "ONLY" | "EXCLUDE";
@@ -73,6 +76,9 @@ export type AttendanceQuery = {
 
 export const listAttendances = (query: AttendanceQuery = {}) => {
   const params = new URLSearchParams();
+  if (query.unbilled !== undefined) params.set("unbilled", String(query.unbilled));
+  if (query.before) params.set("before", query.before);
+  if (query.beforeId) params.set("beforeId", query.beforeId);
   if (query.staffMemberId) params.set("staffMemberId", query.staffMemberId);
   if (query.status && query.status !== "ALL") params.set("status", query.status);
   if (query.walkIn && query.walkIn !== "ALL") params.set("walkIn", query.walkIn);
