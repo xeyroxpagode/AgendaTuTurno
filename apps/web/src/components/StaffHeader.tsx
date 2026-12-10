@@ -19,10 +19,12 @@ type Business = { displayName: string; timezone: string };
  * Muestra identidad de negocio centrada, rol, avatar, notificaciones y panel de cuenta.
  * Las secciones de avisos se activan según las capacidades de cada rol.
  */
-export function StaffHeader({ access }: { access: StaffAccess }) {
+export function StaffHeader({ access, panel, setPanel }: { access: StaffAccess; panel?: "account" | "notifications" | null; setPanel?: (p: "account" | "notifications" | null) => void }) {
   const [identity, setIdentity] = useState<{ person: Person; business: Business }>();
   const [identityError, setIdentityError] = useState(false);
-  const [panel, setPanel] = useState<"account" | "notifications" | null>(null);
+  const [internalPanel, setInternalPanel] = useState<"account" | "notifications" | null>(null);
+  const activePanel = panel !== undefined ? panel : internalPanel;
+  const activeSetPanel = setPanel || setInternalPanel;
   const [perspective, setPerspective] = useState("attention");
   const [notices, setNotices] = useState<Notice[] | null>(null);
   const [activity, setActivity] = useState<Notice[]>([]);
@@ -46,7 +48,7 @@ export function StaffHeader({ access }: { access: StaffAccess }) {
   }, [access.context.businessId, access.context.roleAssignmentId]);
 
   useEffect(() => {
-    if (panel !== "notifications" || !identity) return;
+    if (activePanel !== "notifications" || !identity) return;
     let active = true;
     setNotices(null); setError("");
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: identity.business.timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
@@ -67,7 +69,7 @@ export function StaffHeader({ access }: { access: StaffAccess }) {
       setActivity((attendances?.items ?? []).map((item) => ({ label: item.contact.name ?? "Atención", detail: item.status === "COMPLETED" ? "Atención realizada" : "Atención registrada", href: `/attendance?atencion=${item.id}` })));
     }, () => { if (active) { setNotices([]); setError("No pudimos consultar todos los avisos. No se muestra un contador incompleto."); } });
     return () => { active = false; };
-  }, [panel, identity, revision, access.context.capabilities]);
+  }, [activePanel, identity, revision, access.context.capabilities]);
 
   const name = identity?.person.firstName ?? (identityError ? "Mi cuenta" : "…");
   const initials = identity ? `${identity.person.firstName[0] ?? ""}${identity.person.lastName?.[0] ?? ""}` : "";
@@ -77,21 +79,21 @@ export function StaffHeader({ access }: { access: StaffAccess }) {
   return (
     <>
       <header className="staff-header">
-        <button type="button" className="staff-profile" aria-label={`Abrir perfil de ${name}`} aria-haspopup="dialog" onClick={() => setPanel("account")}>
+        <button type="button" className="staff-profile" aria-label={`Abrir perfil de ${name}`} aria-haspopup="dialog" onClick={() => activeSetPanel("account")}>
           <Avatar label={`Perfil de ${name}`} initials={initials} size="sm" /><span><strong>{name}</strong><small>{roleLabel}</small></span>
         </button>
         <div className="staff-business"><strong>{identity?.business.displayName ?? ""}</strong><small>{roleSub}</small></div>
-        <button type="button" className="store-icon" aria-label="Abrir avisos y actividad" aria-haspopup="dialog" onClick={() => setPanel("notifications")}><Bell size={21} />{notices && notices.length > 0 ? <Badge variant="warning">{notices.length}</Badge> : null}</button>
+        <button type="button" className="store-icon" aria-label="Abrir avisos y actividad" aria-haspopup="dialog" onClick={() => activeSetPanel("notifications")}><Bell size={21} />{notices && notices.length > 0 ? <Badge variant="warning">{notices.length}</Badge> : null}</button>
       </header>
-      {panel && (
-        <ModalSurface className="staff-header-panel yk-sheet" labelId="staff-header-panel-title" initialFocus="#staff-header-panel-title" onDismiss={() => setPanel(null)}>
-          <header><h2 id="staff-header-panel-title" tabIndex={-1}>{panel === "account" ? name : "Avisos y actividad"}</h2><button type="button" className="store-icon" aria-label="Cerrar panel" onClick={() => setPanel(null)}><X size={20} /></button></header>
-          {panel === "account" ? (
-            <nav aria-label="Cuenta"><Link href="/account" onClick={() => setPanel(null)}>Mi cuenta<ChevronRight size={18} /></Link>
-              {has("schedules.self.read") && <Link href="/account/schedule" onClick={() => setPanel(null)}>Mi horario<ChevronRight size={18} /></Link>}
-              {has("staff-services.self.read") && <Link href="/account/services" onClick={() => setPanel(null)}>Mis servicios<ChevronRight size={18} /></Link>}
-              {has("absence.read") && <Link href="/absences" onClick={() => setPanel(null)}>Ausencias<ChevronRight size={18} /></Link>}
-              {access.contextCount > 1 && <Link href="/context" onClick={() => setPanel(null)}>Cambiar función<ChevronRight size={18} /></Link>}
+      {activePanel && (
+        <ModalSurface className="staff-header-panel yk-sheet" labelId="staff-header-panel-title" initialFocus="#staff-header-panel-title" onDismiss={() => activeSetPanel(null)}>
+          <header><h2 id="staff-header-panel-title" tabIndex={-1}>{activePanel === "account" ? name : "Avisos y actividad"}</h2><button type="button" className="store-icon" aria-label="Cerrar panel" onClick={() => activeSetPanel(null)}><X size={20} /></button></header>
+          {activePanel === "account" ? (
+            <nav aria-label="Cuenta"><Link href="/account" onClick={() => activeSetPanel(null)}>Mi cuenta<ChevronRight size={18} /></Link>
+              {has("schedules.self.read") && <Link href="/account/schedule" onClick={() => activeSetPanel(null)}>Mi horario<ChevronRight size={18} /></Link>}
+              {has("staff-services.self.read") && <Link href="/account/services" onClick={() => activeSetPanel(null)}>Mis servicios<ChevronRight size={18} /></Link>}
+              {has("absence.read") && <Link href="/absences" onClick={() => activeSetPanel(null)}>Ausencias<ChevronRight size={18} /></Link>}
+              {access.contextCount > 1 && <Link href="/context" onClick={() => activeSetPanel(null)}>Cambiar función<ChevronRight size={18} /></Link>}
               <StaffLogout />
             </nav>
           ) : (
@@ -104,7 +106,7 @@ export function StaffHeader({ access }: { access: StaffAccess }) {
                     {notices !== null && !error && (
                       <nav aria-label={view === "attention" ? "Pendientes de la jornada" : "Actividad de la jornada"}>
                         {(view === "attention" ? notices : activity).map((notice, index) => (
-                          <Link key={`${notice.href}-${index}`} href={notice.href} onClick={() => setPanel(null)}>
+                          <Link key={`${notice.href}-${index}`} href={notice.href} onClick={() => activeSetPanel(null)}>
                             <span><strong>{notice.label}</strong><small>{notice.detail}</small></span><ChevronRight size={18} />
                           </Link>
                         ))}

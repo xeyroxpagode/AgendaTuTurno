@@ -100,6 +100,17 @@ function StaffSurface({ access, pathname, children }: { access: StaffAccess; pat
   const lastUrlByRoute = useRef(new Map<string, string>());
   const restoringScroll = useRef(false);
   const isLateralNav = access.context.role === "OWNER" || access.context.role === "BARBER";
+  const [isMobile, setIsMobile] = useState(false);
+  const [sharedPanel, setSharedPanel] = useState<"account" | "notifications" | null>(null);
+
+  useEffect(() => {
+    setIsMobile(window.innerWidth < 1024);
+    const onResize = () => setIsMobile(window.innerWidth < 1024);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  const useBottomNav = !isLateralNav || isMobile;
 
   function restoreHref(href: string) {
     const path = window.location.pathname;
@@ -211,16 +222,26 @@ function StaffSurface({ access, pathname, children }: { access: StaffAccess; pat
           </nav>
           {denied ? <p className="content" role="status">Abriendo tu cuenta…</p> : children}
         </main>
+
+        {/* StaffHeader para Owner y Barber también */}
+        <StaffHeader access={access} panel={sharedPanel} setPanel={setSharedPanel} />
+
+        {/* Bottom navigation en mobile para Owner/Barber */}
+        {isMobile && (
+          <div ref={barRef} className="staff-bottom">
+            <BottomNavigation items={roots} active={root?.href} label="Navegación del equipo" restoreHref={restoreHref} />
+          </div>
+        )}
       </>
     ) : (
       <>
         {/* 1 ── BARRA GLOBAL PERMANENTE (Reception) */}
         <header className="global-bar">
           <div className="global-bar-left">
-            <button type="button" className="global-avatar" aria-label={`Abrir perfil de ${roleLabel}`} aria-haspopup="dialog" onClick={() => {}}>
+            <button type="button" className="global-avatar" aria-label={`Abrir perfil de ${roleLabel}`} aria-haspopup="dialog" onClick={() => setSharedPanel("account")}>
               <span className="avatar-initials">{initials}</span>
             </button>
-            <button type="button" className="global-context" onClick={() => {}}>
+            <button type="button" className="global-context" onClick={() => setSharedPanel("account")}>
               <span className="context-name">{roleLabel}</span>
               <span className="context-role">{roleSub}</span>
               <svg width="14" height="14" viewBox="0 0 16 16" fill="none" className="flex-shrink-0" aria-hidden>
@@ -229,13 +250,13 @@ function StaffSurface({ access, pathname, children }: { access: StaffAccess; pat
             </button>
           </div>
           <div className="global-bar-right">
-            <button type="button" className="global-icon" aria-label="Buscar" onClick={() => {}}>
+            <button type="button" className="global-icon" aria-label="Buscar" onClick={() => router.push("/agenda")}>
               <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden>
                 <circle cx="10" cy="10" r="6.5" stroke="currentColor" strokeWidth="1.7" />
                 <path d="M15 15L19 19" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
               </svg>
             </button>
-            <button type="button" className="global-icon relative" aria-label="Avisos y actividad" onClick={() => {}}>
+            <button type="button" className="global-icon relative" aria-label="Avisos y actividad" onClick={() => setSharedPanel("notifications")}>
               <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden>
                 <path d="M11 4C11 4 7 6.5 7 11v4l-1 2h10l-1-2v-4c0-4.5-4-7-4-7z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
                 <path d="M9.5 17c0 .83.67 1.5 1.5 1.5s1.5-.67 1.5-1.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
@@ -257,12 +278,12 @@ function StaffSurface({ access, pathname, children }: { access: StaffAccess; pat
           {denied ? <p className="content" role="status">Abriendo tu cuenta…</p> : children}
         </main>
 
-        {/* 3 ── BOTTOM NAVIGATION (Reception) */}
+        {/* 3 ── BOTTOM NAVIGATION (Reception y mobile) */}
         <div ref={barRef} className="staff-bottom">
           <BottomNavigation items={roots} active={root?.href} label="Navegación del equipo" restoreHref={restoreHref} />
         </div>
 
-        {access.context.role === "RECEPTIONIST" && <StaffHeader access={access} />}
+        {access.context.role === "RECEPTIONIST" && <StaffHeader access={access} panel={sharedPanel} setPanel={setSharedPanel} />}
       </>
     )}
   </div>;
