@@ -99,6 +99,7 @@ function StaffSurface({ access, pathname, children }: { access: StaffAccess; pat
   const scrollByRoute = useRef(new Map<string, number>());
   const lastUrlByRoute = useRef(new Map<string, string>());
   const restoringScroll = useRef(false);
+  const isLateralNav = access.context.role === "OWNER" || access.context.role === "BARBER";
 
   function restoreHref(href: string) {
     const path = window.location.pathname;
@@ -164,57 +165,105 @@ function StaffSurface({ access, pathname, children }: { access: StaffAccess; pat
     return () => motion.cancel();
   }, [rootIndex]);
 
-  return <div className="app-shell staff-shell" data-role={access.context.role}>
+  const roleLabel = access.context.role === "OWNER" ? "Dueño" : access.context.role === "RECEPTIONIST" ? "Recepción" : access.context.role === "BARBER" ? "Barbero" : "Equipo";
+  const roleSub = access.context.role === "OWNER" ? "Dueño del negocio" : access.context.role === "RECEPTIONIST" ? "Recepción y caja" : access.context.role === "BARBER" ? "Atención profesional" : "Experiencia cliente";
+  const initials = access.context.role === "OWNER" ? "D" : access.context.role === "RECEPTIONIST" ? "R" : access.context.role === "BARBER" ? "B" : "E";
+
+  return <div className="app-shell staff-shell" data-role={access.context.role} data-lateral-nav={isLateralNav ? "true" : "false"}>
     <a href="#staff-content" className="staff-skip-link">Ir al contenido</a>
 
-    {/* 1 ── BARRA GLOBAL PERMANENTE (HomePlus patrón: siempre visible) */}
-    <header className="global-bar">
-      <div className="global-bar-left">
-        <button type="button" className="global-avatar" aria-label={`Abrir perfil de ${access.context.role === "OWNER" ? "Dueño" : access.context.role === "RECEPTIONIST" ? "Recepción" : access.context.role === "BARBER" ? "Barbero" : "Equipo"}`} aria-haspopup="dialog" onClick={() => {}}>
-          <span className="avatar-initials">{access.context.role === "OWNER" ? "D" : access.context.role === "RECEPTIONIST" ? "R" : access.context.role === "BARBER" ? "B" : "E"}</span>
-        </button>
-        <button type="button" className="global-context" onClick={() => {}}>
-          <span className="context-name">{access.context.role === "OWNER" ? "Dueño" : access.context.role === "RECEPTIONIST" ? "Recepción" : access.context.role === "BARBER" ? "Barbero" : "Equipo"}</span>
-          <span className="context-role">{access.context.role === "OWNER" ? "Dueño del negocio" : access.context.role === "RECEPTIONIST" ? "Recepción y caja" : access.context.role === "BARBER" ? "Atención profesional" : "Experiencia cliente"}</span>
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" className="flex-shrink-0" aria-hidden>
-            <path d="M4 6.5L8 10.5l4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </button>
-      </div>
-      <div className="global-bar-right">
-        <button type="button" className="global-icon" aria-label="Buscar" onClick={() => {}}>
-          <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden>
-            <circle cx="10" cy="10" r="6.5" stroke="currentColor" strokeWidth="1.7" />
-            <path d="M15 15L19 19" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-          </svg>
-        </button>
-        <button type="button" className="global-icon relative" aria-label="Avisos y actividad" onClick={() => {}}>
-          <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden>
-            <path d="M11 4C11 4 7 6.5 7 11v4l-1 2h10l-1-2v-4c0-4.5-4-7-4-7z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
-            <path d="M9.5 17c0 .83.67 1.5 1.5 1.5s1.5-.67 1.5-1.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-          </svg>
-        </button>
-      </div>
-    </header>
+    {isLateralNav ? (
+      <>
+        {/* 1 ── NAVEGACIÓN LATERAL (Owner / Barber) */}
+        <aside className="staff-sidebar" aria-label="Navegación principal">
+          <div className="sidebar-brand">
+            <span className="brand-mark">AT<span style={{ color: "var(--accent-text)" }}></span>T</span>
+          </div>
+          <nav className="sidebar-nav" aria-label="Secciones">
+            <ul>
+              {roots.map((link) => (
+                <li key={link.href}>
+                  <Link href={link.href} prefetch={false}
+                    aria-current={current?.href === link.href ? "page" : undefined}
+                    className={current?.href === link.href ? "active" : undefined}>
+                    {link.icon}
+                    <span>{link.label}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <div className="sidebar-foot">
+            <Link href="/account" prefetch={false}>Mi cuenta</Link>
+            {access.contextCount > 1 && <Link href="/context" prefetch={false}>Cambiar función</Link>}
+            <StaffLogout />
+          </div>
+        </aside>
 
-    {/* 2 ── FILA CONTEXTUAL (volver + título + acción) */}
-    <nav className="context-row" aria-label={`Secciones de ${root?.label}`}>
-      {access.context.role !== "RECEPTIONIST" && (root?.group === "team" || root?.group === "agenda") && related.length > 1 && (
-        <div className="context-segments">
-          {related.map((link) => <Link href={link.href} key={link.href} prefetch={false} aria-current={current?.href === link.href ? "page" : undefined}>{link.label}</Link>)}
+        <main className="shell-main" ref={contentRef} id="staff-content">
+          {/* 2 ── FILA CONTEXTUAL (volver + título + acción) */}
+          <nav className="context-row" aria-label={`Secciones de ${root?.label}`}>
+            {access.context.role !== "RECEPTIONIST" && (root?.group === "team" || root?.group === "agenda") && related.length > 1 && (
+              <div className="context-segments">
+                {related.map((link) => <Link href={link.href} key={link.href} prefetch={false} aria-current={current?.href === link.href ? "page" : undefined}>{link.label}</Link>)}
+              </div>
+            )}
+          </nav>
+          {denied ? <p className="content" role="status">Abriendo tu cuenta…</p> : children}
+        </main>
+      </>
+    ) : (
+      <>
+        {/* 1 ── BARRA GLOBAL PERMANENTE (Reception) */}
+        <header className="global-bar">
+          <div className="global-bar-left">
+            <button type="button" className="global-avatar" aria-label={`Abrir perfil de ${roleLabel}`} aria-haspopup="dialog" onClick={() => {}}>
+              <span className="avatar-initials">{initials}</span>
+            </button>
+            <button type="button" className="global-context" onClick={() => {}}>
+              <span className="context-name">{roleLabel}</span>
+              <span className="context-role">{roleSub}</span>
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" className="flex-shrink-0" aria-hidden>
+                <path d="M4 6.5L8 10.5l4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+          </div>
+          <div className="global-bar-right">
+            <button type="button" className="global-icon" aria-label="Buscar" onClick={() => {}}>
+              <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden>
+                <circle cx="10" cy="10" r="6.5" stroke="currentColor" strokeWidth="1.7" />
+                <path d="M15 15L19 19" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+              </svg>
+            </button>
+            <button type="button" className="global-icon relative" aria-label="Avisos y actividad" onClick={() => {}}>
+              <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden>
+                <path d="M11 4C11 4 7 6.5 7 11v4l-1 2h10l-1-2v-4c0-4.5-4-7-4-7z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+                <path d="M9.5 17c0 .83.67 1.5 1.5 1.5s1.5-.67 1.5-1.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+              </svg>
+            </button>
+          </div>
+        </header>
+
+        {/* 2 ── FILA CONTEXTUAL (volver + título + acción) */}
+        <nav className="context-row" aria-label={`Secciones de ${root?.label}`}>
+          {access.context.role !== "RECEPTIONIST" && (root?.group === "team" || root?.group === "agenda") && related.length > 1 && (
+            <div className="context-segments">
+              {related.map((link) => <Link href={link.href} key={link.href} prefetch={false} aria-current={current?.href === link.href ? "page" : undefined}>{link.label}</Link>)}
+            </div>
+          )}
+        </nav>
+
+        <main className="shell-main" ref={contentRef} id="staff-content">
+          {denied ? <p className="content" role="status">Abriendo tu cuenta…</p> : children}
+        </main>
+
+        {/* 3 ── BOTTOM NAVIGATION (Reception) */}
+        <div ref={barRef} className="staff-bottom">
+          <BottomNavigation items={roots} active={root?.href} label="Navegación del equipo" restoreHref={restoreHref} />
         </div>
-      )}
-    </nav>
 
-    <main className="shell-main">
-      {denied ? <p className="content" role="status">Abriendo tu cuenta…</p> : children}
-    </main>
-
-    {/* 3 ── BOTTOM NAVIGATION (5 slots, icon-only, patrón FloatingNavigationBar) */}
-    <div ref={barRef} className="staff-bottom">
-      <BottomNavigation items={roots} active={root?.href} label="Navegación del equipo" restoreHref={restoreHref} />
-    </div>
-
-    {access.context.role === "RECEPTIONIST" && <StaffHeader access={access} />}
+        {access.context.role === "RECEPTIONIST" && <StaffHeader access={access} />}
+      </>
+    )}
   </div>;
 }

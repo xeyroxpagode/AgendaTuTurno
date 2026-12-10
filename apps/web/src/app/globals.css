@@ -90,6 +90,64 @@
 @media(max-width:390px){.brand-mark{font-size:.8rem}.sidebar{padding:9px 10px}.nav a{padding:9px}.content{padding:20px 12px}.split{margin:0 -12px}.topbar-label{display:none}.topbar{justify-content:flex-end}.form-actions{display:grid}.form-actions .button,.modal-actions .button{width:100%}.modal-actions{display:grid}.action-grid{display:grid}.action-grid .button{width:100%}}
 .field-error{color:var(--danger)}
 
+/* ─────────────── H010 · Navegación lateral Owner/Barber ─────────────── */
+.staff-sidebar{
+  width:224px;
+  border-right:1px solid var(--line);
+  background:var(--canvas);
+  display:flex;
+  flex-direction:column;
+  position:sticky;
+  top:0;
+  height:100dvh;
+  z-index:20;
+}
+.sidebar-brand{
+  display:flex;align-items:center;gap:10px;
+  padding:clamp(14px,3vw,20px);
+  border-bottom:1px solid var(--line-subtle);
+}
+.brand-mark{font-weight:900;letter-spacing:.16em;text-transform:uppercase;font-size:.9rem;}
+.brand-mark span{color:var(--accent-text);}
+.sidebar-nav{flex:1;overflow-y:auto;padding:14px;}
+.sidebar-nav ul{list-style:none;margin:0;padding:0;display:grid;gap:6px;}
+.sidebar-nav a{
+  display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:var(--radius-md);
+  color:var(--muted);text-decoration:none;font-size:.88rem;font-weight:600;
+  border:1px solid transparent;transition:background-color var(--duration-fast) var(--ease),color var(--duration-fast) var(--ease),border-color var(--duration-fast) var(--ease);
+}
+.sidebar-nav a:hover{background:var(--raised);color:var(--text);border-color:var(--line);}
+.sidebar-nav a[aria-current="page"]{
+  background:var(--surface-selected);color:var(--text);border-left:3px solid var(--brand);border-color:var(--brand);
+}
+.sidebar-nav a svg{width:20px;height:20px;flex:none;color:inherit;}
+.sidebar-foot{
+  padding:14px;border-top:1px solid var(--line-subtle);display:flex;flex-direction:column;gap:8px;
+}
+.sidebar-foot a{
+  display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:var(--radius-md);
+  color:var(--muted);text-decoration:none;font-size:.88rem;border:1px solid transparent;
+  transition:background-color var(--duration-fast) var(--ease),color var(--duration-fast) var(--ease);
+}
+.sidebar-foot a:hover{background:var(--raised);color:var(--text);}
+
+/* Desktop: mostrar sidebar para Owner/Barber (>=1024px) */
+@media (min-width: 1024px){
+  .staff-shell[data-lateral-nav="true"]{
+    grid-template-columns:224px minmax(0,1fr);
+  }
+  .staff-shell[data-lateral-nav="true"] .staff-sidebar{display:flex;}
+  .staff-shell[data-lateral-nav="true"] .global-bar{display:none;}
+  .staff-shell[data-lateral-nav="true"] .staff-bottom{display:none;}
+  .staff-shell[data-lateral-nav="true"] .shell-main{padding-top:0;}
+}
+/* Mobile: ocultar sidebar, usar bottom nav para todos los roles */
+@media (max-width: 1023px){
+  .staff-sidebar{display:none;}
+  .staff-shell{display:block;padding-bottom:var(--navigation-space);}
+  .staff-shell .staff-bottom{display:block;}
+}
+
 /* ─────────────── H010 · Shell global (patrón HomePlus) ───────────────
    Barra global permanente + fila contextual + bottom navigation.
    Colores: negro + violeta (canvas, brand). Sin hardcodeo de literales. */
