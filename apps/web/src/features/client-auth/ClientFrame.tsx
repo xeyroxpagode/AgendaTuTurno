@@ -4,7 +4,7 @@ import "@/features/public-store/client-store.css";
 
 export { Field } from "@youngkingz/ui";
 
-export function ClientFrame({ eyebrow, title, description, children }: { eyebrow: string; title: string; description: string; children: React.ReactNode }) {
+export function ClientFrame({ eyebrow, title, description, children }: { eyebrow: string; title: string; description?: string; children: React.ReactNode }) {
   return <main className="client-shell">
     <a href="#client-content" className="client-skip-link">Saltar al contenido</a>
     <header className="client-header">
@@ -12,7 +12,7 @@ export function ClientFrame({ eyebrow, title, description, children }: { eyebrow
       <div className="client-secure"><ShieldCheck size={16} aria-hidden="true" /> Seguridad de cuenta</div>
     </header>
     <section className="client-stage" id="client-content">
-      <div className="client-intro"><p className="eyebrow">{eyebrow}</p><h1>{title}</h1><p>{description}</p></div>
+      <div className="client-intro"><p className="eyebrow">{eyebrow}</p><h1>{title}</h1>{description && <p>{description}</p>}</div>
       <div className="client-card">{children}</div>
     </section>
   </main>;

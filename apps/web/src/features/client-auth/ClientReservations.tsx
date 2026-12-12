@@ -5,10 +5,12 @@ import Link from "next/link";
 import { Button, StatusPill } from "@youngkingz/ui";
 import { ModalSurface } from "@youngkingz/ui/interaction";
 import { useRouter } from "next/navigation";
+import { ChevronRight } from "lucide-react";
 import { ApiError } from "@/lib/api/client";
 import { clientApi, type ClientAvailabilitySearch, type ClientReservation, type ClientReservationDetail } from "./api";
 import { Message } from "./ClientFrame";
-import { formatPrice, reservationStatusLabel } from "@/features/public-store/api";
+import { businessHref, formatPrice, reservationStatusLabel } from "@/features/public-store/api";
+import { BookingCalendar } from "@/features/booking/BookingControls";
 
 function bookingErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
@@ -76,7 +78,9 @@ type EditorState = {
   error: string | null;
 };
 
-export function ClientReservations() {
+export function ClientReservations({ mode = "all", businessId = "", initialReservationId }: {
+  mode?: "all" | "next"; businessId?: string; initialReservationId?: string;
+}) {
   const router = useRouter();
   const [items, setItems] = useState<ClientReservation[] | null>(null);
   const [fatal, setFatal] = useState<string | null>(null);
@@ -84,6 +88,9 @@ export function ClientReservations() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [confirmCancel, setConfirmCancel] = useState<ClientReservation | null>(null);
+  const [detailId, setDetailId] = useState(initialReservationId ?? "");
+  const [detail, setDetail] = useState<ClientReservationDetail | null>(null);
+  const [detailError, setDetailError] = useState("");
   const slotLoad = useRef(0);
 
   const load = useCallback(async () => {
@@ -99,6 +106,20 @@ export function ClientReservations() {
   }, [router]);
 
   useEffect(() => { void load(); }, [load]);
+
+  const selected = items?.find((item) => item.id === detailId);
+  useEffect(() => {
+    if (!selected) return;
+    let current = true;
+    setDetail(null);
+    setDetailError("");
+    void clientApi.reservation(selected.id).then((value) => {
+      if (current) setDetail(value);
+    }).catch((error) => {
+      if (current) setDetailError(bookingErrorMessage(error));
+    });
+    return () => { current = false; };
+  }, [selected]);
 
   async function cancel(r: ClientReservation) {
     setBusyId(r.id); setNotice(null);
@@ -180,13 +201,29 @@ export function ClientReservations() {
   }
 
   if (fatal) return <Message kind="error">{fatal}</Message>;
-  if (items === null) return <div className="client-reservations"><div className="skeleton" aria-label="Cargando reservas" /></div>;
+  if (items === null) return <p role="status" className="muted">Cargando reservas…</p>;
+
+  if (mode === "next") {
+    const next = items.filter((item) => item.status === "CONFIRMED" && Date.parse(item.endsAt) > Date.now())
+      .sort((left, right) => Date.parse(left.startsAt) - Date.parse(right.startsAt))[0];
+    return <section className="client-section client-next" aria-labelledby="client-next-title">
+      <h2 id="client-next-title">Próximo turno</h2>
+      {next
+        ? <Link className="client-next-turn" href={businessHref("/cliente/mis-reservas", next.businessId, { turno: next.id })}>
+          <span><small>{new Intl.DateTimeFormat("es-AR", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${next.localDate}T12:00:00Z`))}</small><strong>{localClock(next.startsAt, next.businessTimezone)}</strong></span>
+          <span><strong>{next.businessName ?? "Barbería"}</strong><small>Ver turno confirmado</small></span>
+          <ChevronRight size={18} aria-hidden="true" />
+        </Link>
+        : <div className="client-next-empty"><p>Sin turnos próximos.</p><Link className="button secondary" href={businessHref("/reservar", businessId)}>Reservar turno</Link></div>}
+      <Link className="button ghost" href={businessHref("/cliente/mis-reservas", businessId)}>Historial de turnos</Link>
+    </section>;
+  }
 
   return (
     <section className="client-section client-bookings">
       <div className="section-head">
         <h2>Reservas</h2>
-        <Link className="button secondary" href="/reservar">Reservar un turno</Link>
+        <Link className="button secondary" href={businessHref("/reservar", businessId)}>Reservar un turno</Link>
       </div>
       <div role="status" aria-live="polite" className="sr-only">{notice?.text ?? ""}</div>
       {notice && <Message kind={notice.kind}>{notice.text}</Message>}
@@ -210,6 +247,7 @@ export function ClientReservations() {
               </div>
               <div className="reservation-meta">
                 <span>Precio reservado <strong>{formatPrice(r.total, r.currency)}</strong></span>
+                <Button type="button" variant="ghost" aria-haspopup="dialog" onClick={() => setDetailId(r.id)}>Ver turno<ChevronRight size={17} aria-hidden="true" /></Button>
               </div>
               {r.status === "CONFIRMED" && (
                 <div className="reservation-actions">
@@ -222,14 +260,14 @@ export function ClientReservations() {
                 </div>
               )}
               {editor && editor.id === r.id && (
-                <div className="slot-picker">
-                  <div className="inline">
-                    <label className="muted" style={{ display: "grid", gap: 4 }}>
-                      <span>Fecha</span>
-                      <input type="date" value={editor.date} min={editor.minDate} max={editor.maxDate}
-                        onChange={(e) => { const d = e.target.value; setEditor((p) => (p ? { ...p, date: d } : p)); void loadSlotsFor(editor.businessId, editor.serviceIds, editor.staffMemberId, d, editor.timezone); }} />
-                    </label>
-                  </div>
+                <ModalSurface className="yk-sheet client-reservation-detail slot-picker" labelId="client-reschedule-title" initialFocus="#client-reschedule-title" onDismiss={() => { if (!busyId) setEditor(null); }}>
+                  <h2 id="client-reschedule-title" tabIndex={-1}>Reprogramar turno</h2>
+                  <p className="muted">Tu turno sigue reservado mientras elegís otro horario.</p>
+                  <BookingCalendar today={editor.minDate} lastDate={editor.maxDate} date={editor.date}
+                    onDate={(date) => {
+                      setEditor((value) => value ? { ...value, date } : value);
+                      void loadSlotsFor(editor.businessId, editor.serviceIds, editor.staffMemberId, date, editor.timezone);
+                    }} />
                   {editor.loading && <div className="skeleton" aria-label="Cargando horarios" />}
                   {editor.error && <Message kind="error">{editor.error}</Message>}
                   {!editor.loading && editor.slots.length > 0 && (
@@ -254,12 +292,25 @@ export function ClientReservations() {
                       Cancelar
                     </button>
                   </div>
-                </div>
+                </ModalSurface>
               )}
             </li>
           ))}
         </ul>
       )}
+      {selected && <ModalSurface className="yk-sheet client-reservation-detail" labelId="client-reservation-detail-title" initialFocus="#client-reservation-detail-title" onDismiss={() => setDetailId("")}>
+        <h2 id="client-reservation-detail-title" tabIndex={-1}>{selected.businessName ?? "Tu turno"}</h2>
+        <p>{new Intl.DateTimeFormat("es-AR", { dateStyle: "full", timeZone: "UTC" }).format(new Date(`${selected.localDate}T12:00:00Z`))} · {localClock(selected.startsAt, selected.businessTimezone)}</p>
+        <StatusPill tone={selected.status === "CONFIRMED" ? "positive" : "neutral"}>{reservationStatusLabel[selected.status]}</StatusPill>
+        {detailError && <Message>{detailError}</Message>}
+        {!detail && !detailError && <p role="status" className="muted">Consultando servicios…</p>}
+        {detail && <ul className="client-order-lines">{detail.items.map((item) => <li key={item.position}><strong>{item.name}</strong><span>{item.durationMinutes} min</span></li>)}</ul>}
+        {selected.status === "CONFIRMED" && <div className="reservation-actions">
+          <Button variant="secondary" onClick={() => { setDetailId(""); void openEditor(selected); }}>Reprogramar</Button>
+          <Button variant="ghost" onClick={() => { setDetailId(""); setNotice(null); setConfirmCancel(selected); }}>Cancelar reserva</Button>
+        </div>}
+        <Button variant="ghost" onClick={() => setDetailId("")}>Cerrar detalle</Button>
+      </ModalSurface>}
       {confirmCancel && (
         <ModalSurface className="yk-sheet" labelId="client-cancel-heading" initialFocus="#client-cancel-heading" onDismiss={() => {
           if (!busyId) setConfirmCancel(null);

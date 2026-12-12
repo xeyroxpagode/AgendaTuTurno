@@ -139,7 +139,276 @@
 .yk-commercial-title{margin:0;font-size:clamp(1.5rem,3vw,2.25rem)}
 .yk-commercial-subtitle{margin:0;color:var(--muted)}
 
-@media (prefers-reduced-motion:reduce){
-  .yk-filter-chip,.yk-toggle,.yk-toggle-thumb,.yk-entity-option,.yk-time-slot,.yk-availability-slot{transition:none}
-  .yk-loading-spinner{animation:none}
+/* ── Staff Shell / Navigation (Corte 0) ── */
+
+.staff-sidebar {
+  width: 224px;
+  border-right: 1px solid var(--line);
+  background: var(--canvas);
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  z-index: 20;
+}
+
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: clamp(14px, 3vw, 20px);
+  border-bottom: 1px solid var(--line-subtle);
+}
+
+.sidebar-nav {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px;
+}
+
+.sidebar-nav ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.sidebar-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  color: var(--muted);
+  text-decoration: none;
+  font-size: .88rem;
+  font-weight: 600;
+  border: 1px solid transparent;
+  transition: background-color var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease), border-color var(--duration-fast) var(--ease);
+}
+
+.sidebar-link:hover {
+  background: var(--raised);
+  color: var(--text);
+  border-color: var(--line);
+}
+
+.sidebar-link[aria-current="page"] {
+  background: var(--surface-selected);
+  color: var(--text);
+  border-left: 3px solid var(--brand);
+  border-color: var(--brand);
+}
+
+.sidebar-link svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: inherit;
+}
+
+.sidebar-foot {
+  padding: 14px;
+  border-top: 1px solid var(--line-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sidebar-foot a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  color: var(--muted);
+  text-decoration: none;
+  font-size: .88rem;
+  border: 1px solid transparent;
+  transition: background-color var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease);
+}
+
+.sidebar-foot a:hover {
+  background: var(--raised);
+  color: var(--text);
+}
+
+.context-row {
+  height: 56px;
+  border-bottom: 1px solid var(--line-subtle);
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  background: var(--canvas);
+  z-index: 20;
+}
+
+.context-segments {
+  display: flex;
+  gap: 2px;
+  overflow: auto;
+}
+
+.context-segment {
+  display: flex;
+  align-items: center;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: .85rem;
+  font-weight: 500;
+  white-space: nowrap;
+  border-bottom: 2px solid transparent;
+}
+
+.context-segment[aria-current="page"] {
+  color: var(--brand);
+  border-bottom-color: var(--brand);
+  background: var(--brand-soft);
+}
+
+/* DayRail */
+.agenda-day-rail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding-block: 3px;
+  scrollbar-width: thin;
+}
+
+.agenda-day-rail-inner {
+  display: flex;
+  gap: 6px;
+}
+
+.agenda-day {
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  min-width: 44px;
+  min-height: 48px;
+  padding: 3px 6px;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  color: var(--muted);
+  background: var(--panel);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  flex: 0 0 auto;
+}
+
+.agenda-day small {
+  font-size: .72rem;
+}
+
+.agenda-day[aria-pressed="true"] {
+  border-color: var(--control-line);
+  background: var(--surface-selected);
+  color: var(--accent-text);
+}
+
+.agenda-day[aria-pressed="true"] small {
+  color: var(--accent-text);
+}
+
+/* Sheet / Modal */
+.yk-sheet {
+  background: var(--overlay);
+  color: var(--text);
+  width: min(720px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  padding: clamp(var(--space-4), 4vw, var(--space-5));
+  margin: auto;
+  box-shadow: var(--shadow-overlay);
+}
+
+.yk-sheet::backdrop {
+  background: var(--scrim);
+}
+
+.yk-sheet[open] {
+  animation: sheet-enter var(--duration-sheet) var(--ease) both;
+}
+
+@keyframes sheet-enter {
+  from { transform: translateY(24px); opacity: .65; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@media (max-width: 767px) {
+  .yk-sheet {
+    width: 100%;
+    max-width: 100%;
+    max-height: calc(100dvh - max(20px, env(safe-area-inset-top)));
+    inset: auto 0 0;
+    margin: 0;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    padding-bottom: max(24px, env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yk-sheet[open] { animation: none; }
+}
+
+/* View Transition for content */
+.yk-view-transition {
+  animation: view-enter var(--duration-spatial) var(--ease) both;
+}
+
+@keyframes view-enter {
+  from { opacity: 0; transform: translateX(32px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.yk-view-transition[data-direction="back"] {
+  animation: view-enter-back var(--duration-spatial) var(--ease) both;
+}
+
+@keyframes view-enter-back {
+  from { opacity: 0; transform: translateX(-32px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+/* Skip link */
+.staff-skip-link {
+  position: absolute;
+  left: -9999px;
+  top: auto;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+  z-index: -1;
+}
+
+.staff-skip-link:focus {
+  left: 16px;
+  top: 16px;
+  width: auto;
+  height: auto;
+  padding: 8px 12px;
+  background: var(--brand);
+  color: var(--on-brand);
+  border-radius: 6px;
+  z-index: 100;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yk-filter-chip, .yk-toggle, .yk-toggle-thumb, .yk-entity-option, .yk-time-slot, .yk-availability-slot { transition: none; }
+  .yk-loading-spinner { animation: none; }
+  .yk-view-transition { animation: none; }
+  .yk-sheet[open] { animation: none; }
 }

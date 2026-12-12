@@ -18,6 +18,13 @@ async function readContexts(signal?: AbortSignal) {
   return { items, active };
 }
 
+function openActiveContext({ roleAssignmentId, revision }: ActiveContext) {
+  try {
+    window.localStorage.setItem("yk-context-revision", `${roleAssignmentId}:${revision}`);
+  } catch { /* Esta pestaña vuelve a leer el contexto al navegar. */ }
+  window.location.replace("/inicio-equipo");
+}
+
 export function ContextWorkspace() {
   const [contexts, setContexts] = useState<Awaited<ReturnType<typeof readContexts>>>();
   const [error, setError] = useState("");
@@ -41,18 +48,22 @@ export function ContextWorkspace() {
     setPending(roleAssignmentId);
     setError("");
     try {
-      const { revision } = await api<{ revision: number }>("/v1/iam/context", {
+      const active = await api<ActiveContext>("/v1/iam/context", {
         method: "PUT",
         operationId: crypto.randomUUID(),
         body: JSON.stringify({ roleAssignmentId, revision: contexts.active.revision }),
       });
-      try { window.localStorage.setItem("yk-context-revision", String(revision)); } catch { /* Esta pestaña vuelve a leer el contexto al navegar. */ }
-      window.location.replace("/inicio-equipo");
+      openActiveContext(active);
     } catch (error) {
+      const refreshed = await readContexts().catch(() => undefined);
+      if (refreshed?.active.roleAssignmentId === roleAssignmentId) {
+        openActiveContext(refreshed.active);
+        return;
+      }
       setError(error instanceof ApiError && error.code === "STALE_REVISION"
         ? "La función activa cambió en otra pestaña. Revisá la selección antes de volver a intentarlo."
         : "No se pudo cambiar la función activa.");
-      setContexts(await readContexts().catch(() => undefined));
+      setContexts(refreshed);
       setPending(undefined);
     }
   }

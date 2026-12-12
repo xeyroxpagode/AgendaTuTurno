@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { ArrowRight, MapPin } from "lucide-react";
+import { ArrowRight, MapPin, Phone } from "lucide-react";
 import { coursesApi } from "@/features/courses/api";
 import { ordersApi } from "@/features/orders/api";
 import { BusinessDirectory } from "./BusinessDirectory";
 import { businessHref, formatPrice, publicStore, type PublicProfessional, type PublicService } from "./api";
-import { CommercialSection, Media } from "@youngkingz/ui";
-import { CoursePreview, ProductPreview, ProfessionalPreview, ServicePreview } from "./CommercialComponents";
+import { Media } from "@youngkingz/ui";
+import { CommercialHero, CoursePreview, ProductPreview, ProfessionalPreview, ServicePreview } from "./CommercialComponents";
 import "./client-store.css";
 import "./commercial-components.css";
 
@@ -23,46 +23,63 @@ export async function Storefront({ businessId, signedIn = false }: { businessId:
     ])
     : [null, null, null, null];
   const course = courses?.courses[0];
+  const works = team?.professionals.filter((professional) => Boolean(professional.workUrl)) ?? [];
   const bookingOpen = Boolean(catalog?.services.length) && catalog?.bookingWindow !== null;
   const accountPath = signedIn ? "/cliente/mis-cosas" : "/cliente/ingresar";
+  const localInfo = business?.location || business?.phone;
 
   return (
     <main className="store-content store-home">
       <header className="store-header">
         <Link href={businessHref("/", id, { tienda: "1" })} className="store-wordmark">
-          <span className="prime-mark" aria-hidden="true" />AgendaTuTurno
+          <span className="prime-mark" aria-hidden="true" />{business?.tagline ? business.name : "AgendaTuTurno"}
         </Link>
-        <Link href="/login" className="store-staff">Acceso del equipo</Link>
+        {localInfo
+          ? <a className="store-icon" href="#store-location" aria-label="Ver información del local"><MapPin size={20} aria-hidden="true" /></a>
+          : <Link href="/login" className="store-staff">Acceso del equipo</Link>}
       </header>
 
       {business ? (
         <>
-          <section className="store-hero store-cover" aria-labelledby="store-title">
-            {business.coverUrl && <Media src={business.coverUrl} alt={`Portada de ${business.name}`} />}
-            <div className="store-cover-content">
-              {business.location && <span className="store-cover-place"><MapPin size={15} aria-hidden="true" /> {business.location}</span>}
-              <h1 id="store-title">{business.tagline || business.name}</h1>
-              {business.tagline && <p className="store-cover-business">{business.name}</p>}
-              {bookingOpen
-                ? <Link className="button primary" href={businessHref("/reservar", id)}>Reservar turno <ArrowRight size={18} aria-hidden="true" /></Link>
-                : catalog?.bookingWindow === null && <p>Por el momento, la barbería tiene cerradas las reservas en línea.</p>}
-            </div>
-            {directory && directory.businesses.length > 1 && <Link className="store-cover-switch" href="/?tienda=1">Cambiar barbería</Link>}
-          </section>
+          <CommercialHero business={business} booking={bookingOpen ? "available" : catalog?.bookingWindow === null ? "closed" : "unavailable"}
+            canSwitch={Boolean(directory && directory.businesses.length > 1)} />
 
           <div className="store-editorial">
-            <CommercialSection title="Servicios" subtitle="Descubrí lo que ofrecemos y elegí lo que más te guste.">
-              <section className="store-section" aria-labelledby="store-services">
+            <section className="store-section" aria-labelledby="store-services">
+              <div className="store-section-heading">
                 <h2 id="store-services">Servicios</h2>
+                {!!catalog?.services.length && <Link href={businessHref("/catalogo/servicios", id)}>Ver todos <ArrowRight size={16} aria-hidden="true" /></Link>}
+              </div>
               {!catalog && <p className="notice error" role="alert">No pudimos cargar los servicios.</p>}
               {catalog?.services.length === 0 && <p className="muted">Esta barbería aún no publicó servicios.</p>}
-              {catalog?.services.map((service) => (
+              {catalog?.services.slice(0, 4).map((service) => (
                 <ServiceDetail key={service.id} businessId={id} service={service} team={team?.professionals ?? []} bookingOpen={bookingOpen} />
               ))}
             </section>
 
+            <section className="store-section" aria-labelledby="store-work">
+              <div className="store-section-heading">
+                <h2 id="store-work">Trabajos</h2>
+                {works.length > 0 && <Link href={businessHref("/catalogo/trabajos", id)}>Ver trabajos <ArrowRight size={16} aria-hidden="true" /></Link>}
+              </div>
+              {!team ? <p role="status">No pudimos cargar los trabajos.</p> : works.length === 0 ? <p className="muted">Este local todavía no publicó trabajos.</p> : (
+                <ul className="store-works-grid">{works.map((professional) => <li key={professional.id}>
+                  <Link className="store-work-link" href={businessHref(`/catalogo/trabajos/${professional.id}`, id)}>
+                  <figure>
+                    <Media src={professional.workUrl ?? undefined} alt={professional.workLabel ?? `Trabajo de ${professional.name}`} />
+                    <figcaption><strong>{professional.workLabel ?? "Trabajo publicado"}</strong><span>{professional.name}</span></figcaption>
+                  </figure>
+                  </Link>
+                  {bookingOpen && <Link className="link-button" href={businessHref("/reservar", id, { professional: professional.id })}>Reservar con {professional.name} <ArrowRight size={16} aria-hidden="true" /></Link>}
+                </li>)}</ul>
+              )}
+            </section>
+
             <section className="store-section" aria-labelledby="store-professionals">
-              <h2 id="store-professionals">Quién te atiende</h2>
+              <div className="store-section-heading">
+                <h2 id="store-professionals">Quién te atiende</h2>
+                {!!team?.professionals.length && <Link href={businessHref("/catalogo/profesionales", id)}>Ver equipo <ArrowRight size={16} aria-hidden="true" /></Link>}
+              </div>
               {!team && <p className="notice error" role="alert">No pudimos cargar los profesionales.</p>}
               {team?.professionals.length === 0 && <p className="muted">Esta barbería aún no publicó profesionales.</p>}
               <div className="store-team-grid">
@@ -97,7 +114,11 @@ export async function Storefront({ businessId, signedIn = false }: { businessId:
                 ? <CoursePreview course={course} businessId={id} />
                 : <p className="muted">{courses ? "Esta barbería aún no publicó cursos." : "No pudimos cargar la vista previa de los cursos."}</p>}
             </section>
-            </CommercialSection>
+            {(business.location || business.phone) && <section className="store-section store-location" aria-labelledby="store-location">
+              <h2 id="store-location">El local</h2>
+              {business.location && <p><MapPin size={16} aria-hidden="true" />{business.location}</p>}
+              {business.phone && <p><Phone size={16} aria-hidden="true" /><a href={`tel:${business.phone.replace(/[^+\d]/g, "")}`}>{business.phone}</a></p>}
+            </section>}
           </div>
         </>
       ) : (
@@ -115,6 +136,7 @@ export async function Storefront({ businessId, signedIn = false }: { businessId:
       <footer className="store-footer">
         <Link href={businessHref("/mis-reservas", id)}>Buscar una reserva de invitado</Link>
         <Link href={businessHref(accountPath, id)}>{signedIn ? "Mis turnos y solicitudes" : "Ingresar a mi cuenta"}</Link>
+        {localInfo && <Link href="/login" className="store-staff">Acceso del equipo</Link>}
       </footer>
     </main>
   );

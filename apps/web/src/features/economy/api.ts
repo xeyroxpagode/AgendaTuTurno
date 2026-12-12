@@ -23,6 +23,17 @@ export type Settlement = {
   };
 };
 
+export type OwnEconomy = {
+  staffMemberId: string;
+  agreements: Array<Pick<AgreementVersion, "id" | "bps" | "fixedAmountMinor" | "rentAmountMinor"> & {
+    modality: "COMMISSION" | "FIXED" | "CHAIR_RENT" | "MIXED";
+  }>;
+  estimates: Array<Pick<Settlement, "id" | "periodStart" | "periodEnd"> & Pick<Estimate, "state" | "payableMinor" | "receivableMinor">>;
+  settlements: Settlement[];
+  obligations: Array<{ id: string; kind: "PAYABLE" | "RECEIVABLE"; amountMinor: string | null; status: "OPEN" | "PARTIAL" | "SETTLED" | "CANCELLED"; paidMinor: string }>;
+  adjustments: Array<{ id: string; amountMinor: string; reason: string; createdAt: string }>;
+};
+
 export const economyApi = {
   agreements: async (staffMemberId: string) => (await api<{ data: AgreementVersion[] }>(`/v1/economy/agreements/${staffMemberId}`)).data,
   createVersion: async (input: Record<string, unknown>) =>
@@ -39,8 +50,8 @@ export const economyApi = {
     const items = await api<Array<{ id: string; firstName: string; lastName: string; roles: string[] }>>("/v1/staff?status=CURRENT");
     return items.filter((item) => item.roles.includes("BARBER") || item.roles.includes("OWNER"));
   },
-  self: async (from: string, to: string) =>
-    (await api<{ data: Record<string, unknown> }>(`/v1/economy/me?${new URLSearchParams({ from, to })}`)).data
+  self: async (from: string, to: string, signal?: AbortSignal) =>
+    (await api<{ data: OwnEconomy }>(`/v1/economy/me?${new URLSearchParams({ from, to })}`, { signal })).data
 };
 
 export function formatARS(minor: string | number): string {

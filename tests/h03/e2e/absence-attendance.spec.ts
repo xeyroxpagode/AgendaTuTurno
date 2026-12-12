@@ -160,7 +160,9 @@ test("H03.U06 E2E-03 Se registra una atención real desde una reserva", async ({
   await page.getByRole("link", { name: "Registrar atención de este turno" }).click();
   await expect(page.getByRole("heading", { name: "Atender turno" })).toBeVisible();
   await page.getByLabel("Servicio realizado").fill("Corte E2E");
-  await page.getByRole("button", { name: "Guardar atención" }).click();
+  await page.getByRole("button", { name: "Revisar atención" }).click();
+  await expect(page.getByRole("heading", { name: "Revisar atención" })).toBeVisible();
+  await page.getByRole("button", { name: "Confirmar atención" }).click();
   await expect(page.getByRole("dialog").getByRole("status")).toContainText("Atención registrada");
 
   const attendances = await ctx.db`
@@ -186,8 +188,10 @@ test("H03.U06 E2E-04 Se registra un walk-in SIN reserva y SIN cuenta de cliente"
   await page.getByLabel("Nombre del cliente").fill("Walk-in E2E");
   await page.getByLabel("Teléfono").fill("1170001234");
   await page.getByLabel("Servicio realizado").fill("Corte E2E");
-  await page.getByRole("button", { name: "Guardar atención" }).click();
-  await expect(page.getByRole("status")).toContainText("Atención registrada");
+  await page.getByRole("button", { name: "Revisar atención" }).click();
+  await expect(page.getByRole("heading", { name: "Revisar atención" })).toBeVisible();
+  await page.getByRole("button", { name: "Confirmar atención" }).click();
+  await expect(page.getByRole("dialog").getByRole("status")).toContainText("Atención registrada");
 
   const walkIns = await ctx.db`
     select reservation_id, walk_in, client_profile_id, status::text status
@@ -210,7 +214,7 @@ test("H03.U06 E2E-05 El caso negativo: walk-in sin contacto no se puede registra
   await page.getByLabel("Profesional responsable").selectOption({ index: 1 });
   await page.getByLabel("Nombre del cliente").fill("");
   await page.getByLabel("Teléfono").fill("");
-  await expect(page.getByRole("button", { name: "Guardar atención" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Revisar atención" })).toBeDisabled();
 
   const invalid = await ctx.db`select count(*)::int count from attendance.attendances where business_id=${ctx.businessId} and contact_snapshot->>'name' = ''`;
   expect(invalid[0]!.count).toBe(0);

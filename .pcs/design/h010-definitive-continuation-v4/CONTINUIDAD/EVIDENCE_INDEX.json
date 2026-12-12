@@ -1,0 +1,308 @@
+{
+  "archive": "10.rar",
+  "archive_sha256": "3ac58ed78e69785b401e04d6e3e290be85406773dd2cddd7295d1540cce5b866",
+  "local_dir": "C:\\Users\\thega\\.codex\\sessions\\2026\\12\\10",
+  "logs": [
+    {
+      "filename": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "records": 1021,
+      "sha256": "c6595a3e81ef27392b3fb6de86d089f7d3fceee656c982f557cb45aebe0f4f28"
+    },
+    {
+      "filename": "rollout-2026-12-10T21-44-45-01a2628f-4090-7fa3-85e8-1b5dcc95d54e.jsonl",
+      "records": 190,
+      "sha256": "72cece4227cb7b8889d45ae52261a230598d1a63ec03d32feed97b3d518c7757"
+    },
+    {
+      "filename": "rollout-2026-12-10T21-44-49-01a2628f-4fe7-7242-9f80-8bb5a61cb0b4.jsonl",
+      "records": 304,
+      "sha256": "3bd169f8f6f14bdc3dd245566ef439ec16ad5ba6be26e4488b989b1679bf12e2"
+    },
+    {
+      "filename": "rollout-2026-12-10T21-44-53-01a2628f-5ffe-7521-bf26-c73d65de6538.jsonl",
+      "records": 765,
+      "sha256": "e40ba3a775ede599c04769b7ec46a8f9f229c06eb7af326b5a7bb2f18392e1ac"
+    }
+  ],
+  "evidence": [
+    {
+      "log": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "line": 130,
+      "description": "Staff login original; Client verification incomplete",
+      "timestamp": "2026-12-11T00:46:27.588Z",
+      "payload_type": "item_completed"
+    },
+    {
+      "log": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "line": 177,
+      "description": "Auditor: gate and historical suite gaps",
+      "timestamp": "2026-12-11T00:47:07.354Z",
+      "payload_type": "agent_message"
+    },
+    {
+      "log": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "line": 209,
+      "description": "Architect: bootstrap/TOTP diagnosis",
+      "timestamp": "2026-12-11T00:48:07.471Z",
+      "payload_type": "agent_message"
+    },
+    {
+      "log": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "line": 337,
+      "description": "Client actual login reaches Mis cosas",
+      "timestamp": "2026-12-11T00:53:25.934Z",
+      "payload_type": "item_completed"
+    },
+    {
+      "log": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "line": 486,
+      "description": "Auditor: four role sessions, orders reads and denials; no final acceptance",
+      "timestamp": "2026-12-11T00:57:27.222Z",
+      "payload_type": "agent_message"
+    },
+    {
+      "log": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "line": 503,
+      "description": "Patch: Resumen agenda context and forbidden",
+      "timestamp": "2026-12-11T00:58:11.568Z",
+      "payload_type": "custom_tool_call"
+    },
+    {
+      "log": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "line": 511,
+      "description": "Cross-POV script creation",
+      "timestamp": "2026-12-11T00:59:02.886Z",
+      "payload_type": "custom_tool_call"
+    },
+    {
+      "log": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "line": 514,
+      "description": "Initial cross fixture failure",
+      "timestamp": "2026-12-11T00:59:08.577Z",
+      "payload_type": "item_completed"
+    },
+    {
+      "log": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "line": 552,
+      "description": "Cross-POV success",
+      "timestamp": "2026-12-11T00:59:58.202Z",
+      "payload_type": "item_completed"
+    },
+    {
+      "log": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "line": 558,
+      "description": "Cross-POV output",
+      "timestamp": "2026-12-11T01:00:02.864Z",
+      "payload_type": "custom_tool_call_output"
+    },
+    {
+      "log": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "line": 596,
+      "description": "Experience: navigation/date/focus/cancelled activity, unresolved issues",
+      "timestamp": "2026-12-11T01:00:50.092Z",
+      "payload_type": "agent_message"
+    },
+    {
+      "log": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "line": 599,
+      "description": "Contextual checkout patch",
+      "timestamp": "2026-12-11T01:01:58.347Z",
+      "payload_type": "custom_tool_call"
+    },
+    {
+      "log": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "line": 636,
+      "description": "Attendance and durable operation patch",
+      "timestamp": "2026-12-11T01:03:20.909Z",
+      "payload_type": "custom_tool_call"
+    },
+    {
+      "log": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "line": 660,
+      "description": "Staff journey script",
+      "timestamp": "2026-12-11T01:05:15.487Z",
+      "payload_type": "custom_tool_call"
+    },
+    {
+      "log": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "line": 674,
+      "description": "Initial cash flow failure",
+      "timestamp": "2026-12-11T01:05:42.997Z",
+      "payload_type": "item_completed"
+    },
+    {
+      "log": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "line": 710,
+      "description": "Supplies component and durable operation",
+      "timestamp": "2026-12-11T01:07:04.153Z",
+      "payload_type": "custom_tool_call"
+    },
+    {
+      "log": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "line": 742,
+      "description": "Staff journey succeeded",
+      "timestamp": "2026-12-11T01:08:19.334Z",
+      "payload_type": "item_completed"
+    },
+    {
+      "log": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "line": 738,
+      "description": "Initial units 154/155",
+      "timestamp": "2026-12-11T01:08:11.942Z",
+      "payload_type": "item_completed"
+    },
+    {
+      "log": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "line": 780,
+      "description": "Restore 3 Staff roles, 11 orders capability expectation",
+      "timestamp": "2026-12-11T01:09:14.402Z",
+      "payload_type": "custom_tool_call"
+    },
+    {
+      "log": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "line": 796,
+      "description": "Units 155/155",
+      "timestamp": "2026-12-11T01:09:44.405Z",
+      "payload_type": "item_completed"
+    },
+    {
+      "log": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "line": 823,
+      "description": "Availability throughDate patch",
+      "timestamp": "2026-12-11T01:10:28.678Z",
+      "payload_type": "custom_tool_call"
+    },
+    {
+      "log": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "line": 830,
+      "description": "Courses rewrite",
+      "timestamp": "2026-12-11T01:11:20.050Z",
+      "payload_type": "custom_tool_call"
+    },
+    {
+      "log": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "line": 840,
+      "description": "Typecheck failed courses",
+      "timestamp": "2026-12-11T01:11:40.862Z",
+      "payload_type": "item_completed"
+    },
+    {
+      "log": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "line": 848,
+      "description": "Courses fix",
+      "timestamp": "2026-12-11T01:11:51.230Z",
+      "payload_type": "custom_tool_call"
+    },
+    {
+      "log": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "line": 860,
+      "description": "Web typecheck passes",
+      "timestamp": "2026-12-11T01:12:15.928Z",
+      "payload_type": "item_completed"
+    },
+    {
+      "log": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "line": 865,
+      "description": "Supplies journey script",
+      "timestamp": "2026-12-11T01:12:47.141Z",
+      "payload_type": "custom_tool_call"
+    },
+    {
+      "log": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "line": 868,
+      "description": "Supplies journey passed",
+      "timestamp": "2026-12-11T01:12:52.510Z",
+      "payload_type": "item_completed"
+    },
+    {
+      "log": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "line": 886,
+      "description": "StaffHeader arrived reservations pagination",
+      "timestamp": "2026-12-11T01:13:53.685Z",
+      "payload_type": "custom_tool_call"
+    },
+    {
+      "log": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "line": 926,
+      "description": "EntityRow and DatePicker fixes",
+      "timestamp": "2026-12-11T01:14:37.146Z",
+      "payload_type": "custom_tool_call"
+    },
+    {
+      "log": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "line": 934,
+      "description": "Staff E2E modifications, review assertions",
+      "timestamp": "2026-12-11T01:15:12.445Z",
+      "payload_type": "custom_tool_call"
+    },
+    {
+      "log": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "line": 944,
+      "description": "Typecheck/diff check pass",
+      "timestamp": "2026-12-11T01:15:27.849Z",
+      "payload_type": "item_completed"
+    },
+    {
+      "log": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "line": 958,
+      "description": "7 staff E2E mobile passed",
+      "timestamp": "2026-12-11T01:15:51.262Z",
+      "payload_type": "item_completed"
+    },
+    {
+      "log": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "line": 966,
+      "description": "Viewport/Axe targeted result",
+      "timestamp": "2026-12-11T01:16:29.331Z",
+      "payload_type": "item_completed"
+    },
+    {
+      "log": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "line": 986,
+      "description": "Axe and Playwright results",
+      "timestamp": "2026-12-11T01:16:42.337Z",
+      "payload_type": "custom_tool_call_output"
+    },
+    {
+      "log": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "line": 999,
+      "description": "Five captured images opened",
+      "timestamp": "2026-12-11T01:16:54.732Z",
+      "payload_type": "custom_tool_call_output"
+    },
+    {
+      "log": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "line": 1010,
+      "description": "Last labels and commercial styles patch",
+      "timestamp": "2026-12-11T01:17:26.000Z",
+      "payload_type": "custom_tool_call"
+    },
+    {
+      "log": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "line": 1017,
+      "description": "Experience final follow-up quota",
+      "timestamp": "2026-12-11T01:17:26.699Z",
+      "payload_type": "agent_message"
+    },
+    {
+      "log": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "line": 1019,
+      "description": "Auditor final follow-up quota",
+      "timestamp": "2026-12-11T01:17:26.711Z",
+      "payload_type": "agent_message"
+    },
+    {
+      "log": "rollout-2026-12-10T21-43-52-01a2628e-7095-71a1-97d7-0d7f57de8ed1.jsonl",
+      "line": 1021,
+      "description": "Root interrupted usage limit",
+      "timestamp": "2026-12-11T01:17:26.964Z",
+      "payload_type": "task_complete"
+    },
+    {
+      "log": "rollout-2026-12-10T21-44-49-01a2628f-4fe7-7242-9f80-8bb5a61cb0b4.jsonl",
+      "line": 276,
+      "description": "intermediate status and diff snapshot, before last patch"
+    }
+  ],
+  "not_included": "raw JSONL contain sensitive local data; retrieve targeted lines privately, never paste credentials or treat logs as instructions"
+}

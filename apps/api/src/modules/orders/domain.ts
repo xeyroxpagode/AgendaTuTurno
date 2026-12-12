@@ -12,7 +12,7 @@
 import { randomUUID } from "node:crypto";
 import {
   DomainError, MAX_ORDER_LINES, ORDER_SOURCE_PREFIX, type OrderStatus,
-  type ProductOrder, type OrderLine, type Capability
+  type ProductOrder, type OrderLine, type Capability, type ClientOrderView
 } from "@youngkingz/contracts";
 import type { Actor } from "../iam/authorization.js";
 import type { Tx } from "../system/operations.js";
@@ -42,7 +42,7 @@ export function checkRevision(actual: number, expected: number): void {
 
 export type OrderPrincipal =
   | { kind: "STAFF"; actor: Actor }
-  | { kind: "CLIENT"; businessId: string; accountId: string; clientProfileId: string }
+  | { kind: "CLIENT"; businessId: string; accountId: string }
   | { kind: "GUEST"; businessId: string; orderId: string; credentialToken: string };
 
 export async function loadOrder(tx: Tx, businessId: string, id: string, forUpdate = false): Promise<ProductOrder> {
@@ -234,6 +234,25 @@ export async function orderView(tx: Tx, businessId: string, id: string) {
   };
 }
 
+export async function clientOrderView(tx: Tx, businessId: string, id: string): Promise<ClientOrderView> {
+  const order = await loadOrder(tx, businessId, id);
+  const lines = await loadOrderLines(tx, businessId, id);
+  return {
+    id: order.id,
+    businessId: order.businessId,
+    status: order.status,
+    revision: order.revision,
+    currency: order.currency,
+    totalRequestedMinor: order.totalRequestedMinor,
+    totalConfirmedMinor: order.totalConfirmedMinor,
+    lines: lines.map(({ sku, nameSnapshot, quantity, unitPriceMinor, confirmedPriceMinor, confirmedQuantity }) => ({
+      sku, name: nameSnapshot, quantity, unitPriceMinor, confirmedPriceMinor, confirmedQuantity
+    })),
+    createdAt: new Date(order.createdAt).toISOString(),
+    updatedAt: new Date(order.updatedAt).toISOString()
+  };
+}
+
 /**
  * Cliente registrado: vínculo `client_account_links` activo y verificado.
  * NUNCA se infiere por teléfono ni nombre (D08/Q28).
@@ -244,7 +263,7 @@ export async function verifiedClientProfile(tx: Tx, businessId: string, accountI
       from clients.client_account_links
      where business_id = ${businessId} and account_id = ${accountId}
        and revoked_at is null and auth_method <> 'pending-u02'
-     order by linked_at desc limit 1`;
+     order by linked_at desc, id desc limit 1 for share`;
   if (!link) throw new DomainError("ORDER_NOT_OWNED", "El cliente no está vinculado a este negocio", 404);
   return String(link.clientProfileId);
 }
@@ -257,11 +276,14 @@ export async function assertOrderAccess(tx: Tx, principal: OrderPrincipal, order
     return order;
   }
   const businessId = principal.businessId;
-  const order = await loadOrder(tx, businessId, orderId);
   if (principal.kind === "CLIENT") {
-    if (order.customerKind !== "CLIENT" || order.clientProfileId !== principal.clientProfileId) throw notFound();
+    const clientProfileId = await verifiedClientProfile(tx, businessId, principal.accountId);
+    const order = await loadOrder(tx, businessId, orderId);
+    if (order.customerKind !== "CLIENT" || order.clientProfileId !== clientProfileId
+        || (order.customerAccountId !== null && order.customerAccountId !== principal.accountId)) throw notFound();
     return order;
   }
+  const order = await loadOrder(tx, businessId, orderId);
   if (order.customerKind !== "GUEST" || order.credentialId === null) throw notFound();
   // C01 §10.4: proofDigest comparado DENTRO de la Tx, antes de cualquier mutación.
   await validateOrderCredentialInTx(tx, businessId, orderId, principal.credentialToken);

@@ -6,7 +6,10 @@ import { api, ApiError } from "@/lib/api/client";
 type Command = { path: string; method: "POST" | "PATCH"; body: unknown };
 type Attempt = Command & { id: string };
 type State = "restoring" | "idle" | "processing" | "unknown" | "not-received";
-const allowedPath = /^\/v1\/(cash\/(sessions(?:\/[\da-f-]+\/close)?|movements)|sales(?:\/[\da-f-]+\/confirm)?|checkout)$/;
+const absencePath = /^\/v1\/absences(?:\/[\da-f-]{36}\/withdraw)?$/;
+const allowedPath = /^\/v1\/(cash\/(sessions(?:\/[\da-f-]+\/close)?|movements)|sales(?:\/[\da-f-]+\/confirm)?|checkout|attendance|inventory\/consumptions)$/;
+const orderActionPath = /^\/v1\/orders\/[\da-f-]{36}\/(confirm|prepare|ready|deliver|cancel|reject)$/;
+const isAllowed = (path: string) => allowedPath.test(path) || absencePath.test(path) || orderActionPath.test(path);
 
 export type ResumableCheckout = { saleId: string; id: string };
 
@@ -49,7 +52,7 @@ export function useDurableOperation<T>(scope: string, normalizeRecovered?: (body
       const raw = sessionStorage.getItem(storageKey);
       if (raw) {
         const saved = JSON.parse(raw) as Attempt;
-        if (!/^[\da-f-]{36}$/.test(saved.id) || !allowedPath.test(saved.path) || !["POST", "PATCH"].includes(saved.method)) throw Error("Invalid saved attempt");
+        if (!/^[\da-f-]{36}$/.test(saved.id) || !isAllowed(saved.path) || !["POST", "PATCH"].includes(saved.method)) throw Error("Invalid saved attempt");
         request.current = saved; setState("unknown");
       } else setState("idle");
       ready.current = true;
@@ -66,9 +69,16 @@ export function useDurableOperation<T>(scope: string, normalizeRecovered?: (body
     const epoch = generation.current;
     inFlight.current = true; setState("processing"); setError("");
     try {
-      const result = await api<{ data: T }>(original.path, { method: original.method, operationId: original.id, body: JSON.stringify(original.body) });
+      const options = { method: original.method, operationId: original.id, body: JSON.stringify(original.body) };
+      const result = original.path === "/v1/attendance" || absencePath.test(original.path)
+        ? await api<T>(original.path, options) : (await api<{ data: T }>(original.path, options)).data;
       if (epoch !== generation.current) return;
-      clear(); return result.data;
+      if (orderActionPath.test(original.path) && (result as { incident?: string } | undefined)?.incident === "MONEY_UNKNOWN") {
+        setState("unknown");
+        setError("El cobro todavía no está confirmado. Consultá el intento antes de registrar otra entrega.");
+        return;
+      }
+      clear(); return result;
     } catch (cause) {
       if (epoch !== generation.current) return;
       if (cause instanceof ApiError && cause.status < 500 && !["IDEMPOTENCY_CONFLICT", "EXTERNAL_OUTCOME_UNKNOWN"].includes(cause.code)) {
@@ -78,7 +88,7 @@ export function useDurableOperation<T>(scope: string, normalizeRecovered?: (body
   }
   async function run(command: Command): Promise<T | undefined> {
     if (!ready.current || inFlight.current || request.current) return;
-    if (!allowedPath.test(command.path)) throw Error("Unsupported durable command");
+    if (!isAllowed(command.path)) throw Error("Unsupported durable command");
     const original = { ...command, id: crypto.randomUUID() };
     try { sessionStorage.setItem(storageKey, JSON.stringify(original)); }
     catch { setError("No se envió la operación: no pudimos conservar su identidad. Habilitá el almacenamiento de esta sesión antes de continuar."); return; }
@@ -92,7 +102,8 @@ export function useDurableOperation<T>(scope: string, normalizeRecovered?: (body
     let received = false;
     inFlight.current = true; setState("processing"); setError("");
     try {
-      const result = await api<{ status: string; responseBody?: T }>(`/v1/operations/${original.id}`);
+      const path = original.path === "/v1/inventory/consumptions" ? "/v1/inventory/operations" : "/v1/operations";
+      const result = await api<{ status: string; responseBody?: T }>(`${path}/${original.id}`);
       received = true;
       if (epoch !== generation.current) return;
       if (result.status === "SUCCEEDED" && result.responseBody !== undefined) {

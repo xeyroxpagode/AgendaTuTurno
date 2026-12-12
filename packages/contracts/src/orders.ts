@@ -137,6 +137,8 @@ export const orderQuerySchema = z.object({
 }).strict();
 export type OrderQuery = z.infer<typeof orderQuerySchema>;
 
+export const clientOrderQuerySchema = orderQuerySchema.extend({ businessId: z.string().uuid() });
+
 /** Prefijo canónico de la referencia causal de inventory.commitments. */
 export const ORDER_SOURCE_PREFIX = "order:";
 
@@ -190,6 +192,15 @@ export interface OrderLine {
   confirmedAt: string | null;
   revision: number;
 }
+
+/** Seguimiento privado del cliente, sin identificadores operativos ni de inventario. */
+export type ClientOrderView = Pick<ProductOrder,
+  "id" | "businessId" | "status" | "revision" | "currency" |
+  "totalRequestedMinor" | "totalConfirmedMinor" | "createdAt" | "updatedAt"
+> & {
+  lines: Array<Pick<OrderLine, "sku" | "quantity" | "unitPriceMinor" |
+    "confirmedPriceMinor" | "confirmedQuantity"> & { name: string }>;
+};
 
 /** Vista pública: sin stock exacto, ubicación, costos ni compromisos. */
 export interface PublicProduct {

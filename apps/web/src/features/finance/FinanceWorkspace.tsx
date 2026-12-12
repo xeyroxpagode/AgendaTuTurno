@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button, EmptyState, ErrorState, Field, LoadingState, SegmentedControl, StatusPill, Summary } from "@youngkingz/ui";
+import { ChevronRight, Plus } from "lucide-react";
 import { ModalSurface } from "@youngkingz/ui/interaction";
 import { useStaffAccess } from "@/components/AppShell";
 import { useDirtyGuard } from "@/features/catalog/useDirtyGuard";
@@ -31,6 +32,7 @@ import "./finance.css";
  *  · Las acciones se ocultan si el Actor no tiene la capability efectiva.
  */
 export type FinanceView = "CAJA" | "VENTAS" | "COBRO" | "OBLIGACIONES" | "CORRECCIONES" | "S33";
+export type ObligationFilter = ObligationView["kind"] | "ALL";
 
 type Status = { kind: "idle" | "loading" | "success" | "error" | "unknown"; message: string; operationId?: string };
 
@@ -39,24 +41,23 @@ const VIEW_LABEL: Record<FinanceView, string> = {
   OBLIGACIONES: "Obligaciones", CORRECCIONES: "Correcciones", S33: "Cobro incierto"
 };
 
-export function FinanceWorkspace({ initialView = "CAJA", embedded = false }: { initialView?: FinanceView; embedded?: boolean }) {
-  const [view, setView] = useState<FinanceView>(initialView);
+export function FinanceWorkspace({ initialView: view = "CAJA", embedded = false, obligationFilter, onObligationFilter }: {
+  initialView?: FinanceView; embedded?: boolean; obligationFilter?: ObligationFilter; onObligationFilter?: (value: ObligationFilter) => void;
+}) {
   const context = useStaffAccess()?.context;
   const [status, setStatus] = useState<Status>({ kind: "idle", message: "" });
   const [dirty, setDirty] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
+  const [returnTo, setReturnTo] = useState("/finanzas");
   const router = useRouter();
 
   const can = useCallback((capability: string) => Boolean(context?.capabilities.includes(capability)), [context]);
 
   useDirtyGuard(dirty);
-
-  const changeView = (next: FinanceView) => {
-    if (dirty && !window.confirm("Tenés cambios sin guardar. ¿Querés salir de esta pantalla?")) return;
-    setDirty(false);
-    setStatus({ kind: "idle", message: "" });
-    setView(next);
-  };
+  useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get("returnTo");
+    if (requested === "/finanzas" || requested?.startsWith("/finanzas?")) setReturnTo(requested);
+  }, []);
 
   function reportSuccess(message: string, operationId?: string) {
     if (operationId) releaseOperationId(operationId);
@@ -81,9 +82,8 @@ export function FinanceWorkspace({ initialView = "CAJA", embedded = false }: { i
 
   function consultAttempt(operationId: string) {
     window.sessionStorage.setItem("yk-h05-last-attempt", operationId);
-    setView("S33");
     setDirty(false);
-    router.push("/cobro-incierto");
+    router.push(`/cobro-incierto?returnTo=${encodeURIComponent(returnTo)}`);
   }
 
   const nav = (Object.keys(VIEW_LABEL) as FinanceView[]).filter((item) => {
@@ -97,30 +97,26 @@ export function FinanceWorkspace({ initialView = "CAJA", embedded = false }: { i
 
   if (!embedded && context?.role === "RECEPTIONIST" && view === "CAJA") return <ReceptionCash />;
 
+  const panel = {
+    CAJA: <CashPanel can={can} onChange={reportSuccess} onError={reportError} dirty={setDirty} token={reloadToken} />,
+    VENTAS: <SalesPanel can={can} onChange={reportSuccess} onError={reportError} dirty={setDirty} token={reloadToken} />,
+    COBRO: <CheckoutPanel can={can} onChange={reportSuccess} onError={reportError} onUnconfirmed={reportUnconfirmed} onConsult={consultAttempt} dirty={setDirty} token={reloadToken} />,
+    OBLIGACIONES: <ObligationsPanel can={can} onChange={reportSuccess} onError={reportError} dirty={setDirty} token={reloadToken}
+      selectedKind={obligationFilter} onSelectKind={onObligationFilter} />,
+    CORRECCIONES: <CorrectionsPanel can={can} onChange={reportSuccess} onError={reportError} dirty={setDirty} token={reloadToken} />,
+    S33: <UnknownPanel can={can} onError={reportError} />,
+  }[view];
   return (
     <div className={embedded ? "finance-embedded" : "finance"} data-testid={embedded ? undefined : "finance-workspace"}>
-      {!embedded && <><header className="finance-header">
-        <h1>{context?.role === "OWNER" ? "Finanzas" : VIEW_LABEL[view]}</h1>
-        <span className="sr-only" data-testid="finance-role">{context?.role}</span>
-      </header>
-
-      {context?.role === "RECEPTIONIST" ? (
-        <Link className="button ghost" href="/caja">Volver a Caja</Link>
-      ) : (
-        <>
-          <SegmentedControl mode="tabs" label="Secciones financieras" value={view} onValueChange={(value) => changeView(value as FinanceView)} options={nav.map((item) => ({ value: item, label: VIEW_LABEL[item], panelId: `finance-panel-${item}` }))} activation="automatic" />
-          {nav.map((item) => (
-            <div key={item} role="tabpanel" id={`finance-panel-${item}`} aria-labelledby={`finance-panel-${item}-tab`} hidden={view !== item} tabIndex={view === item ? 0 : -1}>
-              {item === "CAJA" && <CashPanel can={can} onChange={reportSuccess} onError={reportError} dirty={setDirty} token={reloadToken} />}
-              {item === "VENTAS" && <SalesPanel can={can} onChange={reportSuccess} onError={reportError} dirty={setDirty} token={reloadToken} />}
-              {item === "COBRO" && <CheckoutPanel can={can} onChange={reportSuccess} onError={reportError} onUnconfirmed={reportUnconfirmed} onConsult={consultAttempt} dirty={setDirty} token={reloadToken} />}
-              {item === "OBLIGACIONES" && <ObligationsPanel can={can} onChange={reportSuccess} onError={reportError} dirty={setDirty} token={reloadToken} />}
-              {item === "CORRECCIONES" && <CorrectionsPanel can={can} onChange={reportSuccess} onError={reportError} dirty={setDirty} token={reloadToken} />}
-              {item === "S33" && <UnknownPanel can={can} onError={reportError} />}
-            </div>
-          ))}
-        </>
-      )}</>}
+      {!embedded && <>
+        <header className="finance-header">
+          <h1>{VIEW_LABEL[view]}</h1>
+          <span className="sr-only" data-testid="finance-role">{context?.role}</span>
+        </header>
+        {context?.role === "RECEPTIONIST" && <Link className="button ghost" href="/caja">Volver a Caja</Link>}
+        {context?.role === "OWNER" && <Link className="button ghost" href={returnTo}>Volver a Finanzas</Link>}
+      </>}
+      {nav.includes(view) ? panel : <ErrorState title="Acceso denegado" message="Tu función no tiene acceso a esta sección." />}
 
       <div className={`finance-status ${status.kind}`} role="status" aria-live="polite" data-testid="finance-status">
         {status.kind !== "idle" && <span>{status.message}</span>}
@@ -364,17 +360,42 @@ function SalesPanel({ can, onChange, onError, dirty, token }: PanelProps) {
 
 /* ────────────────────────── OBLIGACIONES ───────────────────────────── */
 
-function ObligationsPanel({ can, onChange, onError, dirty, token }: PanelProps) {
+function ObligationsPanel({ can, onChange, dirty, token, selectedKind, onSelectKind }: PanelProps & {
+  selectedKind?: ObligationFilter; onSelectKind?: (value: ObligationFilter) => void;
+}) {
+  const context = useStaffAccess()?.context;
+  const scopeKey = `yk-obligation-pending:${context?.businessId}:${context?.staffMemberId}`;
   const [obligations, setObligations] = useState<ObligationView[]>([]);
   const [money, setMoney] = useState<MoneyView[]>([]);
   const [title, setTitle] = useState("");
   const [counterparty, setCounterparty] = useState("");
   const [amount, setAmount] = useState("");
-  const [paymentSources, setPaymentSources] = useState<Record<string, string>>({});
-  const [filter, setFilter] = useState<ObligationView["kind"] | "ALL">("ALL");
+  const [localFilter, setFilter] = useState<ObligationFilter>("ALL");
+  const filter = selectedKind ?? localFilter;
+  const selectKind = onSelectKind ?? setFilter;
+  const [showCreate, setShowCreate] = useState(false);
+  const [paymentFor, setPaymentFor] = useState<ObligationView>();
+  const [paymentSource, setPaymentSource] = useState("");
+  const [moneyState, setMoneyState] = useState<"loading" | "ready" | "error">("loading");
+  const [acting, setActing] = useState(false);
+  const [operationError, setOperationError] = useState("");
+  const [pending, setPending] = useState<{ operationId: string; attemptKey: string }>();
+  const [consulting, setConsulting] = useState(false);
+  const [pendingMessage, setPendingMessage] = useState("");
+  const uncertain = Boolean(pending);
+  const actionRunning = useRef(false);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
   const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    try {
+      const saved: { operationId?: string; attemptKey?: string } | null = JSON.parse(window.sessionStorage.getItem(scopeKey) ?? "null");
+      if (saved?.operationId && /^[a-f0-9-]{36}$/.test(saved.operationId) && saved.attemptKey && /^obligation-[a-f0-9]{64}$/.test(saved.attemptKey)) {
+        setPending({ operationId: saved.operationId, attemptKey: saved.attemptKey });
+      }
+    } catch { /* A malformed pending reference does not initiate recovery. */ }
+  }, [scopeKey]);
 
   useEffect(() => {
     let active = true;
@@ -387,70 +408,166 @@ function ObligationsPanel({ can, onChange, onError, dirty, token }: PanelProps) 
 
   const canReadMoney = can("money.create");
   useEffect(() => {
-    if (!canReadMoney) return;
+    if (!canReadMoney || !paymentFor) return;
     let active = true;
+    setMoneyState("loading");
     void financeApi.moneyOperations().then((items) => {
-      if (active) setMoney(items.filter((item) => item.kind === "PAYMENT" && item.status === "SUCCEEDED" && item.availableMinor > 0));
-    }, () => { if (active) setMoney([]); });
+      if (active) {
+        setMoney(items.filter((item) => item.kind === "PAYMENT" && item.status === "SUCCEEDED" && item.availableMinor > 0));
+        setMoneyState("ready");
+      }
+    }, () => { if (active) setMoneyState("error"); });
     return () => { active = false; };
-  }, [canReadMoney, token]);
+  }, [canReadMoney, paymentFor, token, retry]);
+
+  async function run(key: string, action: (operationId: string) => Promise<unknown>, message: string) {
+    if (actionRunning.current || uncertain) return;
+    actionRunning.current = true;
+    setActing(true);
+    setOperationError("");
+    let attemptKey: string | undefined;
+    let operationId: string | undefined;
+    try {
+      const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${scopeKey}:${key}`));
+      attemptKey = `obligation-${Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+      operationId = stableOperationId(attemptKey);
+      await action(operationId);
+      releaseOperationId(attemptKey);
+      onChange(message);
+      setShowCreate(false);
+      setPaymentFor(undefined);
+    } catch (cause) {
+      if (operationId && attemptKey && (!(cause instanceof ApiError) || cause.status >= 500)) {
+        const attempt = { operationId, attemptKey };
+        setPending(attempt);
+        try { window.sessionStorage.setItem(scopeKey, JSON.stringify(attempt)); } catch { /* Preserve the pending attempt in this view. */ }
+        setOperationError("No pudimos confirmar la operación. Cerrá esta ventana para consultar el intento original.");
+      } else {
+        if (attemptKey) releaseOperationId(attemptKey);
+        setOperationError(cause instanceof ApiError ? cause.message : "No pudimos iniciar la operación.");
+      }
+    } finally { actionRunning.current = false; setActing(false); }
+  }
+
+  async function consult() {
+    if (!pending || consulting) return;
+    const reference = pending;
+    function clear(confirmed: boolean) {
+      if (confirmed) releaseOperationId(reference.attemptKey);
+      try { window.sessionStorage.removeItem(scopeKey); } catch { /* Storage may be unavailable. */ }
+      setPending(undefined);
+    }
+    setConsulting(true);
+    setPendingMessage("");
+    try {
+      const result = await financeApi.operationStatus(reference.operationId);
+      if (result.status === "SUCCEEDED") {
+        clear(true);
+        onChange("Operación confirmada. Se actualizó el listado.");
+      } else if (result.status === "FAILED") {
+        clear(true);
+        setPendingMessage("La operación no se aplicó. Revisá los datos antes de volver a intentar.");
+      } else setPendingMessage("La operación sigue pendiente. Volvé a consultar en unos instantes.");
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 404) {
+        clear(false);
+        setPendingMessage("El servidor todavía no registra el intento. Si reenviás los mismos datos se conserva su identificador.");
+      } else setPendingMessage("No pudimos consultar el intento. Volvé a intentar la consulta.");
+    } finally { setConsulting(false); }
+  }
+
+  function closeAction() {
+    if (actionRunning.current) return;
+    if (!uncertain && (showCreate ? Boolean(title || counterparty || amount) : Boolean(paymentSource)) && !window.confirm("¿Descartar los cambios de esta operación?")) return;
+    setShowCreate(false);
+    setPaymentFor(undefined);
+    setTitle("");
+    setCounterparty("");
+    setAmount("");
+    setPaymentSource("");
+    setOperationError("");
+    dirty(false);
+  }
 
   const create = async () => {
-    const operationId = stableOperationId(`obligation-${title}-${counterparty}-${amount}`);
-    try {
-      await financeApi.createObligation({
-        kind: "PAYABLE", title, counterpartyName: counterparty,
-        ...(amount ? { amountMinor: Number(amount) } : {})
-      }, operationId);
-      onChange(amount ? "Obligación registrada." : "Obligación registrada con importe desconocido (no es cero).", operationId);
-      setTitle(""); setCounterparty(""); setAmount("");
-    } catch (error) { onError(error, operationId); }
+    const amountMinor = parseARS(amount);
+    const body = { kind: "PAYABLE", title: title.trim(), counterpartyName: counterparty.trim(), ...(amount.trim() && amountMinor !== null ? { amountMinor } : {}) };
+    if (!body.title || !body.counterpartyName || (amount.trim() && !amountMinor)) return;
+    await run(`create:${JSON.stringify(body)}`, (operationId) => financeApi.createObligation(body, operationId),
+      amount.trim() ? "Obligación registrada." : "Obligación registrada con importe por confirmar.");
   };
 
   const pay = async (obligation: ObligationView) => {
-    const sourceId = paymentSources[obligation.id];
-    const operationId = stableOperationId(`obligation-pay-${obligation.id}-${sourceId}`);
-    try {
-      const source = money.find((item) => item.id === sourceId);
-      if (!source) throw new Error("Elegí una operación de dinero confirmado.");
-      const balance = obligation.balanceMinor ?? source.availableMinor;
-      await financeApi.payObligation(obligation.id, { moneyOperationId: source.id, amountMinor: Math.min(balance, source.availableMinor) }, operationId);
-      onChange(obligation.kind === "RECEIVABLE" ? "Cobro aplicado sobre dinero ya confirmado." : "Pago aplicado sobre dinero ya confirmado.", operationId);
-    } catch (error) { onError(error, operationId); }
+    const source = money.find((item) => item.id === paymentSource);
+    if (!source) return;
+    const body = { moneyOperationId: source.id, amountMinor: Math.min(obligation.balanceMinor ?? source.availableMinor, source.availableMinor) };
+    await run(`pay:${obligation.id}:${JSON.stringify(body)}`, (operationId) => financeApi.payObligation(obligation.id, body, operationId),
+      obligation.kind === "RECEIVABLE" ? "Cobro aplicado sobre dinero confirmado." : "Pago aplicado sobre dinero confirmado.");
   };
+  const source = money.find((item) => item.id === paymentSource);
 
   return (
     <section className="finance-panel" data-testid="obligations-panel">
-      <h2>Obligaciones</h2>
-      <div className="yk-segments" role="group" aria-label="Filtrar obligaciones">
-        {obligationFilters.map(({ value, label }) => <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>)}
-      </div>
-      {can("obligations.manage") && <div className="finance-form">
-        <label>Concepto <input value={title} onChange={(event) => { setTitle(event.target.value); dirty(true); }} /></label>
-        <label>Contraparte <input value={counterparty} onChange={(event) => { setCounterparty(event.target.value); dirty(true); }} /></label>
-        <label>Importe (vacío = desconocido) <input inputMode="numeric" value={amount} onChange={(event) => { setAmount(event.target.value); dirty(true); }} /></label>
-        <button type="button" onClick={create}>Registrar obligación</button>
-      </div>}
+      <header className="finance-header"><h2>Obligaciones</h2>
+        {can("obligations.manage") && <Button type="button" variant="secondary" disabled={uncertain} onClick={() => {
+          setTitle(""); setCounterparty(""); setAmount(""); setOperationError(""); setShowCreate(true);
+        }}><Plus size={18} aria-hidden="true" /> Nueva obligación</Button>}
+      </header>
+      <SegmentedControl label="Filtrar obligaciones" value={filter} options={[...obligationFilters]} onValueChange={(value) => selectKind(value as ObligationFilter)} />
+      {pending && <div className="notice" role="status"><p>{pendingMessage || "Hay una operación pendiente de confirmación."}</p>
+        <Button type="button" variant="secondary" loading={consulting} onClick={() => void consult()}>Consultar intento original</Button></div>}
+      {!pending && pendingMessage && <p className="notice" role="status">{pendingMessage}</p>}
       {loadState === "loading" && <LoadingState label="Consultando obligaciones…" />}
       {loadState === "error" && <ErrorState title="Error de obligaciones" message="No pudimos consultar las obligaciones." onRetry={() => setRetry((value) => value + 1)} />}
       {loadState === "ready" && obligations.length === 0 && <EmptyState title="Sin obligaciones" detail="No hay cuentas para este filtro." />}
-      {loadState === "ready" && <div className="finance-list">
+      {loadState === "ready" && obligations.length > 0 && <ul className="owner-finance-rows owner-obligations-list">
         {obligations.map((obligation) => (
-          <article key={obligation.id} className="finance-card" data-testid="obligation-card">
-            <header><strong>{obligation.title}</strong><StatusPill tone={obligation.status === "SETTLED" ? "positive" : "neutral"}>{obligationStatus[obligation.status] ?? "Estado sin informar"}</StatusPill></header>
-            <Summary items={[{ label: "Tipo", value: obligation.kind === "RECEIVABLE" ? "Por cobrar" : "Por pagar" }, { label: "Contraparte", value: obligation.counterpartyName }, { label: "Vencimiento", value: obligation.dueDate ?? "Sin fecha" }, { label: "Saldo", value: obligation.balanceMinor === null ? "Por confirmar" : formatARS(obligation.balanceMinor) }]} />
-            {can("obligations.manage") && <Button type="button" variant="secondary" onClick={() => setDetailId(obligation.id)}>Ver obligación</Button>}
-            {can("obligations.pay") && ["OPEN", "PARTIAL"].includes(obligation.status) && <div className="finance-form">
-              <label>Dinero confirmado <select value={paymentSources[obligation.id] ?? ""} onChange={(event) => { const id = event.target.value; setPaymentSources((sources) => ({ ...sources, [obligation.id]: id })); dirty(true); }}>
-                <option value="">Elegir operación</option>
-                {money.map((item) => <option key={item.id} value={item.id}>{formatARS(item.availableMinor)} disponible</option>)}
-              </select></label>
-              <button type="button" onClick={() => pay(obligation)}>{obligation.kind === "RECEIVABLE" ? "Aplicar cobro" : "Aplicar pago"}</button>
-            </div>}
-          </article>
+          <li key={obligation.id} data-testid="obligation-card">
+            <div className="owner-finance-row"><span><strong>{obligation.title}</strong>
+              <small>{obligation.counterpartyName} · {obligation.kind === "RECEIVABLE" ? "Por cobrar" : "Por pagar"}{obligation.dueDate ? ` · Vence ${obligation.dueDate}` : ""}</small></span>
+              <span><strong>{obligation.balanceMinor === null ? "Por confirmar" : formatARS(obligation.balanceMinor)}</strong>
+                <StatusPill tone={obligation.status === "SETTLED" ? "positive" : "neutral"}>{obligationStatus[obligation.status] ?? "Estado sin informar"}</StatusPill></span>
+            </div>
+            <div className="owner-obligation-actions">
+              {can("obligations.manage") && <Button type="button" variant="ghost" aria-label={`Ver obligación: ${obligation.title}`} onClick={() => setDetailId(obligation.id)}>Ver detalle <ChevronRight size={16} aria-hidden="true" /></Button>}
+              {can("obligations.pay") && ["OPEN", "PARTIAL"].includes(obligation.status) && <Button type="button" variant="secondary" disabled={uncertain}
+                onClick={() => { setMoney([]); setMoneyState("loading"); setPaymentSource(""); setOperationError(""); setPaymentFor(obligation); }}>
+                {obligation.kind === "RECEIVABLE" ? "Aplicar cobro" : "Aplicar pago"}</Button>}
+            </div>
+          </li>
         ))}
-      </div>}
+      </ul>}
       {detailId && <ObligationDetail id={detailId} onDismiss={() => setDetailId(null)} />}
+      {showCreate && <ModalSurface labelId="create-obligation-title" initialFocus="#create-obligation-title" className="yk-sheet finance-review" onDismiss={closeAction}>
+        <h2 id="create-obligation-title" tabIndex={-1}>Nueva cuenta por pagar</h2>
+        <form className="finance-review" onSubmit={(event) => { event.preventDefault(); void create(); }}>
+          <Field label="Concepto" required maxLength={160} disabled={acting || uncertain} value={title} onChange={(event) => { setTitle(event.target.value); dirty(true); }} />
+          <Field label="Contraparte" required maxLength={160} disabled={acting || uncertain} value={counterparty} onChange={(event) => { setCounterparty(event.target.value); dirty(true); }} />
+          <Field label="Importe en pesos" inputMode="decimal" disabled={acting || uncertain} value={amount} onChange={(event) => { setAmount(event.target.value); dirty(true); }} />
+          {!amount.trim() && <p className="muted">El importe quedará por confirmar.</p>}
+          {operationError && <p className="notice error" role="alert">{operationError}</p>}
+          <div className="form-actions"><Button type="button" variant="secondary" disabled={acting} onClick={closeAction}>Cerrar</Button>
+            <Button type="submit" loading={acting} disabled={uncertain || !title.trim() || !counterparty.trim() || Boolean(amount.trim() && !parseARS(amount))}>Registrar obligación</Button></div>
+        </form>
+      </ModalSurface>}
+      {paymentFor && <ModalSurface labelId="payment-obligation-title" initialFocus="#payment-obligation-title" className="yk-sheet finance-review" onDismiss={closeAction}>
+        <h2 id="payment-obligation-title" tabIndex={-1}>{paymentFor.kind === "RECEIVABLE" ? "Aplicar cobro" : "Aplicar pago"}</h2>
+        <p>{paymentFor.title} · {paymentFor.counterpartyName}</p>
+        {!canReadMoney && <p>Tu función no permite consultar las operaciones de dinero confirmado.</p>}
+        {canReadMoney && moneyState === "loading" && <LoadingState label="Consultando dinero confirmado…" />}
+        {moneyState === "error" && <ErrorState title="Dinero no disponible" message="No pudimos consultar las operaciones confirmadas." onRetry={() => setRetry((value) => value + 1)} />}
+        {moneyState === "ready" && !money.length && <p>No hay operaciones de dinero confirmado con saldo disponible.</p>}
+        {moneyState === "ready" && money.length > 0 && <label className="yk-field">Dinero confirmado
+          <select value={paymentSource} disabled={acting || uncertain} onChange={(event) => { setPaymentSource(event.target.value); dirty(true); }}>
+            <option value="">Elegir operación</option>
+            {money.map((item) => <option key={item.id} value={item.id}>{formatInstant(item.createdAt)} · {formatARS(item.availableMinor)} disponible</option>)}
+          </select>
+        </label>}
+        {source && <Summary items={[{ label: "Importe a aplicar", value: formatARS(Math.min(paymentFor.balanceMinor ?? source.availableMinor, source.availableMinor)) }]} />}
+        {operationError && <p className="notice error" role="alert">{operationError}</p>}
+        <div className="form-actions"><Button type="button" variant="secondary" disabled={acting} onClick={closeAction}>Cerrar</Button>
+          <Button type="button" loading={acting} disabled={!source || uncertain} onClick={() => void pay(paymentFor)}>Confirmar</Button></div>
+      </ModalSurface>}
     </section>
   );
 }

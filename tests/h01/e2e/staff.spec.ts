@@ -27,23 +27,102 @@ test.afterAll(async()=>{
   await db.end();if(admin&&authUserId)await admin.auth.admin.deleteUser(authUserId);
 });
 
-test("login real opens the Owner team surface",async({page})=>{await page.goto("/login");await page.getByLabel("Correo").fill(email);await page.getByLabel("Contraseña").fill(password);await page.getByRole("button",{name:"Ingresar"}).click();await expect(page).toHaveURL(/\/team/);await expect(page.getByRole("heading",{name:"Equipo"})).toBeVisible();await expect(page.getByRole("heading",{name:"Owner H01 Test"})).toBeVisible();await page.screenshot({path:"docs/h01/v1.1/evidence/team-desktop.png",fullPage:true});});
+test("login real abre Resumen y permite abrir el detalle del equipo", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("Correo").fill(email);
+  await page.getByLabel("Contraseña").fill(password);
+  await page.getByRole("button", { name: "Ingresar" }).click();
+  await expect(page).toHaveURL(/\/resumen(?:\?|$)/);
+  await expect(page.getByRole("heading", { name: "Resumen" })).toBeVisible();
+  await page.getByRole("navigation", { name: "Navegación del equipo" }).getByRole("link", { name: "Equipo", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Equipo", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /Owner H01 Test/ }).click();
+  await expect(page.getByRole("heading", { name: "Owner H01 Test" })).toBeVisible();
+});
 
-test("Owner can inspect account and active operational sessions",async({page})=>{await page.goto("/login");await page.getByLabel("Correo").fill(email);await page.getByLabel("Contraseña").fill(password);await page.getByRole("button",{name:"Ingresar"}).click();await page.getByRole("link",{name:"Mi cuenta"}).click();await expect(page.getByRole("heading",{name:"Mi cuenta"})).toBeVisible();await expect(page.getByText(email)).toBeVisible();await page.getByRole("button",{name:"Mis sesiones"}).click();await expect(page.getByText("Esta sesión").first()).toBeVisible();await page.screenshot({path:"docs/h01/v1.1/evidence/account-sessions-desktop.png",fullPage:true});});
+test("Owner can inspect account and active operational sessions", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("Correo").fill(email);
+  await page.getByLabel("Contraseña").fill(password);
+  await page.getByRole("button", { name: "Ingresar" }).click();
+  await page.getByRole("button", { name: /Abrir perfil de Owner/ }).click();
+  await page.getByRole("dialog").getByRole("link", { name: "Mi cuenta" }).click();
+  await expect(page.getByRole("heading", { name: "Mi cuenta" })).toBeVisible();
+  await expect(page.getByText(email)).toBeVisible();
+  await page.getByRole("button", { name: "Mis sesiones" }).click();
+  await expect(page.getByText("Esta sesión").first()).toBeVisible();
+});
 
-test("single-role Owner sees product language and no permanent context root",async({page})=>{await page.goto("/login");await page.getByLabel("Correo").fill(email);await page.getByLabel("Contraseña").fill(password);await page.getByRole("button",{name:"Ingresar"}).click();await expect(page.getByText("Dueño",{exact:true}).first()).toBeVisible();await expect(page.getByRole("link",{name:"Cambiar función"})).toHaveCount(0);await expect(page.getByText("Staff · H01")).toHaveCount(0);});
+test("single-role Owner sees product language and no permanent context root", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("Correo").fill(email);
+  await page.getByLabel("Contraseña").fill(password);
+  await page.getByRole("button", { name: "Ingresar" }).click();
+  await expect(page.getByText("Dueño", { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Cambiar función" })).toHaveCount(0);
+  await expect(page.getByText("Staff · H01")).toHaveCount(0);
+});
 
-test("email change starts empty and rejects the current email client-side",async({page})=>{await page.goto("/login");await page.getByLabel("Correo").fill(email);await page.getByLabel("Contraseña").fill(password);await page.getByRole("button",{name:"Ingresar"}).click();await page.getByRole("link",{name:"Mi cuenta"}).click();await expect(page.getByText(email,{exact:true}).first()).toBeVisible();await page.getByRole("button",{name:"Acceso y seguridad"}).click();const field=page.getByLabel("Nuevo correo");await expect(field).toHaveValue("");await field.fill(email);await expect(page.getByText("debe ser diferente")).toBeVisible();await expect(page.getByRole("button",{name:"Solicitar cambio"})).toBeDisabled();});
+test("email change starts empty and rejects the current email client-side", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("Correo").fill(email);
+  await page.getByLabel("Contraseña").fill(password);
+  await page.getByRole("button", { name: "Ingresar" }).click();
+  await page.getByRole("button", { name: /Abrir perfil de Owner/ }).click();
+  await page.getByRole("dialog").getByRole("link", { name: "Mi cuenta" }).click();
+  await expect(page.getByText(email, { exact: true }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Acceso y seguridad" }).click();
+  const field = page.getByLabel("Nuevo correo");
+  await expect(field).toHaveValue("");
+  await field.fill(email);
+  await expect(page.getByText("debe ser diferente")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Solicitar cambio" })).toBeDisabled();
+});
 
-test("last Owner protections are visible before a destructive request",async({page})=>{await page.goto("/login");await page.getByLabel("Correo").fill(email);await page.getByLabel("Contraseña").fill(password);await page.getByRole("button",{name:"Ingresar"}).click();await expect(page.getByText("Tu acceso se administra desde Mi cuenta")).toBeVisible();await expect(page.getByRole("button",{name:"Suspender"})).toHaveCount(0);await page.getByRole("button",{name:"Editar roles"}).click();await expect(page.getByRole("button",{name:"Dueño",exact:true})).toBeDisabled();await expect(page.getByText("único Dueño válido").first()).toBeVisible();});
+test("last Owner protections are visible before a destructive request", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("Correo").fill(email);
+  await page.getByLabel("Contraseña").fill(password);
+  await page.getByRole("button", { name: "Ingresar" }).click();
+  await expect(page).toHaveURL(/\/resumen(?:\?|$)/);
+  await page.getByRole("navigation", { name: "Navegación del equipo" }).getByRole("link", { name: "Equipo", exact: true }).click();
+  await page.getByRole("button", { name: /Owner H01 Test/ }).click();
+  await expect(page.getByText("Tu acceso se administra desde Mi cuenta")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Suspender" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Editar roles" }).click();
+  await expect(page.getByRole("button", { name: "Dueño", exact: true })).toBeDisabled();
+  await expect(page.getByText("único Dueño válido").first()).toBeVisible();
+});
 
-test("password recovery never discloses account existence",async({page})=>{await page.goto("/recover");await page.getByLabel("Correo").fill("unknown-person@example.test");await page.getByRole("button",{name:"Enviar instrucciones"}).click();await expect(page.getByText("Si el correo corresponde a una cuenta")).toBeVisible();});
+test("password recovery never discloses account existence", async ({ page }) => {
+  await page.goto("/recover");
+  await page.getByLabel("Correo").fill("unknown-account@example.test");
+  await page.getByRole("button", { name: "Enviar instrucciones" }).click();
+  await expect(page.getByText("Si el correo corresponde a una cuenta")).toBeVisible();
+});
 
-test("responsive visual certification uses the real application",async({page})=>{
+test("responsive visual certification uses the real application", async ({ page }, testInfo) => {
   test.setTimeout(90_000);
-  await page.goto("/login");await page.getByLabel("Correo").fill(email);await page.getByLabel("Contraseña").fill(password);await page.getByRole("button",{name:"Ingresar"}).click();await expect(page).toHaveURL(/\/team/);
-  for(const viewport of [{width:1440,height:900},{width:1280,height:800},{width:768,height:1024},{width:390,height:844},{width:320,height:700}]){
-    await page.setViewportSize(viewport);await page.goto("/team");await expect(page.getByRole("heading",{name:"Owner H01 Test"})).toBeVisible();await expect(page.getByText("Dueño",{exact:true}).first()).toBeVisible();await page.screenshot({path:`docs/h01/v1.1/evidence/team-${viewport.width}x${viewport.height}.png`,fullPage:true});
+  await page.goto("/login");
+  await page.getByLabel("Correo").fill(email);
+  await page.getByLabel("Contraseña").fill(password);
+  await page.getByRole("button", { name: "Ingresar" }).click();
+  await expect(page).toHaveURL(/\/resumen(?:\?|$)/);
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 1280, height: 800 }, { width: 768, height: 1024 }, { width: 390, height: 844 }, { width: 320, height: 700 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/team");
+    await page.getByRole("button", { name: /Owner H01 Test/ }).click();
+    await expect(page.getByRole("heading", { name: "Owner H01 Test" })).toBeVisible();
+    await expect(page.getByText("Dueño", { exact: true }).first()).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath(`team-${viewport.width}x${viewport.height}.png`), fullPage: true });
   }
-  await page.setViewportSize({width:390,height:844});await page.goto("/account");await expect(page.getByText(email)).toBeVisible();await page.getByRole("button",{name:"Acceso y seguridad"}).click();await expect(page.getByText(email)).toBeVisible();await page.screenshot({path:"docs/h01/v1.1/evidence/account-security-390x844.png",fullPage:true});await page.getByRole("button",{name:"Mis sesiones"}).click();await expect(page.getByText("Esta sesión")).toBeVisible();await page.screenshot({path:"docs/h01/v1.1/evidence/account-sessions-390x844.png",fullPage:true});
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/account");
+  await expect(page.getByText(email)).toBeVisible();
+  await page.getByRole("button", { name: "Acceso y seguridad" }).click();
+  await expect(page.getByText(email)).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("account-security-390x844.png"), fullPage: true });
+  await page.getByRole("button", { name: "Mis sesiones" }).click();
+  await expect(page.getByText("Esta sesión")).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("account-sessions-390x844.png"), fullPage: true });
 });

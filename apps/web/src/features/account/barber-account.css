@@ -1,0 +1,5 @@
+.barber-account-identity{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:0 0 14px;margin:0 0 16px;border-bottom:1px solid var(--line)}
+.barber-account-avatar{height:48px;width:48px;display:grid;place-items:center;border-radius:50%;background:var(--surface-selected);color:var(--accent-text);font-weight:700;flex:none}
+.barber-account-identity>div{min-width:0;flex:1}
+.barber-account-identity h2,.barber-account-identity p{margin:0;overflow-wrap:anywhere}
+.barber-account-identity h2{font-size:18px}.barber-account-identity p{color:var(--muted);font-size:13px;margin-top:3px}

@@ -26,11 +26,7 @@ export function BottomNavigation({ items, active, label, restoreHref }: {
       style={{ "--nav-count": items.length, "--nav-index": Math.max(index, 0) } as CSSProperties}>
       <div className="bottom-navigation-track">
         <span className="bottom-navigation-indicator" data-visible={index >= 0} aria-hidden="true" />
-        <span className="bottom-navigation-color-layer" data-visible={index >= 0} aria-hidden="true"
-          style={{
-            "--clip-start": `calc(${(100 / items.length) * Math.max(index, 0)}% + var(--nav-drag, 0px))`,
-            "--clip-end": `calc(${100 - (100 / items.length) * (Math.max(index, 0) + 1)}% - var(--nav-drag, 0px))`,
-          } as CSSProperties}>
+        <span className="bottom-navigation-color-layer" data-visible={index >= 0} aria-hidden="true">
           {items.map((item) => (
             <span key={`tint-${item.label}`} className={item.action ? "bottom-navigation-color-cell bottom-navigation-color-action" : "bottom-navigation-color-cell"}>
               {item.icon}<span>{item.label}</span>

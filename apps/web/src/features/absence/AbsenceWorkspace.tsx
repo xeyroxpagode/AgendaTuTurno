@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button, DatePicker, EmptyState, EntitySelector, StatusPill } from "@youngkingz/ui";
 import { ApiError, api } from "@/lib/api/client";
+import { useStaffAccess } from "@/components/AppShell";
+import { BarberAbsences } from "./BarberAbsences";
 import {
   approveAbsence, applyAbsence, getAbsence, listAbsenceConflicts, listAbsenceProfessionals,
   listAbsences, rejectAbsence, requestAbsence, syncAbsenceConflicts, withdrawAbsence,
@@ -44,6 +46,11 @@ const clockToMinute = (value: string) => {
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
 
 export function AbsenceWorkspace() {
+  const role = useStaffAccess()?.context.role;
+  return role === "BARBER" ? <BarberAbsences /> : <TeamAbsences />;
+}
+
+function TeamAbsences() {
   const [capabilities, setCapabilities] = useState<string[]>([]);
   const [role, setRole] = useState("");
   const [staffMemberId, setStaffMemberId] = useState("");

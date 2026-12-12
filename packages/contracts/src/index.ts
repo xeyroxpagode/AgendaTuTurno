@@ -21,7 +21,7 @@ export * from "@youngkingz/contracts/courses";
 export * from "@youngkingz/contracts/economy";
 export * from "@youngkingz/contracts/reporting";
 
-export const roles = ["OWNER", "RECEPTIONIST", "BARBER", "CLIENT"] as const;
+export const roles = ["OWNER", "RECEPTIONIST", "BARBER"] as const;
 export const roleSchema = z.enum(roles);
 export type RoleCode = z.infer<typeof roleSchema>;
 
@@ -98,7 +98,6 @@ export const capabilities = [
   // `inventory.operate` NO se concede: H04 usa autoridad específica ORDER.
   "orders.read", "orders.create", "orders.confirm", "orders.reject",
   "orders.prepare", "orders.ready", "orders.cancel", "orders.deliver",
-  "orders.self.read",
   "orders.cancel_confirmed", "orders.exception.resolve", "orders.credential.reissue",
   // ─────────────────────────────────────────────────────────────────────────
   // H07 · CAP-07-01..05 · Cursos (DISCOVERY_ONLY para el cliente).
@@ -158,8 +157,7 @@ export const delegableCapabilities: readonly Capability[] = [
 export const grantableCapabilitiesByRole: Readonly<Record<RoleCode, readonly Capability[]>> = {
   OWNER: delegableCapabilities,
   RECEPTIONIST: delegableCapabilities,
-  BARBER: [],
-  CLIENT: []
+  BARBER: []
 };
 
 /**
@@ -307,9 +305,5 @@ export const roleCapabilities: Readonly<Record<RoleCode, readonly Capability[]>>
     // CL-13 · lectura propia de economía. NO otorga acceso a otros
     // profesionales ni a la economía global: el alcance se restringe en
     // servidor a actor.staffMemberId y se revalida antes del commit.
-    "economy.self.read"],
-  // CLIENT · identidad de cliente autenticado: reserva, consulta y gestión
-  // personal. No opera sobre el Business; su alcance se resuelve en servidor
-  // sobre su propia identidad de cliente (person_id / account_id de client-auth).
-  CLIENT: ["iam.self.read", "iam.self.update", "iam.sessions.read", "iam.sessions.terminate", "catalog.read", "courses.read", "bookings.self.read", "bookings.create", "orders.create", "orders.self.read"]
+    "economy.self.read"]
 };

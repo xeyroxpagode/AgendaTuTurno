@@ -1,6 +1,6 @@
 {
   "project": "AgendaTuTurno",
-  "root": "C:\\Users\\thega\\Desktop\\YoungKingZ-H09-Implementation",
+  "root": "C:\\Users\\thega\\Desktop\\YoungKingZ-Cloud-Free-Deployment",
   "initializedAt": "2026-12-03",
   "system": "PAW + PCS",
   "decisions": [
@@ -24,6 +24,20 @@
       "status": "aprobada",
       "authority": "Actor A — solo instrucciones explícitas; propuestas técnicas diferenciadas",
       "path": "REC-D002-feedback-binding.md"
+    },
+    {
+      "id": "H010-V4-001",
+      "title": "Continuación definitiva sobre el worktree recuperado de Codex",
+      "status": "aprobada",
+      "authority": "Actor A — H010 MASTER EXECUTION ORDER V4",
+      "path": "H010-V4-001-definitive-continuation.md"
+    },
+    {
+      "id": "H010-V4-002",
+      "title": "Contraste AA del indicador segmentado mediante token brand-fill",
+      "status": "aprobada",
+      "authority": "Actor A — H010 V4; ejecución local del contrato de accesibilidad y fidelidad visual",
+      "path": "H010-V4-002-segmented-contrast-token.md"
     }
   ]
 }

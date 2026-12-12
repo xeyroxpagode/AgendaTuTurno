@@ -1,289 +1,228 @@
 "use client";
 
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { ChevronRight, X } from "lucide-react";
+import { Button, EntityRow, ErrorState, Field } from "@youngkingz/ui";
+import { ModalSurface } from "@youngkingz/ui/interaction";
+import { useStaffAccess } from "@/components/AppShell";
+import { api } from "@/lib/api/client";
+import { financeApi } from "@/features/finance/api";
+import { useDurableOperation } from "@/features/finance/useDurableOperation";
+import { OrderPrimaryAction } from "./OrderPrimaryAction";
+import { formatARS, orderStatusLabels, ordersApi, type OrderStatus, type OrderView } from "./api";
 import "./orders.css";
 
-import { useCallback, useEffect, useState } from "react";
-import { api } from "@/lib/api/client";
-import { formatARS, ordersApi, type OrderStatus, type OrderView } from "./api";
-import { ModalSurface } from "@youngkingz/ui/interaction";
-import { Button, Field } from "@youngkingz/ui";
-import { OrderPrimaryAction } from "./OrderPrimaryAction";
-import { X } from "lucide-react";
-
-type Context = { businessId: string; role: string; capabilities: string[] };
-
-const statics: OrderStatus[] = ["REQUESTED", "CONFIRMED", "PREPARING", "READY", "DELIVERED", "REJECTED", "CANCELLED"];
-const statusLabel: Record<OrderStatus, string> = {
-  REQUESTED: "Solicitado", CONFIRMED: "Confirmado", PREPARING: "En preparación",
-  READY: "Listo para retiro", DELIVERED: "Entregado", REJECTED: "Rechazado", CANCELLED: "Cancelado"
+type Task = "ready" | "deliver" | "cancel" | "reject";
+type Action = Task | "confirm" | "prepare";
+type CashSession = Awaited<ReturnType<typeof financeApi.cashSessions>>[number];
+type Observer = { action: string; occurredAt: string; resourceId: string | null };
+const mayCancel: OrderStatus[] = ["REQUESTED", "CONFIRMED", "PREPARING", "READY"];
+const done: OrderStatus[] = ["DELIVERED", "REJECTED", "CANCELLED"];
+const primary: Partial<Record<OrderStatus, Action>> = { REQUESTED: "confirm", CONFIRMED: "prepare", PREPARING: "ready", READY: "deliver" };
+const auditLabels: Record<string, string> = {
+  "order.requested": "Solicitud recibida", "order.confirmed": "Pedido confirmado",
+  "order.preparing": "Preparación iniciada", "order.ready": "Listo para retiro",
+  "order.delivered": "Retiro registrado", "order.delivered_to_third_party": "Retiro por un tercero",
+  "order.cancelled": "Pedido cancelado", "order.rejected": "Solicitud rechazada",
+  "order.pickup_prepared": "Retiro iniciado", "order.incident.money_unknown": "Cobro por verificar",
 };
+const timestamp = (value: string) => new Date(value).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" });
 
-function DeliverDialog({ open, onClose, onConfirm, _order, busy }: {
-  open: boolean; onClose: () => void; onConfirm: (data: { receiver: string; cashSessionId: string }) => void; _order: OrderView | null; busy: boolean;
-}) {
-  const [receiver, setReceiver] = useState("");
-  const [cashSessionId, setCashSessionId] = useState("");
-  return open && <ModalSurface labelId="ord-deliver-title" initialFocus="#ord-deliver-receiver" className="ord-deliver-dialog yk-sheet" onDismiss={onClose}>
-    <header><h2 id="ord-deliver-title" tabIndex={-1}>Registrar retiro</h2><button type="button" className="store-icon" aria-label="Cerrar" onClick={onClose}><X size={20} /></button></header>
-    <div className="ord-deliver-form">
-      <Field label="Nombre de quien retira" id="ord-deliver-receiver" required>
-        <input autoFocus value={receiver} onChange={(e) => setReceiver(e.target.value)} />
-      </Field>
-      <Field label="ID de la sesión de caja abierta" id="ord-deliver-cash" required>
-        <input value={cashSessionId} onChange={(e) => setCashSessionId(e.target.value)} />
-      </Field>
-      <div className="ord-deliver-actions">
-        <Button variant="ghost" onClick={onClose}>Cancelar</Button>
-        <Button onClick={() => {
-          if (!receiver.trim() || !cashSessionId.trim()) return;
-          onConfirm({ receiver: receiver.trim(), cashSessionId: cashSessionId.trim() });
-        }} disabled={busy}>Registrar retiro</Button>
-      </div>
-    </div>
+function OrderTask({title, close, children}: {title: string; close: () => void; children: ReactNode}) {
+  return <ModalSurface labelId="order-task-title" initialFocus="#order-task-title" className="ord-deliver-dialog yk-sheet" onDismiss={close}>
+    <header><h2 id="order-task-title" tabIndex={-1}>{title}</h2><button type="button" className="store-icon" aria-label="Cerrar" onClick={close}><X size={20} aria-hidden="true" /></button></header>
+    {children}
   </ModalSurface>;
 }
 
-function ReasonDialog({ open, onClose, onConfirm, title, _order, _busy }: {
-  open: boolean; onClose: () => void; onConfirm: (reason: string) => void; title: string; _order: OrderView | null; _busy: boolean;
-}) {
+function DeliverForm({order, onConfirm}: {order: OrderView; onConfirm: (body: object) => void}) {
+  const [name, setName] = useState("");
+  const [receiver, setReceiver] = useState<"CUSTOMER" | "THIRD_PARTY">("CUSTOMER");
+  const [verification, setVerification] = useState<"DOCUMENT" | "STAFF_VERIFIED" | "">("");
+  const [cashId, setCashId] = useState("");
+  const [received, setReceived] = useState(false);
+  const [sessions, setSessions] = useState<CashSession[]>();
+  const [error, setError] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const total = order.totalConfirmedMinor ?? order.totalRequestedMinor;
+
+  useEffect(() => {
+    let current = true;
+    void financeApi.cashSessions({ status: "OPEN", limit: 100 }).then((items) => {
+      if (!current) return;
+      setSessions(items);
+      if (items.length === 1) setCashId(items[0]!.cashSessionId);
+    }, () => { if (current) setError(true); });
+    return () => { current = false; };
+  }, [retry]);
+
+  return <form className="ord-task-content" onSubmit={(event) => {
+    event.preventDefault();
+    if (!name.trim() || !verification || !received || !sessions?.some((session) => session.cashSessionId === cashId)) return;
+    onConfirm({ receiver: { kind: receiver, name: name.trim(), verificationMethod: verification },
+      components: [{ method: "CASH", amountMinor: total, outcome: "CONFIRMED" }], cashSessionId: cashId });
+  }}>
+    <Field label="Nombre de quien retira" value={name} onChange={(event) => setName(event.target.value)} required maxLength={120} />
+    <Field label="Quién retira"><select value={receiver} onChange={(event) => setReceiver(event.target.value as typeof receiver)}><option value="CUSTOMER">Quien hizo el pedido</option><option value="THIRD_PARTY">Otra persona autorizada</option></select></Field>
+    <Field label="Cómo verificaste el retiro"><select required value={verification} onChange={(event) => setVerification(event.target.value as typeof verification)}><option value="">Elegir verificación</option><option value="DOCUMENT">Documento verificado</option><option value="STAFF_VERIFIED">Identidad verificada por recepción</option></select></Field>
+    {!sessions && !error && <p role="status">Consultando cajas abiertas…</p>}
+    {error && <ErrorState title="Cajas sin cargar" message="No pudimos comprobar las cajas abiertas." onRetry={() => {setError(false);setRetry((value) => value + 1);}} />}
+    {sessions?.length === 0 && <p role="status">Abrí una caja antes de registrar este retiro en efectivo. <Link href="/caja">Ir a Caja</Link></p>}
+    {Boolean(sessions?.length) && <Field label="Caja abierta"><select value={cashId} onChange={(event) => setCashId(event.target.value)} required><option value="">Elegir caja</option>{sessions?.map((item) => <option key={item.cashSessionId} value={item.cashSessionId}>{item.cashboxName} · {timestamp(item.openedAt)}</option>)}</select></Field>}
+    <label className="ord-check"><input type="checkbox" checked={received} onChange={(event) => setReceived(event.target.checked)} />Recibí {formatARS(total)} en efectivo</label>
+    <Button type="submit" disabled={!name.trim() || !cashId || !verification || !received}>Confirmar retiro</Button>
+  </form>;
+}
+
+function ReadyForm({order, onConfirm}: {order: OrderView; onConfirm: (body: object) => void}) {
+  const [checked, setChecked] = useState<string[]>([]);
+  const lines = order.lines.map((line) => ({ sku: line.sku, quantity: line.confirmedQuantity ?? line.quantity }));
+  return <form className="ord-task-content" onSubmit={(event) => {
+    event.preventDefault();
+    if (lines.length && checked.length === lines.length) onConfirm({ verifiedLines: lines });
+  }}>
+    <fieldset className="ord-verified-lines"><legend>Artículos preparados</legend>
+      {order.lines.map((line) => <label className="ord-check" key={line.id}><input type="checkbox" checked={checked.includes(line.id)}
+        onChange={(event) => setChecked(event.target.checked ? [...checked, line.id] : checked.filter((id) => id !== line.id))} />{line.confirmedQuantity ?? line.quantity} × {line.name}</label>)}
+    </fieldset>
+    <Button type="submit" disabled={!lines.length || checked.length !== lines.length}>Confirmar preparación</Button>
+  </form>;
+}
+
+function ReasonForm({onConfirm}: {onConfirm: (body: object) => void}) {
   const [reason, setReason] = useState("");
-  return open && <ModalSurface labelId="ord-reason-title" initialFocus="#ord-reason-input" className="ord-reason-dialog yk-sheet" onDismiss={onClose}>
-    <header><h2 id="ord-reason-title" tabIndex={-1}>{title}</h2><button type="button" className="store-icon" aria-label="Cerrar" onClick={onClose}><X size={20} /></button></header>
-    <div className="ord-reason-form">
-      <Field label="Motivo" id="ord-reason-input" required>
-        <textarea autoFocus rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
-      </Field>
-      <div className="ord-reason-actions">
-        <Button variant="ghost" onClick={onClose}>Cancelar</Button>
-        <Button onClick={() => {
-          if (!reason.trim()) return;
-          onConfirm(reason.trim());
-        }}>Confirmar</Button>
-      </div>
-    </div>
-  </ModalSurface>;
+  return <form className="ord-task-content" onSubmit={(event) => {event.preventDefault(); if (reason.trim().length >= 3) onConfirm({reason: reason.trim()});}}>
+    <Field label="Motivo"><textarea rows={3} minLength={3} maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} required /></Field>
+    <Button type="submit" disabled={reason.trim().length < 3}>Confirmar</Button>
+  </form>;
 }
 
-/**
- * T065–T069 · Recorridos de Recepción y Owner, anclados bajo Inventario
- * (T064): bandeja con filtros, detalle, preparación/registro de retiro y
- * supervisión. Sin sexta pestaña y sin exponer capacidades H05.
- */
 export function OrdersWorkspace() {
-  const [context, setContext] = useState<Context | null>(null);
+  const context = useStaffAccess()?.context;
+  const capabilities = context?.capabilities ?? [];
+  const deliveryAllowed = capabilities.includes("orders.deliver") && capabilities.includes("checkout.create");
   const [items, setItems] = useState<OrderView[]>([]);
-  const [status, setStatus] = useState<string>("ALL");
+  const [status, setStatus] = useState("ALL");
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [selected, setSelected] = useState<OrderView | null>(null);
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [audit, setAudit] = useState<Array<{ action: string; outcome: string; occurredAt: string; resourceId: string | null; changes: unknown }>>([]);
-  const [deliverOpen, setDeliverOpen] = useState(false);
-  const [cancelOpen, setCancelOpen] = useState(false);
-  const [rejectOpen, setRejectOpen] = useState(false);
-  const busyState = busy || deliverOpen || cancelOpen || rejectOpen;
+  const [audit, setAudit] = useState<Observer[]>();
+  const [task, setTask] = useState<Task | null>(null);
+  const operation = useDurableOperation<object>([context?.businessId, context?.roleAssignmentId, "staff-orders"].join(":"));
 
-  const load = useCallback(async (filter: string) => {
+  const load = useCallback(async (filter: string, cursor?: string, signal?: AbortSignal) => {
     setLoading(true);
+    setError("");
     try {
-      const [ctx, list] = await Promise.all([
-        api<Context>("/v1/iam/context"),
-        ordersApi.list({ status: filter })
-      ]);
-      setContext(ctx);
-      setItems(list.data.items);
-      setSelected((old) => old ? list.data.items.find((item) => item.id === old.id) ?? null : null);
-      setError("");
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "No pudimos cargar los pedidos.");
+      const { data } = await ordersApi.list({status: filter, cursor}, signal);
+      if (signal?.aborted) return;
+      setItems((previous) => cursor ? [...previous, ...data.items.filter((item) => !previous.some((entry) => entry.id === item.id))] : data.items);
+      setNextCursor(data.nextCursor);
+    } catch {
+      if (!signal?.aborted) setError("No pudimos consultar la bandeja de pedidos.");
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, []);
 
-  useEffect(() => { void load(status); }, [load, status]);
+  useEffect(() => {
+    const controller = new AbortController();
+    void load(status, undefined, controller.signal);
+    return () => controller.abort();
+  }, [load, status]);
 
-  async function completeDeliver(data: { receiver: string; cashSessionId: string }) {
-    if (!selected) return;
-    setDeliverOpen(false);
-    setBusy(true);
-    setNotice("");
+  async function finish(orderId: string, result: object | undefined) {
+    if (!result) return;
+    setNotice("Operación registrada.");
     try {
-      const total = selected.totalConfirmedMinor ?? selected.totalRequestedMinor;
-      await ordersApi.deliver(selected.id, {
-        expectedRevision: selected.revision,
-        receiver: { kind: "CUSTOMER", name: data.receiver, verificationMethod: "DOCUMENT" },
-        components: [{ method: "CASH", amountMinor: total, outcome: "CONFIRMED" }],
-        cashSessionId: data.cashSessionId
-      });
-      setNotice("Retiro registrado.");
+      const { data } = await ordersApi.detail(orderId);
+      setSelected(data);
       await load(status);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "No se pudo completar el retiro.");
-    } finally {
-      setBusy(false);
-    }
+    } catch { setError("El cambio se registró. Actualizá la bandeja para ver el estado del pedido."); }
   }
 
-  async function completeReason(action: "cancel" | "reject", reason: string) {
-    if (!selected) return;
-    setCancelOpen(false);
-    setRejectOpen(false);
-    setBusy(true);
+  function pendingOrderId() { return operation.request?.path.split("/")[3]; }
+
+  async function submit(action: Action, extra: object = {}) {
+    if (!selected || operation.locked) return;
+    setTask(null);
     setNotice("");
-    try {
-      if (action === "cancel") await ordersApi.cancel(selected.id, selected.revision, reason);
-      if (action === "reject") await ordersApi.reject(selected.id, selected.revision, reason);
-      setNotice("Operación registrada.");
-      await load(status);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "No se pudo completar la operación.");
-    } finally {
-      setBusy(false);
-    }
+    await finish(selected.id, await operation.run({
+      path: `/v1/orders/${selected.id}/${action}`, method: "POST",
+      body: { expectedRevision: selected.revision, ...extra },
+    }));
   }
 
-  function act(action: "confirm" | "prepare" | "ready" | "deliver" | "cancel" | "reject") {
-    if (!selected) return;
-    setBusy(true);
-    setNotice("");
-    try {
-      if (action === "confirm") {
-        ordersApi.confirm(selected.id, selected.revision).then(() => {
-          setNotice("Pedido confirmado.");
-          return load(status);
-        }).catch((cause) => setError(cause instanceof Error ? cause.message : "No se pudo confirmar el pedido.")).finally(() => setBusy(false));
-      } else if (action === "prepare") {
-        ordersApi.prepare(selected.id, selected.revision).then(() => {
-          setNotice("Preparación iniciada.");
-          return load(status);
-        }).catch((cause) => setError(cause instanceof Error ? cause.message : "No se pudo iniciar la preparación.")).finally(() => setBusy(false));
-      } else if (action === "ready") {
-        ordersApi.ready(selected.id, selected.revision, selected.lines.map((line) => ({
-          sku: line.sku, quantity: line.confirmedQuantity ?? line.quantity
-        }))).then(() => {
-          setNotice("Listo para retiro.");
-          return load(status);
-        }).catch((cause) => setError(cause instanceof Error ? cause.message : "No se pudo marcar como listo.")).finally(() => setBusy(false));
-      } else if (action === "deliver") {
-        setDeliverOpen(true);
-        setBusy(false);
-      } else if (action === "cancel") {
-        setCancelOpen(true);
-        setBusy(false);
-      } else if (action === "reject") {
-        setRejectOpen(true);
-        setBusy(false);
-      }
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "No se pudo completar la operación.");
-      setBusy(false);
-    }
-  }
-
-  function primaryAction() {
-    if (!selected) return;
-    const map: Partial<Record<OrderStatus, () => void>> = {
-      REQUESTED: () => void act("confirm"),
-      CONFIRMED: () => void act("prepare"),
-      PREPARING: () => void act("ready"),
-      READY: () => void act("deliver")
-    };
-    (map[selected.status] ?? (() => void load(status)))();
+  async function resolvePending(replay: boolean) {
+    const id = pendingOrderId();
+    if (id) await finish(id, await (replay ? operation.replay() : operation.recover()));
   }
 
   async function showHistory() {
     if (!selected) return;
     try {
-      const all = await api<Array<{ action: string; outcome: string; occurredAt: string; resourceId: string | null; changes: unknown }>>(
-        "/v1/audit?limit=100"
-      );
-      // `resourceId` es el PRODUCT_ORDER id; `changes` no lo repite en todos
-      // los eventos (G01: defecto detectado en QA de navegador).
+      const all = await api<Observer[]>("/v1/audit?limit=100");
       setAudit(all.filter((event) => event.resourceId === selected.id));
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "No pudimos leer la auditoría.");
-    }
+    } catch { setError("No pudimos leer el historial del pedido."); }
   }
 
-  return (
-    <section className="ord-workspace" aria-label="Pedidos de productos">
-      <header className="ord-header">
-        <h2>Pedidos de productos</h2>
-        <label className="ord-filter">
-          <span className="sr-only">Filtrar por estado</span>
-          <select value={status} onChange={(event) => setStatus(event.target.value)}>
-            <option value="ALL">Todos los estados</option>
-            {statics.map((value) => <option key={value} value={value}>{statusLabel[value]}</option>)}
-          </select>
-        </label>
-      </header>
+  function act(action: Action) {
+    if (action === "confirm" || action === "prepare") void submit(action);
+    else setTask(action);
+  }
 
-      {error && <div className="ord-banner" role="alert">{error}</div>}
-      {notice && <div className="ord-banner ord-ok" role="status">{notice}</div>}
-      {loading && <p role="status">Cargando pedidos…</p>}
+  const canAudit = capabilities.includes("audit.read");
+  const action = selected ? primary[selected.status] : undefined;
+  const statusLabels = Object.entries(orderStatusLabels);
 
-      <div className="ord-grid">
-        <div className="ord-list" role="list">
-          {items.map((order) => (
-            <button key={order.id} role="listitem" className={`ord-row ${selected?.id === order.id ? "is-active" : ""}`}
-              onClick={() => { setSelected(order); setAudit([]); }}>
-              <strong>{order.lines[0]?.name ?? "Pedido"}</strong>
-              <small>#{order.id.slice(0, 8)} · {order.lines.length} línea(s)</small>
-              <span className={`ord-badge ord-${order.status.toLowerCase()}`}>{statusLabel[order.status]}</span>
-              <small className="ord-amount">{formatARS(order.totalConfirmedMinor ?? order.totalRequestedMinor)}</small>
-            </button>
-          ))}
-          {!loading && !items.length && <p className="ord-muted" role="status">No hay pedidos con este filtro.</p>}
+  return <section className="ord-workspace" aria-label="Pedidos de productos">
+    <header className="ord-header"><h2>Pedidos de productos</h2>
+      <Field label="Estado"><select disabled={operation.locked} value={status} onChange={(event) => {setStatus(event.target.value);setSelected(null);setAudit(undefined);}}>
+        <option value="ALL">Todos los estados</option>{statusLabels.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select></Field>
+    </header>
+    {error && <ErrorState title="Pedidos" message={error} onRetry={() => void load(status)} />}
+    {notice && <div className="ord-banner ord-ok" role="status">{notice}</div>}
+    {operation.error && <p className="ord-banner" role="alert">{operation.error}</p>}
+    {operation.state === "unknown" && <Button onClick={() => void resolvePending(false)}>Consultar intento pendiente</Button>}
+    {operation.state === "not-received" && <Button onClick={() => void resolvePending(true)}>Reenviar el mismo intento</Button>}
+    {loading && <p role="status">Cargando pedidos…</p>}
+    <div className="ord-grid">
+      <section className="ord-list" aria-label="Bandeja de pedidos">
+        {items.map((order) => <EntityRow key={order.id} className={`ord-row ${selected?.id===order.id ? "is-active" : ""}`}
+          label={order.lines[0]?.name ?? "Pedido"} subtitle={[`#${order.id.slice(0,8)}`, order.lines[0]?.sku, timestamp(order.createdAt)].filter(Boolean).join(" · ")}
+          onSelect={() => {setSelected(order);setAudit(undefined);setNotice("");}} trailing={<><span className={`ord-badge ord-${order.status.toLowerCase()}`}>{orderStatusLabels[order.status]}</span><ChevronRight size={16} aria-hidden="true" /></>} />)}
+        {!loading && !items.length && <p className="ord-muted" role="status">No hay pedidos con este filtro.</p>}
+        {nextCursor && <Button variant="ghost" loading={loading} onClick={() => void load(status,nextCursor)}>Ver más pedidos</Button>}
+      </section>
+      {selected && <article className="ord-detail" aria-label="Detalle del pedido">
+        <header><h3>Pedido #{selected.id.slice(0,8)}</h3><span className={`ord-badge ord-${selected.status.toLowerCase()}`}>{orderStatusLabels[selected.status]}</span></header>
+        <p className="ord-meta">{selected.customerKind === "CLIENT" ? "Cliente registrado" : "Invitado"} · {timestamp(selected.createdAt)}</p>
+        <ul className="ord-lines">{selected.lines.map((line) => <li key={line.id}>
+          <span>{line.name} <small>{line.sku}</small></span><span>{line.confirmedQuantity ?? line.quantity} u.</span>
+          <span className="ord-amount">{formatARS(line.confirmedPriceMinor ?? line.unitPriceMinor)}</span>
+        </li>)}</ul>
+        <p className="ord-total">Total <strong>{formatARS(selected.totalConfirmedMinor ?? selected.totalRequestedMinor)}</strong></p>
+        {action && (action !== "deliver" || deliveryAllowed) && <OrderPrimaryAction status={selected.status} role={context?.role}
+          capabilities={capabilities} busy={operation.locked} onAction={() => act(action)} />}
+        {done.includes(selected.status) && <p className="ord-meta">{selected.rejectionReason || selected.cancellationReason || (selected.status === "DELIVERED" ? "Retiro registrado." : orderStatusLabels[selected.status])}</p>}
+        <div className="ord-secondary">
+          {capabilities.includes("orders.cancel") && mayCancel.includes(selected.status) && <Button variant="secondary" disabled={operation.locked} onClick={() => act("cancel")}>Cancelar pedido</Button>}
+          {capabilities.includes("orders.reject") && selected.status === "REQUESTED" && <Button variant="secondary" disabled={operation.locked} onClick={() => act("reject")}>Rechazar</Button>}
+          {canAudit && <Button variant="ghost" onClick={() => void showHistory()}>Historial e incidencias</Button>}
         </div>
-
-        {selected && (
-          <article className="ord-detail" aria-label="Detalle del pedido">
-            <header>
-              <h3>Pedido #{selected.id.slice(0, 8)}</h3>
-              <span className={`ord-badge ord-${selected.status.toLowerCase()}`}>{statusLabel[selected.status]}</span>
-            </header>
-            <ul className="ord-lines">
-              {selected.lines.map((line) => (
-                <li key={line.id}>
-                  <span>{line.name} <small>{line.sku}</small></span>
-                  <span>{line.confirmedQuantity ?? line.quantity} u.</span>
-                  <span className="ord-amount">{formatARS(line.confirmedPriceMinor ?? line.unitPriceMinor)}</span>
-                </li>
-              ))}
-            </ul>
-            <p className="ord-total">Total <strong>{formatARS(selected.totalConfirmedMinor ?? selected.totalRequestedMinor)}</strong></p>
-            <p className="ord-meta">Revisión {selected.revision} · {new Date(selected.createdAt).toLocaleString("es-AR")}</p>
-            <OrderPrimaryAction
-              status={selected.status}
-              role={context?.role}
-              capabilities={context?.capabilities}
-              busy={busyState}
-              onAction={primaryAction}
-            />
-            <div className="ord-secondary">
-              {context?.capabilities.includes("orders.cancel") && !["DELIVERED", "CANCELLED"].includes(selected.status) &&
-                <button className="button" disabled={busyState} onClick={() => void act("cancel")}>Cancelar</button>}
-              {context?.capabilities.includes("orders.reject") && selected.status === "REQUESTED" &&
-                <button className="button" disabled={busyState} onClick={() => void act("reject")}>Rechazar</button>}
-              <button className="button" onClick={() => void showHistory()}>Historial y incidencias</button>
-            </div>
-            {audit.length > 0 && (
-              <div className="ord-audit" aria-live="polite">
-                <h4>Historial</h4>
-                {audit.map((event, index) => (
-                  <p key={`${event.action}-${index}`}><strong>{event.action}</strong> · {event.outcome} · {new Date(event.occurredAt).toLocaleString("es-AR")}</p>
-                ))}
-              </div>
-            )}
-          </article>
-        )}
-      </div>
-
-      {deliverOpen && <DeliverDialog open={deliverOpen} onClose={() => setDeliverOpen(false)} onConfirm={completeDeliver} _order={selected} busy={busyState} />}
-      {cancelOpen && <ReasonDialog open={cancelOpen} onClose={() => setCancelOpen(false)} onConfirm={(r) => completeReason("cancel", r)} title="Cancelar pedido" _order={selected} _busy={busyState} />}
-      {rejectOpen && <ReasonDialog open={rejectOpen} onClose={() => setRejectOpen(false)} onConfirm={(r) => completeReason("reject", r)} title="Rechazar pedido" _order={selected} _busy={busyState} />}
-    </section>
-  );
+        {audit && <section className="ord-audit" aria-live="polite"><h4>Historial</h4>{audit.length
+          ? <ul>{audit.map((entry,index) => <li key={index}>{auditLabels[entry.action] ?? "Actualización del pedido"} · {timestamp(entry.occurredAt)}</li>)}</ul>
+          : <p>Sin movimientos en el registro consultado.</p>}</section>}
+      </article>}
+    </div>
+    {task && selected && <OrderTask title={{ready:"Verificar preparación",deliver:"Registrar retiro",cancel:"Cancelar pedido",reject:"Rechazar pedido"}[task]} close={() => setTask(null)}>
+      {task === "ready" ? <ReadyForm order={selected} onConfirm={(body) => void submit(task,body)} />
+        : task === "deliver" ? <DeliverForm order={selected} onConfirm={(body) => void submit(task,body)} />
+        : <ReasonForm onConfirm={(body) => void submit(task,body)} />}
+    </OrderTask>}
+  </section>;
 }

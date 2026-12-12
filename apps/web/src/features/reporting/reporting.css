@@ -65,21 +65,19 @@
 .c02-summary-body{display:grid;gap:var(--space-3);min-width:0}
 .c02-summary-details>summary{min-height:var(--touch);color:var(--muted);cursor:pointer}
 .c02-summary-details .report-details{margin:0}
-.c02-turn-hero{display:flex;align-items:baseline;gap:var(--space-2)}
-.c02-turn-hero strong{font-size:clamp(2rem,6vw,3rem);line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
-.c02-turn-hero span{color:var(--muted)}
+.c02-turn-progress-copy{display:flex;align-items:baseline;gap:var(--space-2)}
+.c02-turn-progress-copy strong{font-size:clamp(2rem,6vw,3rem);line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.c02-turn-progress-copy span{color:var(--muted)}
 .c02-turn-progress{height:4px;border-radius:999px;background:var(--raised);overflow:hidden}
 .c02-turn-progress>span{display:block;height:100%;background:var(--brand);transition:width var(--duration-spatial) var(--ease)}
 .c02-turn-list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
-.c02-turn-list a{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:var(--space-2);min-height:48px;border-bottom:1px solid var(--line)}
+.c02-turn-list li > :is(a, div){display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:var(--space-2);min-height:48px;border-bottom:1px solid var(--line)}
+.c02-turn-list time{font-size:.8rem;color:var(--muted)}
 .c02-turn-list strong{font-variant-numeric:tabular-nums}
 .c02-turn-list svg{color:var(--muted)}
 .c02-summary .report-cause{border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;padding:var(--space-3) 0}
 .c02-summary .report-cause:last-child{border-bottom:0}
 .c02-summary-attention-region>.yk-segmented-control{margin-bottom:var(--space-3)}
-.c02-activity{padding:var(--space-4);border:1px solid var(--line);border-radius:var(--radius-md);background:var(--panel)}
-.c02-activity h2{margin:0 0 var(--space-2);font-size:1.05rem}
-.c02-activity p{margin:0 0 var(--space-3)}
 @media(min-width:900px){.c02-summary-primary{grid-template-columns:minmax(0,1.15fr) minmax(300px,.85fr);align-items:start}.c02-summary-attention{max-width:none}}
 @media(prefers-reduced-motion:reduce){.c02-turn-progress>span{transition:none}}
 .report-perspectives{display:flex;flex-wrap:wrap;gap:var(--space-2);margin-top:var(--space-2)}

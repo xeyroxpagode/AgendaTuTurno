@@ -1,0 +1,9 @@
+.walk-in-services{display:grid;gap:12px;min-width:0;padding:14px;border:1px solid var(--line);border-radius:16px}
+.walk-in-services legend{padding:0 5px;font-size:15px;font-weight:650}
+.walk-in-services>button{justify-self:start}
+.walk-in-service-options,.walk-in-service-lines{display:grid;gap:6px;list-style:none;padding:0;margin:0;min-width:0}
+.walk-in-service-line{display:grid;grid-template-columns:minmax(0,1fr) minmax(64px,88px) 44px;align-items:end;gap:8px;padding:8px;border-radius:12px;background:var(--panel)}
+.walk-in-service-line>strong{align-self:center;overflow-wrap:anywhere}
+.walk-in-service-line .yk-field{min-width:0}
+.walk-in-service-line .yk-field input{width:100%;min-width:0}
+.walk-in-service-line button{padding-inline:5px}

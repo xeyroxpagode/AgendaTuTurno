@@ -5,7 +5,7 @@
  */
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { DomainError, orderRequestInput } from "@youngkingz/contracts";
+import { clientOrderQuerySchema, DomainError, orderRequestInput } from "@youngkingz/contracts";
 import { operationId } from "../system/operations.js";
 import { authenticateH05, actorOf } from "../h05/routes.js";
 import { resolveProviderIdentity } from "../client-auth/provider.js";
@@ -25,6 +25,7 @@ const businessParam = z.object({ businessId: z.string().uuid() });
 const productParam = z.object({ sku: z.string().trim().min(1).max(64) });
 const operationParam = z.object({ operationId: z.string().uuid() });
 const guestQuery = z.object({ businessId: z.string().uuid() });
+const cancelQuery = z.object({ businessId: z.string().uuid().optional() }).strict();
 const catalogQuery = z.object({
   sku: z.string().max(64).optional(), cursor: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(50).default(30)
@@ -41,10 +42,9 @@ function credentialOf(request: FastifyRequest): string {
 }
 
 /** CLIENT autenticado por el proveedor H03; sin inferencia por teléfono. */
-async function clientPrincipal(request: FastifyRequest): Promise<{ accountId: string; businessId: string }> {
+async function clientPrincipal(request: FastifyRequest, businessId: string): Promise<Extract<OrderPrincipal, { kind: "CLIENT" }>> {
   const principal = await resolveClientPrincipal(await resolveProviderIdentity(request));
-  const businessId = guestQuery.parse(request.query).businessId;
-  return { accountId: principal.accountId, businessId };
+  return { kind: "CLIENT", accountId: principal.accountId, businessId };
 }
 
 export async function registerOrdersRoutes(app: FastifyInstance): Promise<void> {
@@ -90,8 +90,9 @@ export async function registerOrdersRoutes(app: FastifyInstance): Promise<void> 
     });
   app.get("/v1/client/orders", { schema: { tags: ["orders"], summary: "Pedidos vinculados del cliente" } },
     async (request) => {
-      const { accountId, businessId } = await clientPrincipal(request);
-      return { data: await clientOrders(accountId, businessId, request.query) };
+      const { businessId, ...filters } = clientOrderQuerySchema.parse(request.query);
+      const { accountId } = await clientPrincipal(request, businessId);
+      return { data: await clientOrders(accountId, businessId, filters) };
     });
 
   // ── Comandos Staff (CAP-06-03..06) ──
@@ -117,14 +118,13 @@ export async function registerOrdersRoutes(app: FastifyInstance): Promise<void> 
       const credential = request.headers["x-order-credential"];
       // `businessId` sólo es obligatorio para invitado/cliente. Staff resuelve
       // su negocio desde el token (G01: la UI Staff no envía query string).
-      const query = z.object({ businessId: z.string().uuid().optional() }).parse(request.query);
+      const { businessId } = cancelQuery.parse(request.query);
       let principal: OrderPrincipal;
       if (typeof credential === "string") {
-        if (!query.businessId) throw new DomainError("ORDER_CREDENTIAL_INVALID", "Credencial de pedido requerida", 404);
-        principal = { kind: "GUEST", businessId: query.businessId, orderId: id, credentialToken: credential };
-      } else if (request.headers.authorization && query.businessId) {
-        const { accountId, businessId } = await clientPrincipal(request);
-        principal = { kind: "CLIENT", businessId, accountId, clientProfileId: "" };
+        if (!businessId) throw new DomainError("ORDER_CREDENTIAL_INVALID", "Credencial de pedido requerida", 404);
+        principal = { kind: "GUEST", businessId, orderId: id, credentialToken: credential };
+      } else if (request.headers.authorization && businessId) {
+        principal = await clientPrincipal(request, businessId);
       } else {
         await authenticateH05(request);
         principal = { kind: "STAFF", actor: actorOf(request) };

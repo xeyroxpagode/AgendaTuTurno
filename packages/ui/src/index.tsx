@@ -324,7 +324,7 @@ export interface EntityRowProps {
   label: string;
   subtitle?: string;
   trailing?: ReactNode;
-  onSelect?: () => void;
+  onSelect?: React.MouseEventHandler<HTMLButtonElement>;
   disabled?: boolean;
   className?: string;
 }
@@ -628,11 +628,12 @@ export interface DatePickerProps {
   className?: string;
 }
 export function DatePicker({ label, value, onChange, disabled = false, className = "" }: DatePickerProps) {
+  const id = useId();
   const classes = ["yk-date-picker", className].filter(Boolean).join(" ");
   return (
     <div className={classes} role="group" aria-label={label}>
-      <label className="yk-date-label">{label}</label>
-      <input type="date" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} className="yk-date-input" />
+      <label className="yk-date-label" htmlFor={id}>{label}</label>
+      <input id={id} type="date" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} className="yk-date-input" />
     </div>
   );
 }
@@ -952,7 +953,7 @@ export function BookingReview({ items, onEdit, className = "" }: BookingReviewPr
           <li key={i} className="yk-booking-review-item">
             <span className="yk-booking-review-label">{item.label}</span>
             <span className="yk-booking-review-value">{item.value}</span>
-            {onEdit ? <button type="button" className="yk-booking-review-edit" onClick={() => onEdit(item.label)}>Editar</button> : null}
+            {onEdit ? <button type="button" className="yk-booking-review-edit" aria-label={`Editar ${item.label.toLocaleLowerCase("es-AR")}`} onClick={() => onEdit(item.label)}>Editar</button> : null}
           </li>
         ))}
       </ul>

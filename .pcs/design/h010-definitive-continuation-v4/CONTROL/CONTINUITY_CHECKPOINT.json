@@ -1,0 +1,48 @@
+{
+  "version": 4,
+  "workspace": "C:\\Users\\thega\\Desktop\\YoungKingZ-Cloud-Free-Deployment",
+  "branch": "cloud/free-deployment",
+  "head_observed": "08ffd8c",
+  "head_verified_now": null,
+  "candidate": null,
+  "baseline_refs": [
+    ".tmp/h010-v3/baseline-worktree.patch",
+    ".tmp/h010-v3/baseline-status.txt",
+    ".tmp/h010-v3/baseline-head.txt",
+    ".tmp/h010-v3/baseline-untracked.sha256"
+  ],
+  "wave": "A",
+  "active_units": [],
+  "owners": [],
+  "workers": [],
+  "evidence_index": "CONTINUIDAD/EVIDENCE_INDEX.json",
+  "acceptance": "PENDING",
+  "next_action": "Verify worktree and local runtime, recover Codex artifacts and revalidate last patch L1010; dispatch remaining packages",
+  "next_actions": [
+    "Check current status/diff, protect untracked code and evidence",
+    "Recover existing local sessions and scripts, validate runtime",
+    "Targeted Axe and stable captures; dispatch residual POV units"
+  ],
+  "runtime": {
+    "ports_historical": [
+      3100,
+      4100,
+      55321,
+      55322
+    ],
+    "session_paths_only": true
+  },
+  "findings": [],
+  "blocked": [],
+  "publication": "NOT_AUTHORIZED",
+  "compaction": {
+    "last_checkpoint": null,
+    "next_checkpoint": "before substantial delegation or compaction",
+    "observed_context_tokens": null,
+    "soft_target": 120000,
+    "compact_target_range": [
+      160000,
+      180000
+    ]
+  }
+}

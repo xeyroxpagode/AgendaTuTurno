@@ -1,5 +1,15 @@
-import Link from "next/link";
+"use client";
 
-export default function AccountAreaLayout({children}:{children:React.ReactNode}){
-  return <><nav className="staff-section-nav" aria-label="Volver a herramientas y cuenta"><Link className="button ghost" href="/mas">Volver a Más</Link></nav>{children}</>;
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useStaffAccess } from "@/components/AppShell";
+
+export default function AccountAreaLayout({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const role = useStaffAccess()?.context.role;
+  const localBackLink = pathname === "/account/schedule" || pathname === "/account/economia"
+    || (pathname === "/account" && role === "BARBER");
+  return <>{!localBackLink && <nav className="staff-section-nav" aria-label="Volver a herramientas y cuenta">
+    <Link className="button ghost" href="/mas">Volver a Más</Link>
+  </nav>}{children}</>;
 }

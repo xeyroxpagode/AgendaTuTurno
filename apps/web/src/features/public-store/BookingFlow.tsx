@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowLeft, ChevronRight, CalendarCheck } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BookingStep, Button, EmptyState, Field } from "@youngkingz/ui";
@@ -9,6 +10,7 @@ import { ApiError } from "@/lib/api/client";
 import { createClient } from "@/lib/supabase/client";
 import { clientApi } from "@/features/client-auth/api";
 import { ordersApi, type PublicProduct } from "@/features/orders/api";
+import { maxLines, maxQuantity, prepareVisitOrder } from "@/features/orders/order-draft";
 import { BookingChoice as Choice, BookingReviewRow as ReviewRow, BookingAvailability as Availability } from "@/features/booking/BookingControls";
 import "./client-store.css";
 import {
@@ -50,6 +52,7 @@ const errorMessage = (error: unknown, fallback: string) => error instanceof Erro
 export function BookingFlow({ businessId, serviceId, professionalId, resume, services, professionals, bookingWindow }: {
   businessId: string; serviceId?: string; professionalId?: string; resume?: boolean; bookingWindow?: BookingWindow | null;
 } & BookingData) {
+  const router = useRouter();
   const [step, setStep] = useState<Step>("service");
   const [direction, setDirection] = useState("forward");
   const [mounted, setMounted] = useState(false);
@@ -62,6 +65,8 @@ export function BookingFlow({ businessId, serviceId, professionalId, resume, ser
   const [editing, setEditing] = useState(false);
   const [identity, setIdentity] = useState<Identity>("loading");
   const [products, setProducts] = useState<PublicProduct[] | null>(null);
+  const [productCursor, setProductCursor] = useState<string | null>(null);
+  const [loadingProducts, setLoadingProducts] = useState(false);
   const [productError, setProductError] = useState(false);
   const [contact, setContact] = useState({ name: "", phone: "", email: "" });
   const [quote, setQuote] = useState<Quote>();
@@ -160,14 +165,22 @@ export function BookingFlow({ businessId, serviceId, professionalId, resume, ser
   }, []);
 
   useEffect(() => {
-    if ((step !== "products" && !(step === "review" && (resume || unknown))) || products || productError) return;
+    const selectedSkus = Object.keys(draft.quantities).slice(0, maxLines);
+    if ((step !== "products" && !((step === "result" || step === "review") && selectedSkus.length)) || products || productError) return;
     let active = true;
-    void ordersApi.publicCatalog(businessId).then(
-      (response) => { if (active) setProducts(response.data.items); },
-      () => { if (active) setProductError(true); },
-    );
+    void (async () => {
+      try {
+        const { data } = await ordersApi.publicCatalog(businessId);
+        const onPage = new Set(data.items.map((item) => item.sku));
+        const selection = selectedSkus.filter((sku) => !onPage.has(sku));
+        const details = await Promise.allSettled(selection.map((sku) => ordersApi.publicProduct(businessId, sku)));
+        if (!active) return;
+        setProducts([...data.items, ...details.flatMap((detail) => detail.status === "fulfilled" ? [detail.value.data] : [])]);
+        setProductCursor(data.nextCursor);
+      } catch { if (active) setProductError(true); }
+    })();
     return () => { active = false; };
-  }, [businessId, step, products, productError, resume, unknown]);
+  }, [businessId, step, products, productError, draft.quantities]);
 
   useLayoutEffect(() => {
     if (!didNavigate.current) return;
@@ -341,6 +354,37 @@ export function BookingFlow({ businessId, serviceId, professionalId, resume, ser
     }
   }
 
+  function rememberForSignIn() {
+    try {
+      sessionStorage.setItem(resumeKey, JSON.stringify({ saved: draft, expires: Date.now() + 15 * 60_000 }));
+    } catch {
+      // Auth still works when session storage is blocked.
+    }
+  }
+
+  async function loadMoreProducts() {
+    if (!productCursor || loadingProducts) return;
+    setLoadingProducts(true);
+    setError("");
+    try {
+      const { data } = await ordersApi.publicCatalog(businessId, productCursor);
+      setProducts((previous) => [...new Map([...(previous ?? []), ...data.items].map((item) => [item.sku, item])).values()]);
+      setProductCursor(data.nextCursor);
+    } catch {
+      setError("No pudimos cargar más productos. Volvé a intentarlo.");
+    } finally { setLoadingProducts(false); }
+  }
+
+  function prepareProducts() {
+    try {
+      prepareVisitOrder(businessId, selectedProducts.map(({ sku, name, priceMinor }) => ({ sku, name, priceMinor, quantity: draft.quantities[sku]! })));
+      router.push(businessHref("/productos", businessId) + "#mi-solicitud");
+    } catch (cause) {
+      setError(cause instanceof DOMException ? "No pudimos guardar la lista en esta pestaña. Podés consultar el catálogo desde Productos."
+        : errorMessage(cause, "No se pudo preparar la solicitud de productos."));
+    }
+  }
+
   const canAdvance = step === "service"
     ? mounted && bookingWindow !== null && draft.serviceIds.length > 0
     : step === "time" ? Boolean(draft.slot) : step === "professional" ? validProfessional : true;
@@ -384,20 +428,27 @@ export function BookingFlow({ businessId, serviceId, professionalId, resume, ser
       </div>}
 
       {step === "time" && <Availability businessId={businessId} draft={draft} bookingWindow={bookingWindow ?? undefined} onDate={(date) => updateDraft({ ...draft, date, slot: null })}
-        onSlot={(slot, timezone) => updateDraft({ ...draft, slot, timezone })} />}
+        onSlot={(slot, timezone, date) => updateDraft({ ...draft, date: date ?? draft.date, slot, timezone })} />}
 
       {step === "products" && <div className="booking-choices">
-        <p className="muted">La lista queda en este borrador. Podés continuar sin elegir productos.</p>
+        <p className="muted">Podés preparar una solicitud de productos después de reservar.</p>
         {!products && !productError && <p role="status">Cargando productos…</p>}
         {productError && <div role="alert" className="notice error">No pudimos cargar los productos. <button className="button ghost" onClick={() => setProductError(false)}>Reintentar</button></div>}
         {products?.length === 0 && <p className="muted">Esta barbería no tiene productos publicados.</p>}
         {products?.map((product) => <article key={product.sku} className="booking-product">
           {product.imageUrl && <img src={product.imageUrl} alt="" width={56} height={56} loading="lazy" />}
           <div><strong>{product.name}</strong><span>{formatPrice(product.priceMinor, product.currency)}</span></div>
-          <QuantityStepper label={product.name} value={draft.quantities[product.sku] ?? 0} onChange={(value) => {
-            updateDraft({ ...draft, quantities: { ...draft.quantities, [product.sku]: value } }, false);
+          <QuantityStepper label={product.name} max={maxQuantity} value={draft.quantities[product.sku] ?? 0} onChange={(value) => {
+            const quantities = { ...draft.quantities };
+            if (!value) delete quantities[product.sku];
+            else if (quantities[product.sku] || Object.keys(quantities).length < maxLines) quantities[product.sku] = value;
+            else { setError("La solicitud admite hasta 50 productos distintos."); return; }
+            setError("");
+            updateDraft({ ...draft, quantities }, false);
           }} />
         </article>)}
+        {error && <p className="notice error" role="alert">{error}</p>}
+        {productCursor && <Button variant="ghost" type="button" loading={loadingProducts} onClick={() => void loadMoreProducts()}>Ver más productos</Button>}
       </div>}
 
       {step === "review" && <form className="booking-review" onSubmit={confirm}>
@@ -405,6 +456,8 @@ export function BookingFlow({ businessId, serviceId, professionalId, resume, ser
         <ReviewRow step="professional" label="Profesional" value={professional?.name ?? "Cualquier profesional"} disabled={busy || unknown} onEdit={edit} />
         <ReviewRow step="time" label="Fecha y horario" value={`${visitDate} · ${slotLabel}`} disabled={busy || unknown} onEdit={edit} />
         <ReviewRow step="products" label="Productos para tu visita" value={selectedProducts.map((product) => `${draft.quantities[product.sku]} × ${product.name}`).join(", ") || "Sin productos"} disabled={busy || unknown} onEdit={edit} />
+        {selectedProducts.length > 0 && <p className="muted">Productos aparte: {formatPrice(selectedProducts.reduce((total, product) => total + product.priceMinor * draft.quantities[product.sku]!, 0), selectedProducts[0]?.currency)} estimados.</p>}
+        {products && Object.keys(draft.quantities).length > selectedProducts.length && <p className="notice">Algunos productos elegidos dejaron de estar disponibles en el catálogo.</p>}
         {quote && <div className="booking-terms">
           <p>Precio del turno <strong>{formatPrice(quote.summary.commercialTotalMinor, quote.summary.currency)}</strong></p>
           <p className="muted">El turno se paga en el local.</p>
@@ -414,16 +467,11 @@ export function BookingFlow({ businessId, serviceId, professionalId, resume, ser
         {identity === "loading" && <p role="status">Verificando acceso…</p>}
         {identity === "error" && <p className="notice error" role="alert">No pudimos verificar tu sesión. Volvé a cargar la reserva.</p>}
         {identity === "client-mfa" && <p className="notice"><Link
-          href={businessHref("/cliente/seguridad/verificar", businessId)} onClick={() => {
-            try {
-              sessionStorage.setItem(resumeKey, JSON.stringify({ saved: draft, expires: Date.now() + 15 * 60_000 }));
-            } catch {
-              // Auth still works when session storage is blocked.
-            }
-          }}>Verificá tu identidad para confirmar.</Link></p>}
+          href={businessHref("/cliente/seguridad/verificar", businessId, { resume: "1" })} onClick={rememberForSignIn}>Verificá tu identidad para confirmar.</Link></p>}
         {identity === "restricted" && <p className="notice error">Tu cuenta está restringida. Contactá al soporte para continuar.</p>}
         {identity === "guest" && <fieldset className="booking-contact" disabled={busy || unknown}>
           <legend>Tus datos</legend>
+          {!unknown && <Link href={businessHref("/cliente/ingresar", businessId, { resume: "1" })} onClick={rememberForSignIn}>Ingresar con mi cuenta</Link>}
           <Field label="Nombre" autoComplete="name" required value={contact.name} onChange={(event) => setContact({ ...contact, name: event.target.value })} />
           <Field label="Teléfono" type="tel" autoComplete="tel" required value={contact.phone} onChange={(event) => setContact({ ...contact, phone: event.target.value })} />
           <Field label="Correo electrónico (opcional)" type="email" autoComplete="email" value={contact.email} onChange={(event) => setContact({ ...contact, email: event.target.value })} />
@@ -455,9 +503,20 @@ export function BookingFlow({ businessId, serviceId, professionalId, resume, ser
         </div>}
         {error && <p className="notice error" role="alert">{error}</p>}
         {status && <p role="status">{status}</p>}
-        <Link className="button primary" href={businessHref(result.guest ? "/mis-reservas" : "/cliente/mis-cosas", businessId)}>Ver mis turnos</Link>
+        <Link className="button primary" href={businessHref(result.guest ? "/mis-reservas" : "/cliente/mis-reservas", businessId, result.guest ? undefined : { turno: result.reservationId })}>Ver mis turnos</Link>
+        {selectedProducts.length > 0 && <Button variant="secondary" onClick={prepareProducts}>Revisar solicitud de productos</Button>}
       </div>}
     </section>
+
+    {step !== "review" && step !== "result" && <aside className="booking-overview" aria-labelledby="booking-overview-title">
+      <h2 id="booking-overview-title">Tu turno</h2>
+      {selected.length
+        ? <ul>{selected.map((service) => <li key={service.id}><span>{service.name}</span><span>{service.durationMinutes} min</span></li>)}</ul>
+        : <p>Elegí los servicios para empezar.</p>}
+      {step !== "service" && <p>{professional?.name ?? "Cualquier profesional"}</p>}
+      {draft.slot && <p>{visitDate} · {slotLabel}</p>}
+      {selectedProducts.length > 0 && <p>{selectedProducts.reduce((quantity, item) => quantity + draft.quantities[item.sku]!, 0)} unidades para la solicitud de productos</p>}
+    </aside>}
 
     {step !== "review" && step !== "result" && <div className="booking-footer">
       <Button type="button" disabled={!canAdvance} onClick={editing ? applyEdit : advance}>

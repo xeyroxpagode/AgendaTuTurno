@@ -21,7 +21,6 @@ export interface Actor {
 type IdentityRow = {
   account_id: string; person_id: string; business_id: string; staff_member_id: string;
   account_status: string; access_status: string; employment_status: string; verified_email: string;
-  recovery_required: boolean | null; sessions_valid_after: Date | null;
 };
 type RoleRow = { id: string; role: RoleCode };
 type GrantRow = { capability: Capability; scope: unknown };
@@ -32,7 +31,7 @@ function bearer(request: FastifyRequest): string {
   return value.slice(7);
 }
 
-function tokenClaims(token: string): { exp?: number; iat?: number; session_id?: string } {
+function tokenClaims(token: string): { exp?: number; session_id?: string } {
   try { return JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf8")); } catch { return {}; }
 }
 
@@ -109,10 +108,8 @@ export class AuthorizationService {
     // Todas las membresías de la identidad verificada. Nunca `limit 1`.
     const memberships = await rows<IdentityRow>(sql`
       select ua.id account_id, ua.person_id, sm.id staff_member_id, sm.business_id,
-             ua.status account_status, sm.access_status, sm.employment_status, ua.verified_email,
-             sec.recovery_required, sec.sessions_valid_after
+             ua.status account_status, sm.access_status, sm.employment_status, ua.verified_email
       from iam.user_accounts ua join team.staff_members sm on sm.person_id = ua.person_id
-      left join iam.account_security_states sec on sec.account_id = ua.id
       where ua.auth_user_id = ${data.user.id}`);
     if (!memberships.length) throw new DomainError("FORBIDDEN", "The authenticated identity is not Staff", 403);
     const identity = await resolveMembership(request, memberships, providerSessionId);
@@ -121,15 +118,27 @@ export class AuthorizationService {
     const assignments = await rows<RoleRow>(sql`select id, role::text role from iam.role_assignments where business_id = ${identity.business_id} and staff_member_id = ${identity.staff_member_id} and revoked_at is null and effective_at is not null order by created_at`);
     if (!assignments.length) throw new DomainError("FORBIDDEN", "No active responsibility is assigned", 403);
     if (!providerSessionId) throw new DomainError("UNAUTHENTICATED", "The provider session identifier is missing", 401);
-    if (identity.recovery_required) throw new DomainError("ACCESS_RESTRICTED", "Account recovery must be completed", 403);
-    if (claims.iat && identity.sessions_valid_after && claims.iat * 1000 < new Date(identity.sessions_valid_after).getTime()) throw new DomainError("SESSION_REVOKED", "Session predates the latest credential security change", 401);
-
     const session = await database.client.begin(async (tx) => {
       // Una carga de página hace varias peticiones autorizadas en paralelo. La
       // sesión del provider es el límite de correlación: se serializa sólo su
       // primera resolución. Se fija también el negocio resuelto, para que una
       // sesión no pueda migrar entre Businesses.
       await tx`select pg_advisory_xact_lock(hashtextextended(${`${identity.account_id}:${identity.business_id}:${providerSessionId}`}, 0))`;
+      // La renovación cambia el iat del token sin iniciar otra sesión.
+      const [providerSession] = await tx<{ recovery_required: boolean | null; predates_cutoff: boolean }[]>`
+        select security.recovery_required,
+               security.sessions_valid_after is not null and
+                 (provider.created_at is null or provider.created_at < security.sessions_valid_after) predates_cutoff
+        from auth.sessions provider
+        left join iam.account_security_states security on security.account_id=${identity.account_id}
+        where provider.id=${providerSessionId} and provider.user_id=${data.user.id}
+        for key share of provider`;
+      if (!providerSession || providerSession.predates_cutoff) {
+        throw new DomainError("SESSION_REVOKED", "Session is no longer active", 401);
+      }
+      if (providerSession.recovery_required) {
+        throw new DomainError("ACCESS_RESTRICTED", "Account recovery must be completed", 403);
+      }
       const existing = await tx`
         select id,active_role_assignment_id,context_revision from iam.access_sessions
         where account_id=${identity.account_id} and business_id=${identity.business_id}

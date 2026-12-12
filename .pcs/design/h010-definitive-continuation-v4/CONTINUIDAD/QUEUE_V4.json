@@ -1,0 +1,2637 @@
+{
+  "scope": "66 + 8 groups minimum; expand subunits, no acceptance inherited",
+  "units": [
+    {
+      "id": "B01",
+      "title": "Jornada y raíz",
+      "role": "Barber",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/BARBER.md",
+      "targets": [
+        "apps/web/src/components/StaffDestinations.tsx",
+        "apps/web/src/components/AppShell.tsx",
+        "apps/web/src/features/agenda/AgendaWorkspace.tsx"
+      ],
+      "origin": [
+        {
+          "path": "src/barber/BarberApp.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "RootSurface",
+              "line": 63
+            },
+            {
+              "symbol": "RootHeading",
+              "line": 69
+            },
+            {
+              "symbol": "BarberTopBar",
+              "line": 60
+            },
+            {
+              "symbol": "Nav",
+              "line": 62
+            }
+          ]
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Entrar como Barber; raíz correcta con/sin turnos; navegación a insumos y Más; ningún destino Owner."
+    },
+    {
+      "id": "B02",
+      "title": "Agenda activa",
+      "role": "Barber",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/BARBER.md",
+      "targets": [
+        "apps/web/src/features/agenda/AgendaWorkspace.tsx",
+        "apps/web/src/features/agenda/agenda.css",
+        "apps/web/src/components/DayRail.tsx",
+        "apps/web/src/features/agenda/api.ts"
+      ],
+      "origin": [
+        {
+          "path": "src/barber/BarberApp.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "Agenda",
+              "line": 71
+            },
+            {
+              "symbol": "ReservationRow",
+              "line": 82
+            }
+          ]
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Fecha anterior/siguiente, buscar, abrir turno, regresar con fecha; completados fuera de activa y visibles en historial; otro profesional no visible."
+    },
+    {
+      "id": "B03",
+      "title": "Detalle reserva",
+      "role": "Barber",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/BARBER.md",
+      "targets": [
+        "apps/web/src/features/agenda/AgendaWorkspace.tsx",
+        "apps/web/src/features/agenda/api.ts"
+      ],
+      "origin": [
+        {
+          "path": "src/barber/BarberApp.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "ReservationDetail",
+              "line": 106
+            },
+            {
+              "symbol": "DeepSurface",
+              "line": 89
+            }
+          ]
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Abrir reserva por fila; comprobar misma entidad, volver a fecha; acciones prohibidas ausentes y API deniega."
+    },
+    {
+      "id": "B04",
+      "title": "Atención desde turno",
+      "role": "Barber",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/BARBER.md",
+      "targets": [
+        "apps/web/src/features/attendance/AttendanceWorkspace.tsx",
+        "apps/web/src/features/attendance/api.ts"
+      ],
+      "origin": [
+        {
+          "path": "src/barber/BarberApp.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "AttendanceForm",
+              "line": 114
+            },
+            {
+              "symbol": "ReservationDetail",
+              "line": 106
+            }
+          ]
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Completar atención de una reserva; entidad persistida, feedback correcto; prueba error y retorno."
+    },
+    {
+      "id": "B05",
+      "title": "Walk-in",
+      "role": "Barber",
+      "prior_observation": "RESIDUAL_UNACCREDITED",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/BARBER.md",
+      "targets": [
+        "apps/web/src/features/attendance/AttendanceWorkspace.tsx",
+        "apps/web/src/features/booking/BookingDirect.tsx",
+        "apps/web/src/features/clients/api.ts"
+      ],
+      "origin": [
+        {
+          "path": "src/barber/BarberApp.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "Booking",
+              "line": 108
+            },
+            {
+              "symbol": "Picker",
+              "line": 110
+            },
+            {
+              "symbol": "ClientDetail",
+              "line": 112
+            },
+            {
+              "symbol": "AttendanceForm",
+              "line": 114
+            }
+          ]
+        }
+      ],
+      "next_action": "Read exact original and transfer missing composition/integration; KEEP only proven",
+      "required_acceptance": "Registrar presencial desde UI, comprobar historial y datos; cancelar draft sin mutación."
+    },
+    {
+      "id": "B06",
+      "title": "Servicios realizados",
+      "role": "Barber",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/BARBER.md",
+      "targets": [
+        "apps/web/src/features/attendance/AttendanceWorkspace.tsx",
+        "apps/web/src/features/catalog/api.ts"
+      ],
+      "origin": [
+        {
+          "path": "src/barber/BarberApp.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "AttendanceForm",
+              "line": 114
+            }
+          ]
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Agregar/quitar/cambiar servicio antes de confirmar; totales correctos y persistencia tras finalización."
+    },
+    {
+      "id": "B07",
+      "title": "Consumo",
+      "role": "Barber",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/BARBER.md",
+      "targets": [
+        "apps/web/src/features/attendance/AttendanceWorkspace.tsx",
+        "apps/web/src/features/inventory/InventoryWorkspace.tsx",
+        "apps/web/src/features/inventory/api.ts"
+      ],
+      "origin": [
+        {
+          "path": "src/barber/BarberApp.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "AttendanceForm",
+              "line": 114
+            },
+            {
+              "symbol": "MovementForm",
+              "line": 206
+            }
+          ]
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Modificar defaults y agregar extra; comprobar movimiento por item y actor, no duplicado al reintentar."
+    },
+    {
+      "id": "B08",
+      "title": "Finalización",
+      "role": "Barber",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/BARBER.md",
+      "targets": [
+        "apps/web/src/features/attendance/AttendanceWorkspace.tsx",
+        "apps/web/src/features/agenda/AgendaWorkspace.tsx"
+      ],
+      "origin": [
+        {
+          "path": "src/barber/BarberApp.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "AttendanceForm",
+              "line": 114
+            },
+            {
+              "symbol": "Result",
+              "line": 220
+            }
+          ]
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Finalizar, observar éxito real, cerrar, turno no activo y atención en historial; error no muestra éxito."
+    },
+    {
+      "id": "B09",
+      "title": "Insumos",
+      "role": "Barber",
+      "prior_observation": "RESIDUAL_UNACCREDITED",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/BARBER.md",
+      "targets": [
+        "apps/web/src/features/inventory/InventoryWorkspace.tsx",
+        "apps/web/src/features/inventory/inventory.css",
+        "apps/web/src/features/inventory/api.ts"
+      ],
+      "origin": [
+        {
+          "path": "src/barber/BarberApp.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "Inventory",
+              "line": 84
+            },
+            {
+              "symbol": "InventoryItemDetail",
+              "line": 204
+            },
+            {
+              "symbol": "MovementForm",
+              "line": 206
+            },
+            {
+              "symbol": "MovementDetail",
+              "line": 208
+            }
+          ]
+        }
+      ],
+      "next_action": "Read exact original and transfer missing composition/integration; KEEP only proven",
+      "required_acceptance": "Ver detalle, registrar consumo/pérdida, comprobar ledger y stock; ningún costo/acción no autorizado."
+    },
+    {
+      "id": "B10",
+      "title": "Historial",
+      "role": "Barber",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/BARBER.md",
+      "targets": [
+        "apps/web/src/features/reporting/HistoryWorkspace.tsx",
+        "apps/web/src/features/reporting/HistoryTable.tsx",
+        "apps/web/src/features/attendance/AttendanceWorkspace.tsx"
+      ],
+      "origin": [
+        {
+          "path": "src/barber/BarberApp.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "History",
+              "line": 210
+            },
+            {
+              "symbol": "MovementDetail",
+              "line": 208
+            }
+          ]
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Atención terminada aparece tras recarga; filtro, detalle y regreso."
+    },
+    {
+      "id": "B11",
+      "title": "Economía propia",
+      "role": "Barber",
+      "prior_observation": "RESIDUAL_UNACCREDITED",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/BARBER.md",
+      "targets": [
+        "apps/web/src/features/economy/SelfEconomyWorkspace.tsx",
+        "apps/web/src/features/economy/api.ts"
+      ],
+      "origin": [
+        {
+          "path": "src/barber/BarberApp.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "More",
+              "line": 86
+            },
+            {
+              "symbol": "DeepSurface",
+              "line": 89
+            },
+            {
+              "symbol": "Profile",
+              "line": 212
+            }
+          ]
+        }
+      ],
+      "next_action": "Read exact original and transfer missing composition/integration; KEEP only proven",
+      "required_acceptance": "Ver importe/estado correcto, detalle; denegación de recurso ajeno."
+    },
+    {
+      "id": "B12",
+      "title": "Mi horario",
+      "role": "Barber",
+      "prior_observation": "RESIDUAL_UNACCREDITED",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/BARBER.md",
+      "targets": [
+        "apps/web/src/features/schedules/MyScheduleWorkspace.tsx",
+        "apps/web/src/features/schedules/WeeklyScheduleEditor.tsx",
+        "apps/web/src/features/schedules/api.ts"
+      ],
+      "origin": [
+        {
+          "path": "src/barber/BarberApp.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "Schedule",
+              "line": 214
+            }
+          ]
+        }
+      ],
+      "next_action": "Read exact original and transfer missing composition/integration; KEEP only proven",
+      "required_acceptance": "Editar si autorizado o leer si no; persistencia y disponibilidad coherente."
+    },
+    {
+      "id": "B13",
+      "title": "Ausencias",
+      "role": "Barber",
+      "prior_observation": "RESIDUAL_UNACCREDITED",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/BARBER.md",
+      "targets": [
+        "apps/web/src/features/absence/AbsenceWorkspace.tsx",
+        "apps/web/src/features/absence/api.ts"
+      ],
+      "origin": [
+        {
+          "path": "src/barber/BarberApp.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "Absences",
+              "line": 216
+            }
+          ]
+        }
+      ],
+      "next_action": "Read exact original and transfer missing composition/integration; KEEP only proven",
+      "required_acceptance": "Crear ausencia QA dentro del horizonte; observar disponibilidad; denegar operación no autorizada."
+    },
+    {
+      "id": "B14",
+      "title": "Perfil, Más y avisos",
+      "role": "Barber",
+      "prior_observation": "RESIDUAL_UNACCREDITED",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/BARBER.md",
+      "targets": [
+        "apps/web/src/features/account/AccountWorkspace.tsx",
+        "apps/web/src/features/professionals/MyProfessionalProfile.tsx",
+        "apps/web/src/features/access/ContextWorkspace.tsx",
+        "apps/web/src/components/StaffHeader.tsx"
+      ],
+      "origin": [
+        {
+          "path": "src/barber/BarberApp.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "More",
+              "line": 86
+            },
+            {
+              "symbol": "Profile",
+              "line": 212
+            },
+            {
+              "symbol": "Notifications",
+              "line": 218
+            },
+            {
+              "symbol": "Overlays",
+              "line": 222
+            }
+          ]
+        }
+      ],
+      "next_action": "Read exact original and transfer missing composition/integration; KEEP only proven",
+      "required_acceptance": "Cada opción lleva a la actividad correcta; no logout accidental; avisos de datos/error."
+    },
+    {
+      "id": "R01",
+      "title": "Raíz operativa",
+      "role": "Reception",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/RECEPTION.md",
+      "targets": [
+        "apps/web/src/components/AppShell.tsx",
+        "apps/web/src/components/StaffDestinations.tsx",
+        "apps/web/src/features/agenda/ReceptionAgenda.tsx"
+      ],
+      "origin": [
+        {
+          "path": "src/reception/app/ReceptionShell.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "ReceptionShell",
+              "line": 21
+            }
+          ]
+        },
+        {
+          "path": "src/reception/app/ReceptionApp.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "ReceptionApp",
+              "line": 11
+            }
+          ]
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Login, destino real, navegación y cuenta en mobile/desktop."
+    },
+    {
+      "id": "R02",
+      "title": "Agenda multiactor",
+      "role": "Reception",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/RECEPTION.md",
+      "targets": [
+        "apps/web/src/features/agenda/ReceptionAgenda.tsx",
+        "apps/web/src/features/agenda/AgendaWorkspace.tsx",
+        "apps/web/src/features/agenda/reception-agenda.css",
+        "apps/web/src/features/agenda/api.ts"
+      ],
+      "origin": [
+        {
+          "path": "src/reception/surfaces/AgendaSurface.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "AgendaSurface",
+              "line": 24
+            }
+          ]
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Múltiples profesionales, llegada/pendientes, cambio fecha, abrir detalle y volver."
+    },
+    {
+      "id": "R03",
+      "title": "Nuevo turno client-first",
+      "role": "Reception",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/RECEPTION.md",
+      "targets": [
+        "apps/web/src/features/booking/BookingDirect.tsx",
+        "apps/web/src/features/booking/BookingControls.tsx",
+        "apps/web/src/features/booking/booking-direct.css"
+      ],
+      "origin": [
+        {
+          "path": "src/reception/surfaces/agenda/ReservaFlow.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "ReservaFlow",
+              "line": 44
+            }
+          ]
+        },
+        {
+          "path": "src/reception/surfaces/agenda/ClientePicker.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "ClientePicker",
+              "line": 28
+            }
+          ]
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Elegir cliente existente/nuevo según contrato, editar ticket, confirmar; turno visible Barber."
+    },
+    {
+      "id": "R04",
+      "title": "Ticket y edición",
+      "role": "Reception",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/RECEPTION.md",
+      "targets": [
+        "apps/web/src/features/booking/BookingDirect.tsx",
+        "apps/web/src/features/booking/BookingControls.tsx",
+        "packages/ui/src/index.tsx"
+      ],
+      "origin": [
+        {
+          "path": "src/reception/surfaces/agenda/ReservaFlow.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "ReservaFlow",
+              "line": 44
+            },
+            {
+              "symbol": "cambiar",
+              "line": 65
+            },
+            {
+              "symbol": "elegirTemporal",
+              "line": 70
+            }
+          ]
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Editar cada sección, cancelar una edición, comprobar otras secciones, conflicto de slot sin falsa confirmación."
+    },
+    {
+      "id": "R05",
+      "title": "Detalle operativo",
+      "role": "Reception",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/RECEPTION.md",
+      "targets": [
+        "apps/web/src/features/agenda/ReceptionReservationDetail.tsx",
+        "apps/web/src/features/agenda/api.ts"
+      ],
+      "origin": [
+        {
+          "path": "src/reception/surfaces/agenda/TurnoDetalle.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "TurnoDetalle",
+              "line": 27
+            }
+          ]
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Abrir detalle, comparar estado, acciones correctas por estado, retornar conservando fecha."
+    },
+    {
+      "id": "R06",
+      "title": "Reprogramación",
+      "role": "Reception",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/RECEPTION.md",
+      "targets": [
+        "apps/web/src/features/agenda/ReceptionReservationDetail.tsx",
+        "apps/web/src/features/booking/BookingControls.tsx",
+        "apps/web/src/features/agenda/api.ts"
+      ],
+      "origin": [
+        {
+          "path": "src/reception/surfaces/agenda/TurnoDetalle.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "reprogramar",
+              "line": 67
+            }
+          ]
+        },
+        {
+          "path": "src/reception/surfaces/agenda/ReservaFlow.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "elegirTemporal",
+              "line": 70
+            }
+          ]
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Reprogramar mismo id, ver cambio en otros roles, conflicto preserva anterior."
+    },
+    {
+      "id": "R07",
+      "title": "Llegada",
+      "role": "Reception",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/RECEPTION.md",
+      "targets": [
+        "apps/web/src/features/agenda/ReceptionReservationDetail.tsx",
+        "apps/web/src/features/agenda/ReceptionAgenda.tsx",
+        "apps/web/src/features/agenda/api.ts"
+      ],
+      "origin": [
+        {
+          "path": "src/reception/surfaces/agenda/TurnoDetalle.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "registrarLlegada",
+              "line": 52
+            }
+          ]
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Registrar llegada, comprobar estado tras recarga y aviso Barber/Reception."
+    },
+    {
+      "id": "R08",
+      "title": "Cancelación e inasistencia",
+      "role": "Reception",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/RECEPTION.md",
+      "targets": [
+        "apps/web/src/features/agenda/ReceptionReservationDetail.tsx",
+        "apps/web/src/features/agenda/ReceptionAgenda.tsx",
+        "apps/web/src/features/agenda/api.ts"
+      ],
+      "origin": [
+        {
+          "path": "src/reception/surfaces/agenda/TurnoDetalle.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "cancelar",
+              "line": 72
+            },
+            {
+              "symbol": "TurnoDetalle",
+              "line": 27
+            }
+          ]
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Cancelar/no-show en reservas QA distintas, comprobar persistencia y agenda; negativa conserva entidad."
+    },
+    {
+      "id": "R09",
+      "title": "Walk-in",
+      "role": "Reception",
+      "prior_observation": "RESIDUAL_UNACCREDITED",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/RECEPTION.md",
+      "targets": [
+        "apps/web/src/features/attendance/AttendanceWorkspace.tsx",
+        "apps/web/src/features/booking/BookingDirect.tsx"
+      ],
+      "origin": [
+        {
+          "path": "src/reception/surfaces/agenda/ReservaFlow.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "ReservaFlow",
+              "line": 44
+            }
+          ]
+        },
+        {
+          "path": "src/reception/surfaces/agenda/ClientePicker.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "ClientePicker",
+              "line": 28
+            }
+          ]
+        }
+      ],
+      "next_action": "Read exact original and transfer missing composition/integration; KEEP only proven",
+      "required_acceptance": "Registrar presencial; comprobar servicio y profesional, histórico y continuación."
+    },
+    {
+      "id": "R10",
+      "title": "Atención",
+      "role": "Reception",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/RECEPTION.md",
+      "targets": [
+        "apps/web/src/features/attendance/AttendanceWorkspace.tsx",
+        "apps/web/src/features/agenda/ReceptionReservationDetail.tsx"
+      ],
+      "origin": [
+        {
+          "path": "src/reception/surfaces/agenda/TurnoDetalle.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "iniciarAtencion",
+              "line": 57
+            },
+            {
+              "symbol": "finalizarAtencion",
+              "line": 62
+            }
+          ]
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Completar recorrido autorizado, Barber y Reception observan mismo registro."
+    },
+    {
+      "id": "R11",
+      "title": "Cobro desde turno",
+      "role": "Reception",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/RECEPTION.md",
+      "targets": [
+        "apps/web/src/features/finance/CheckoutPanel.tsx",
+        "apps/web/src/features/finance/useDurableOperation.ts",
+        "apps/web/src/features/finance/api.ts",
+        "apps/web/src/features/agenda/ReceptionReservationDetail.tsx"
+      ],
+      "origin": [
+        {
+          "path": "src/reception/surfaces/caja/CheckoutFlow.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "CheckoutSheet",
+              "line": 33
+            },
+            {
+              "symbol": "elegirSimple",
+              "line": 77
+            },
+            {
+              "symbol": "alternarMixto",
+              "line": 82
+            },
+            {
+              "symbol": "confirmar",
+              "line": 105
+            }
+          ]
+        },
+        {
+          "path": "src/reception/surfaces/agenda/AgendaSurface.tsx",
+          "exists_in_package": false,
+          "symbols": []
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Cobrar turno QA; importes exactos y registro tras reload; doble clic no duplica; incierto recupera mismo intento."
+    },
+    {
+      "id": "R12",
+      "title": "Caja",
+      "role": "Reception",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/RECEPTION.md",
+      "targets": [
+        "apps/web/src/features/finance/ReceptionCash.tsx",
+        "apps/web/src/features/finance/CashDetail.tsx",
+        "apps/web/src/features/finance/reception-cash.css",
+        "apps/web/src/features/finance/api.ts"
+      ],
+      "origin": [
+        {
+          "path": "src/reception/surfaces/CajaSurface.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "CajaSurface",
+              "line": 35
+            }
+          ]
+        },
+        {
+          "path": "src/reception/surfaces/caja/AperturaCierre.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "AperturaSheet",
+              "line": 20
+            },
+            {
+              "symbol": "GastoSheet",
+              "line": 88
+            },
+            {
+              "symbol": "CierreSheet",
+              "line": 200
+            }
+          ]
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Abrir con monto real QA, registrar gasto/cobro, ver saldo, cerrar y verificar."
+    },
+    {
+      "id": "R13",
+      "title": "Nueva venta",
+      "role": "Reception",
+      "prior_observation": "RESIDUAL_UNACCREDITED",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/RECEPTION.md",
+      "targets": [
+        "apps/web/src/features/finance/ReceptionCash.tsx",
+        "apps/web/src/features/finance/CheckoutPanel.tsx",
+        "apps/web/src/features/orders/ProductCatalog.tsx",
+        "apps/web/src/features/inventory/api.ts"
+      ],
+      "origin": [
+        {
+          "path": "src/reception/surfaces/caja/CheckoutFlow.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "NuevaVentaSheet",
+              "line": 375
+            }
+          ]
+        },
+        {
+          "path": "src/reception/surfaces/caja/ProductoPicker.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "ProductoPicker",
+              "line": 11
+            }
+          ]
+        }
+      ],
+      "next_action": "Read exact original and transfer missing composition/integration; KEEP only proven",
+      "required_acceptance": "Crear venta QA, cobrar, stock/ledger coinciden; operación repetida no duplica."
+    },
+    {
+      "id": "R14",
+      "title": "Clientes",
+      "role": "Reception",
+      "prior_observation": "RESIDUAL_UNACCREDITED",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/RECEPTION.md",
+      "targets": [
+        "apps/web/src/features/clients/ClientsWorkspace.tsx",
+        "apps/web/src/features/clients/clients.css",
+        "apps/web/src/features/clients/api.ts"
+      ],
+      "origin": [
+        {
+          "path": "src/reception/surfaces/ClientesSurface.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "ClientesSurface",
+              "line": 93
+            },
+            {
+              "symbol": "abrirCliente",
+              "line": 113
+            },
+            {
+              "symbol": "Turnos",
+              "line": 29
+            },
+            {
+              "symbol": "Pedidos",
+              "line": 71
+            }
+          ]
+        }
+      ],
+      "next_action": "Read exact original and transfer missing composition/integration; KEEP only proven",
+      "required_acceptance": "Buscar, abrir, editar dato permitido, verificar persistencia y datos ajenos denegados."
+    },
+    {
+      "id": "R15",
+      "title": "Pedidos",
+      "role": "Reception",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/RECEPTION.md",
+      "targets": [
+        "apps/web/src/features/orders/OrdersWorkspace.tsx",
+        "apps/web/src/features/orders/OrderPrimaryAction.tsx",
+        "apps/web/src/features/orders/api.ts",
+        "apps/web/src/features/inventory/ReceptionInventory.tsx"
+      ],
+      "origin": [
+        {
+          "path": "src/reception/surfaces/inventario/PedidoDetalle.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "PedidoDetalle",
+              "line": 27
+            },
+            {
+              "symbol": "transicionar",
+              "line": 54
+            }
+          ]
+        },
+        {
+          "path": "src/reception/surfaces/ClientesSurface.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "Pedidos",
+              "line": 71
+            }
+          ]
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Abrir Pedidos desde navegación, comprobar contenido real; transición válida/denegada y seguimiento cliente."
+    },
+    {
+      "id": "R16",
+      "title": "Inventario",
+      "role": "Reception",
+      "prior_observation": "RESIDUAL_UNACCREDITED",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/RECEPTION.md",
+      "targets": [
+        "apps/web/src/features/inventory/ReceptionInventory.tsx",
+        "apps/web/src/features/inventory/reception-inventory.css",
+        "apps/web/src/features/inventory/api.ts"
+      ],
+      "origin": [
+        {
+          "path": "src/reception/surfaces/InventarioSurface.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "InventarioSurface",
+              "line": 65
+            },
+            {
+              "symbol": "FilaArticulo",
+              "line": 20
+            }
+          ]
+        },
+        {
+          "path": "src/reception/surfaces/inventario/ArticuloDetalle.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "ArticuloDetalle",
+              "line": 20
+            }
+          ]
+        },
+        {
+          "path": "src/reception/surfaces/inventario/IngresoSheet.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "IngresoSheet",
+              "line": 21
+            }
+          ]
+        }
+      ],
+      "next_action": "Read exact original and transfer missing composition/integration; KEEP only proven",
+      "required_acceptance": "Cambiar vista con transición, abrir detalle, ejecutar movimiento autorizado, volver sin salto a cuenta."
+    },
+    {
+      "id": "R17",
+      "title": "Más, cuenta y avisos",
+      "role": "Reception",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/RECEPTION.md",
+      "targets": [
+        "apps/web/src/components/StaffHeader.tsx",
+        "apps/web/src/components/StaffDestinations.tsx",
+        "apps/web/src/features/account/AccountWorkspace.tsx"
+      ],
+      "origin": [
+        {
+          "path": "src/reception/surfaces/MasSurface.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "MasSurface",
+              "line": 50
+            }
+          ]
+        },
+        {
+          "path": "src/reception/surfaces/mas/CuentaView.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "CuentaView",
+              "line": 11
+            }
+          ]
+        },
+        {
+          "path": "src/reception/components/ReceptionStaffHeader.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "ReceptionStaffHeader",
+              "line": 23
+            }
+          ]
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Abrir/cerrar cuenta y avisos, navegar a Mi cuenta, retornar, error de consulta visible."
+    },
+    {
+      "id": "O01",
+      "title": "Resumen",
+      "role": "Owner",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/OWNER.md",
+      "targets": [
+        "apps/web/src/features/reporting/ReportingWorkspace.tsx",
+        "apps/web/src/features/reporting/SummaryBlocks.tsx",
+        "apps/web/src/features/reporting/BlockView.tsx",
+        "apps/web/src/features/reporting/OperationalBlocks.tsx",
+        "apps/web/src/features/reporting/CommercialBlocks.tsx",
+        "apps/web/src/features/reporting/api.ts"
+      ],
+      "origin": [
+        {
+          "path": "src/surfaces/OverviewSurface.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "OverviewSurface",
+              "line": 110
+            },
+            {
+              "symbol": "AppointmentBreakdownRows",
+              "line": 554
+            },
+            {
+              "symbol": "IncidentRow",
+              "line": 574
+            }
+          ]
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Período, métricas vs API, pendientes, detalle y retorno; desktop verdadero."
+    },
+    {
+      "id": "O02",
+      "title": "Agenda administrativa",
+      "role": "Owner",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/OWNER.md",
+      "targets": [
+        "apps/web/src/features/agenda/AgendaWorkspace.tsx",
+        "apps/web/src/features/booking/BookingDirect.tsx",
+        "apps/web/src/features/agenda/ReceptionReservationDetail.tsx",
+        "apps/web/src/features/agenda/api.ts"
+      ],
+      "origin": [
+        {
+          "path": "src/surfaces/agenda/AgendaSurface.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "AgendaSurface",
+              "line": 75
+            },
+            {
+              "symbol": "renderLista",
+              "line": 200
+            },
+            {
+              "symbol": "renderFilaTurno",
+              "line": 341
+            },
+            {
+              "symbol": "renderGrilla",
+              "line": 391
+            }
+          ]
+        },
+        {
+          "path": "src/surfaces/agenda/NuevoTurnoView.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "NuevoTurnoView",
+              "line": 29
+            }
+          ]
+        },
+        {
+          "path": "src/surfaces/agenda/TurnoDetalleView.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "TurnoDetalleView",
+              "line": 29
+            }
+          ]
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Fecha y filtros, abrir/crear/reprogramar/cancelar según permiso, confirmar propagación."
+    },
+    {
+      "id": "O03",
+      "title": "Equipo",
+      "role": "Owner",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/OWNER.md",
+      "targets": [
+        "apps/web/src/features/team/TeamLanding.tsx",
+        "apps/web/src/features/team/TeamWorkspace.tsx",
+        "apps/web/src/features/professionals/ProfessionalsWorkspace.tsx"
+      ],
+      "origin": [
+        {
+          "path": "src/surfaces/TeamSurface.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "TeamSurface",
+              "line": 4
+            }
+          ]
+        },
+        {
+          "path": "src/surfaces/personal/PersonalSurface.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "PersonalSurface",
+              "line": 75
+            },
+            {
+              "symbol": "renderDirectory",
+              "line": 156
+            }
+          ]
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Navegar listado y perfiles, alta autorizada, retorno y sin destinos duplicados."
+    },
+    {
+      "id": "O04",
+      "title": "Personal",
+      "role": "Owner",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/OWNER.md",
+      "targets": [
+        "apps/web/src/features/team/TeamWorkspace.tsx",
+        "apps/web/src/features/team/team.css",
+        "apps/web/src/features/professionals/ProfessionalsWorkspace.tsx"
+      ],
+      "origin": [
+        {
+          "path": "src/surfaces/personal/PersonalSurface.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "renderProfile",
+              "line": 202
+            },
+            {
+              "symbol": "PersonalFilters",
+              "line": 248
+            },
+            {
+              "symbol": "NewMember",
+              "line": 259
+            },
+            {
+              "symbol": "EditIdentity",
+              "line": 282
+            },
+            {
+              "symbol": "Access",
+              "line": 412
+            },
+            {
+              "symbol": "Permissions",
+              "line": 416
+            },
+            {
+              "symbol": "Responsibilities",
+              "line": 425
+            },
+            {
+              "symbol": "Deactivate",
+              "line": 432
+            },
+            {
+              "symbol": "LinkAccount",
+              "line": 437
+            }
+          ]
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Invitar QA, cambiar datos permitidos; último Owner no desactivable, verificar denegación."
+    },
+    {
+      "id": "O05",
+      "title": "Horarios y ausencias",
+      "role": "Owner",
+      "prior_observation": "RESIDUAL_UNACCREDITED",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/OWNER.md",
+      "targets": [
+        "apps/web/src/features/schedules/ScheduleTeamWorkspace.tsx",
+        "apps/web/src/features/schedules/ScheduleWorkspace.tsx",
+        "apps/web/src/features/schedules/WeeklyScheduleEditor.tsx",
+        "apps/web/src/features/availability/AvailabilityWorkspace.tsx",
+        "apps/web/src/features/absence/AbsenceWorkspace.tsx"
+      ],
+      "origin": [
+        {
+          "path": "src/surfaces/personal/PersonalSurface.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "ScheduleEditor",
+              "line": 295
+            },
+            {
+              "symbol": "Exceptions",
+              "line": 315
+            }
+          ]
+        },
+        {
+          "path": "src/surfaces/MoreSurface.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "ScheduleSurface",
+              "line": 194
+            },
+            {
+              "symbol": "WeekSchedule",
+              "line": 209
+            },
+            {
+              "symbol": "ExceptionEditor",
+              "line": 211
+            },
+            {
+              "symbol": "AvailabilityPreview",
+              "line": 214
+            }
+          ]
+        }
+      ],
+      "next_action": "Read exact original and transfer missing composition/integration; KEEP only proven",
+      "required_acceptance": "Editar horario QA, verificar disponibilidad cliente; ausencia afecta slots; error conflicto."
+    },
+    {
+      "id": "O06",
+      "title": "Servicios y oferta",
+      "role": "Owner",
+      "prior_observation": "RESIDUAL_UNACCREDITED",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/OWNER.md",
+      "targets": [
+        "apps/web/src/features/catalog/CatalogWorkspace.tsx",
+        "apps/web/src/features/catalog/CategoriesWorkspace.tsx",
+        "apps/web/src/features/catalog/CreateServiceWorkspace.tsx",
+        "apps/web/src/features/catalog/ServiceDetail.tsx",
+        "apps/web/src/features/catalog/useDirtyGuard.ts",
+        "apps/web/src/features/catalog/api.ts"
+      ],
+      "origin": [
+        {
+          "path": "src/surfaces/MoreSurface.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "ServicesSurface",
+              "line": 118
+            },
+            {
+              "symbol": "ServiceEdit",
+              "line": 134
+            },
+            {
+              "symbol": "ServiceVariants",
+              "line": 136
+            },
+            {
+              "symbol": "ProfessionalEligibility",
+              "line": 137
+            },
+            {
+              "symbol": "CategoryEditor",
+              "line": 138
+            },
+            {
+              "symbol": "ServiceImpact",
+              "line": 139
+            }
+          ]
+        }
+      ],
+      "next_action": "Read exact original and transfer missing composition/integration; KEEP only proven",
+      "required_acceptance": "Crear/editar servicio QA, confirmar visible si publicado, volver con cambios sin guardar protegido."
+    },
+    {
+      "id": "O07",
+      "title": "Productos",
+      "role": "Owner",
+      "prior_observation": "RESIDUAL_UNACCREDITED",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/OWNER.md",
+      "targets": [
+        "apps/web/src/features/inventory/InventoryWorkspace.tsx",
+        "apps/web/src/features/inventory/inventory.css",
+        "apps/web/src/features/inventory/api.ts"
+      ],
+      "origin": [
+        {
+          "path": "src/surfaces/InventorySurface.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "InventorySurface",
+              "line": 124
+            },
+            {
+              "symbol": "ArticleGroup",
+              "line": 387
+            },
+            {
+              "symbol": "ArticleDetail",
+              "line": 671
+            },
+            {
+              "symbol": "CreateArticleScreen",
+              "line": 784
+            },
+            {
+              "symbol": "ArticleEditor",
+              "line": 878
+            }
+          ]
+        }
+      ],
+      "next_action": "Read exact original and transfer missing composition/integration; KEEP only proven",
+      "required_acceptance": "Alta/edición y detalle; comprobar inventario y publicación según permiso."
+    },
+    {
+      "id": "O08",
+      "title": "Insumos",
+      "role": "Owner",
+      "prior_observation": "RESIDUAL_UNACCREDITED",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/OWNER.md",
+      "targets": [
+        "apps/web/src/features/inventory/InventoryWorkspace.tsx",
+        "apps/web/src/features/inventory/api.ts"
+      ],
+      "origin": [
+        {
+          "path": "src/surfaces/InventorySurface.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "InventorySurface",
+              "line": 124
+            },
+            {
+              "symbol": "ArticleGroup",
+              "line": 387
+            },
+            {
+              "symbol": "ArticleDetail",
+              "line": 671
+            },
+            {
+              "symbol": "ConsumeScreen",
+              "line": 1277
+            },
+            {
+              "symbol": "ConsumptionByStaff",
+              "line": 1392
+            }
+          ]
+        }
+      ],
+      "next_action": "Read exact original and transfer missing composition/integration; KEEP only proven",
+      "required_acceptance": "Cambiar vista y abrir detalle, registrar consumo/pérdida QA, ledger correcto."
+    },
+    {
+      "id": "O09",
+      "title": "Movimientos",
+      "role": "Owner",
+      "prior_observation": "RESIDUAL_UNACCREDITED",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/OWNER.md",
+      "targets": [
+        "apps/web/src/features/inventory/InventoryWorkspace.tsx",
+        "apps/web/src/features/inventory/api.ts",
+        "apps/web/src/features/reporting/HistoryWorkspace.tsx"
+      ],
+      "origin": [
+        {
+          "path": "src/surfaces/InventorySurface.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "MovementHistory",
+              "line": 1032
+            },
+            {
+              "symbol": "MovementDetail",
+              "line": 1069
+            },
+            {
+              "symbol": "ReceiveScreen",
+              "line": 1105
+            },
+            {
+              "symbol": "TransferScreen",
+              "line": 1419
+            },
+            {
+              "symbol": "CountScreen",
+              "line": 1473
+            },
+            {
+              "symbol": "LossScreen",
+              "line": 1551
+            },
+            {
+              "symbol": "LocationBalances",
+              "line": 1006
+            }
+          ]
+        }
+      ],
+      "next_action": "Read exact original and transfer missing composition/integration; KEEP only proven",
+      "required_acceptance": "Movimiento real QA, comprobar antes/después y trazabilidad, denegar inválido."
+    },
+    {
+      "id": "O10",
+      "title": "Finanzas",
+      "role": "Owner",
+      "prior_observation": "RESIDUAL_UNACCREDITED",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/OWNER.md",
+      "targets": [
+        "apps/web/src/features/finance/FinanceWorkspace.tsx",
+        "apps/web/src/features/finance/OwnerFinanceOverview.tsx",
+        "apps/web/src/features/finance/finance.css",
+        "apps/web/src/features/finance/api.ts"
+      ],
+      "origin": [
+        {
+          "path": "src/surfaces/FinanceSurface.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "FinanceSurface",
+              "line": 40
+            },
+            {
+              "symbol": "SummaryRoot",
+              "line": 61
+            },
+            {
+              "symbol": "MovementsRoot",
+              "line": 66
+            },
+            {
+              "symbol": "PendingRoot",
+              "line": 72
+            },
+            {
+              "symbol": "DeepSurface",
+              "line": 77
+            }
+          ]
+        }
+      ],
+      "next_action": "Read exact original and transfer missing composition/integration; KEEP only proven",
+      "required_acceptance": "Cambiar vistas rápidamente, comprobar datos, detalle, regreso, desktop y reduced motion."
+    },
+    {
+      "id": "O11",
+      "title": "Caja y reporting",
+      "role": "Owner",
+      "prior_observation": "RESIDUAL_UNACCREDITED",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/OWNER.md",
+      "targets": [
+        "apps/web/src/features/finance/CashDetail.tsx",
+        "apps/web/src/features/reporting/ReportingWorkspace.tsx",
+        "apps/web/src/features/reporting/IndicatorDetail.tsx",
+        "apps/web/src/features/reporting/InterventionsPanel.tsx",
+        "apps/web/src/features/reporting/SaleDetail.tsx",
+        "apps/web/src/features/reporting/HistoryWorkspace.tsx"
+      ],
+      "origin": [
+        {
+          "path": "src/surfaces/FinanceSurface.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "CashWorkbench",
+              "line": 180
+            },
+            {
+              "symbol": "CollectionWorkbench",
+              "line": 118
+            },
+            {
+              "symbol": "RecoveryWorkbench",
+              "line": 196
+            }
+          ]
+        },
+        {
+          "path": "src/surfaces/OverviewSurface.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "OverviewSurface",
+              "line": 110
+            }
+          ]
+        }
+      ],
+      "next_action": "Read exact original and transfer missing composition/integration; KEEP only proven",
+      "required_acceptance": "Comprobar métricas con datos persistidos, detalle de misma venta/caja, permiso y correcciones."
+    },
+    {
+      "id": "O12",
+      "title": "Pedidos",
+      "role": "Owner",
+      "prior_observation": "RESIDUAL_UNACCREDITED",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/OWNER.md",
+      "targets": [
+        "apps/web/src/features/orders/OrdersWorkspace.tsx",
+        "apps/web/src/features/orders/OrderPrimaryAction.tsx",
+        "apps/web/src/features/orders/api.ts"
+      ],
+      "origin": [
+        {
+          "path": "src/surfaces/InventorySurface.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "OrdersList",
+              "line": 1725
+            },
+            {
+              "symbol": "OrderDetail",
+              "line": 1763
+            },
+            {
+              "symbol": "PrepareScreen",
+              "line": 1831
+            },
+            {
+              "symbol": "PaymentScreen",
+              "line": 1871
+            },
+            {
+              "symbol": "DeliveryScreen",
+              "line": 1924
+            },
+            {
+              "symbol": "CancelScreen",
+              "line": 1969
+            }
+          ]
+        }
+      ],
+      "next_action": "Read exact original and transfer missing composition/integration; KEEP only proven",
+      "required_acceptance": "Pedido visible de Client, transición y seguimiento; acción inválida no cambia estado."
+    },
+    {
+      "id": "O13",
+      "title": "Cursos",
+      "role": "Owner",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/OWNER.md",
+      "targets": [
+        "apps/web/src/features/courses/CoursesWorkspace.tsx",
+        "apps/web/src/features/courses/CourseSessionsWorkspace.tsx",
+        "apps/web/src/features/courses/api.ts"
+      ],
+      "origin": [
+        {
+          "path": "src/surfaces/MoreSurface.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "CoursesSurface",
+              "line": 140
+            },
+            {
+              "symbol": "CourseEditor",
+              "line": 163
+            },
+            {
+              "symbol": "ProgramEditor",
+              "line": 165
+            },
+            {
+              "symbol": "CourseSessionEditor",
+              "line": 166
+            },
+            {
+              "symbol": "SessionReschedule",
+              "line": 167
+            }
+          ]
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Crear y editar curso QA, sesiones, visibilidad comercial publicada; denegar no permitido."
+    },
+    {
+      "id": "O14",
+      "title": "Clientes",
+      "role": "Owner",
+      "prior_observation": "RESIDUAL_UNACCREDITED",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/OWNER.md",
+      "targets": [
+        "apps/web/src/features/clients/ClientsWorkspace.tsx",
+        "apps/web/src/features/clients/clients.css",
+        "apps/web/src/features/clients/api.ts"
+      ],
+      "origin": [
+        {
+          "path": "src/surfaces/MoreSurface.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "ClientsSurface",
+              "line": 93
+            },
+            {
+              "symbol": "ClientCreate",
+              "line": 111
+            },
+            {
+              "symbol": "ClientEdit",
+              "line": 113
+            },
+            {
+              "symbol": "ClientContact",
+              "line": 116
+            },
+            {
+              "symbol": "ArchiveReview",
+              "line": 117
+            }
+          ]
+        }
+      ],
+      "next_action": "Read exact original and transfer missing composition/integration; KEEP only proven",
+      "required_acceptance": "Alta/edición QA permitida, persistencia, aislamiento; acciones no autorizadas ausentes."
+    },
+    {
+      "id": "O15",
+      "title": "Acuerdos y obligaciones",
+      "role": "Owner",
+      "prior_observation": "RESIDUAL_UNACCREDITED",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/OWNER.md",
+      "targets": [
+        "apps/web/src/features/economy/EconomyWorkspace.tsx",
+        "apps/web/src/features/economy/api.ts"
+      ],
+      "origin": [
+        {
+          "path": "src/surfaces/personal/PersonalSurface.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "EconomySummary",
+              "line": 345
+            },
+            {
+              "symbol": "AgreementDetail",
+              "line": 353
+            },
+            {
+              "symbol": "AgreementEditor",
+              "line": 362
+            },
+            {
+              "symbol": "AgreementReview",
+              "line": 374
+            },
+            {
+              "symbol": "AgreementsHistory",
+              "line": 379
+            },
+            {
+              "symbol": "Settlements",
+              "line": 383
+            },
+            {
+              "symbol": "SettlementDetail",
+              "line": 388
+            },
+            {
+              "symbol": "Payment",
+              "line": 401
+            }
+          ]
+        }
+      ],
+      "next_action": "Read exact original and transfer missing composition/integration; KEEP only proven",
+      "required_acceptance": "Crear/editar acuerdo autorizado QA, obligaciones y snapshots correctos tras recarga."
+    },
+    {
+      "id": "O16",
+      "title": "Avisos",
+      "role": "Owner",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/OWNER.md",
+      "targets": [
+        "apps/web/src/components/StaffHeader.tsx",
+        "apps/web/src/components/staff-header.css",
+        "apps/web/src/features/agenda/api.ts",
+        "apps/web/src/features/attendance/api.ts",
+        "apps/web/src/features/finance/api.ts"
+      ],
+      "origin": [
+        {
+          "path": "src/overlays/NotificationsPanel.tsx",
+          "exists_in_package": true,
+          "symbols": []
+        },
+        {
+          "path": "src/components/StaffHeader.tsx",
+          "exists_in_package": true,
+          "symbols": []
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Avisos con/ sin datos, fallo parcial, retry, abrir entidad; no fugas al cambiar contexto."
+    },
+    {
+      "id": "O17",
+      "title": "Más y configuración",
+      "role": "Owner",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/OWNER.md",
+      "targets": [
+        "apps/web/src/components/StaffDestinations.tsx",
+        "apps/web/src/features/account/AccountWorkspace.tsx",
+        "apps/web/src/features/access/ContextWorkspace.tsx"
+      ],
+      "origin": [
+        {
+          "path": "src/surfaces/MoreSurface.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "MoreSurface",
+              "line": 52
+            },
+            {
+              "symbol": "SettingsSurface",
+              "line": 216
+            },
+            {
+              "symbol": "ActivitySurface",
+              "line": 245
+            }
+          ]
+        },
+        {
+          "path": "src/overlays/AccountPanel.tsx",
+          "exists_in_package": true,
+          "symbols": []
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Cada destino real, retorno, contexto y logout explícito; escritorio y móvil."
+    },
+    {
+      "id": "C01",
+      "title": "Entrada al negocio",
+      "role": "Client",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/CLIENT.md",
+      "targets": [
+        "apps/web/src/features/public-store/BusinessDirectory.tsx",
+        "apps/web/src/features/public-store/BusinessPicker.tsx",
+        "apps/web/src/features/public-store/Storefront.tsx",
+        "apps/web/src/app/page.tsx"
+      ],
+      "origin": [
+        {
+          "path": "src/client/screens/home.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "HomeScreen",
+              "line": 27
+            },
+            {
+              "symbol": "AltBusinessScreen",
+              "line": 752
+            }
+          ]
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Abrir vínculo directo, elegir negocio cuando falta, reservar con el mismo contexto."
+    },
+    {
+      "id": "C02",
+      "title": "Home comercial",
+      "role": "Client",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/CLIENT.md",
+      "targets": [
+        "apps/web/src/features/public-store/Storefront.tsx",
+        "apps/web/src/features/public-store/CommercialComponents.tsx",
+        "apps/web/src/features/public-store/client-store.css",
+        "apps/web/src/features/public-store/commercial-components.css"
+      ],
+      "origin": [
+        {
+          "path": "src/client/screens/home.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "HomeScreen",
+              "line": 27
+            }
+          ]
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Ver negocio poblado, secciones sin títulos duplicados, CTA navega a reserva, mobile/desktop."
+    },
+    {
+      "id": "C03",
+      "title": "Servicios y variantes",
+      "role": "Client",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/CLIENT.md",
+      "targets": [
+        "apps/web/src/features/public-store/CommercialComponents.tsx",
+        "apps/web/src/features/public-store/Storefront.tsx",
+        "apps/web/src/features/public-store/BookingFlow.tsx"
+      ],
+      "origin": [
+        {
+          "path": "src/client/screens/home.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "ServicesScreen",
+              "line": 339
+            },
+            {
+              "symbol": "ServiceDetailScreen",
+              "line": 377
+            }
+          ]
+        },
+        {
+          "path": "src/client/components/commerce.tsx",
+          "exists_in_package": true,
+          "symbols": []
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Elegir variante real; comprobar precio/duración en ticket y disponibilidad."
+    },
+    {
+      "id": "C04",
+      "title": "Profesionales",
+      "role": "Client",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/CLIENT.md",
+      "targets": [
+        "apps/web/src/features/public-store/CommercialComponents.tsx",
+        "apps/web/src/features/public-store/Storefront.tsx",
+        "apps/web/src/features/public-store/BookingFlow.tsx"
+      ],
+      "origin": [
+        {
+          "path": "src/client/screens/home.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "ProfessionalsScreen",
+              "line": 464
+            },
+            {
+              "symbol": "ProfessionalScreen",
+              "line": 517
+            }
+          ]
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Elegir profesional elegible, abrir perfil, reservar con prefijado; no ofrecer no disponible."
+    },
+    {
+      "id": "C05",
+      "title": "Trabajos",
+      "role": "Client",
+      "prior_observation": "RESIDUAL_UNACCREDITED",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/CLIENT.md",
+      "targets": [
+        "apps/web/src/features/public-store/Storefront.tsx",
+        "apps/web/src/features/public-store/CommercialComponents.tsx"
+      ],
+      "origin": [
+        {
+          "path": "src/client/screens/home.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "WorksScreen",
+              "line": 211
+            },
+            {
+              "symbol": "WorkDetailScreen",
+              "line": 279
+            }
+          ]
+        },
+        {
+          "path": "src/client/components/media.tsx",
+          "exists_in_package": true,
+          "symbols": []
+        }
+      ],
+      "next_action": "Read exact original and transfer missing composition/integration; KEEP only proven",
+      "required_acceptance": "Abrir y navegar trabajos reales si soportados; si falta dato, delta documentado y no PASS ficticio."
+    },
+    {
+      "id": "C06",
+      "title": "Disponibilidad",
+      "role": "Client",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/CLIENT.md",
+      "targets": [
+        "apps/web/src/features/public-store/BookingFlow.tsx",
+        "apps/web/src/features/booking/BookingControls.tsx",
+        "apps/web/src/features/public-store/api.ts"
+      ],
+      "origin": [
+        {
+          "path": "src/client/screens/booking-flow.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "refreshAvailability",
+              "line": 183
+            },
+            {
+              "symbol": "selectPreference",
+              "line": 179
+            }
+          ]
+        },
+        {
+          "path": "src/client/screens/booking.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "refreshAvailability",
+              "line": 132
+            }
+          ]
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Fecha/slot real, cambio profesional actualiza, no reservar pasado, conflicto real."
+    },
+    {
+      "id": "C07",
+      "title": "Reserva full-screen",
+      "role": "Client",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/CLIENT.md",
+      "targets": [
+        "apps/web/src/features/public-store/BookingFlow.tsx",
+        "apps/web/src/features/booking/BookingControls.tsx",
+        "apps/web/src/app/(public)/reservar/page.tsx"
+      ],
+      "origin": [
+        {
+          "path": "src/client/screens/booking-flow.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "BookingFlowScreen",
+              "line": 61
+            },
+            {
+              "symbol": "go",
+              "line": 174
+            },
+            {
+              "symbol": "advance",
+              "line": 192
+            },
+            {
+              "symbol": "retreat",
+              "line": 202
+            }
+          ]
+        },
+        {
+          "path": "src/client/screens/booking.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "BookingScreen",
+              "line": 47
+            }
+          ]
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Completar pasos, retroceder y editar, confirmar sólo con datos válidos."
+    },
+    {
+      "id": "C08",
+      "title": "Datos Client",
+      "role": "Client",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/CLIENT.md",
+      "targets": [
+        "apps/web/src/features/public-store/BookingFlow.tsx",
+        "apps/web/src/features/public-store/api.ts"
+      ],
+      "origin": [
+        {
+          "path": "src/client/screens/booking-flow.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "BookingFlowScreen",
+              "line": 61
+            }
+          ]
+        },
+        {
+          "path": "src/client/screens/booking.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "BookingScreen",
+              "line": 47
+            }
+          ]
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Invitado y autenticado completan reserva; DB no crea CRM implícito."
+    },
+    {
+      "id": "C09",
+      "title": "Productos adicionales",
+      "role": "Client",
+      "prior_observation": "RESIDUAL_UNACCREDITED",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/CLIENT.md",
+      "targets": [
+        "apps/web/src/features/public-store/BookingFlow.tsx",
+        "apps/web/src/features/orders/ProductCatalog.tsx",
+        "apps/web/src/features/orders/api.ts"
+      ],
+      "origin": [
+        {
+          "path": "src/client/screens/booking-flow.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "BookingFlowScreen",
+              "line": 61
+            }
+          ]
+        },
+        {
+          "path": "src/client/screens/products.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "ProductsScreen",
+              "line": 33
+            },
+            {
+              "symbol": "CartScreen",
+              "line": 189
+            }
+          ]
+        }
+      ],
+      "next_action": "Read exact original and transfer missing composition/integration; KEEP only proven",
+      "required_acceptance": "Agregar/quitar intención, confirmar reserva sin generar venta no autorizada."
+    },
+    {
+      "id": "C10",
+      "title": "Revisión editable",
+      "role": "Client",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/CLIENT.md",
+      "targets": [
+        "apps/web/src/features/public-store/BookingFlow.tsx",
+        "apps/web/src/features/booking/BookingControls.tsx",
+        "packages/ui/src/index.tsx"
+      ],
+      "origin": [
+        {
+          "path": "src/client/screens/booking-flow.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "editFromReview",
+              "line": 215
+            },
+            {
+              "symbol": "confirm",
+              "line": 230
+            }
+          ]
+        },
+        {
+          "path": "src/client/screens/booking.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "ConfirmBookingSheet",
+              "line": 671
+            }
+          ]
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Editar servicio/profesional/slot/contacto; resto se conserva; precio y slot se recalculan."
+    },
+    {
+      "id": "C11",
+      "title": "Resultado reserva",
+      "role": "Client",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/CLIENT.md",
+      "targets": [
+        "apps/web/src/features/public-store/BookingFlow.tsx",
+        "apps/web/src/features/client-auth/ClientReservations.tsx"
+      ],
+      "origin": [
+        {
+          "path": "src/client/screens/booking.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "BookingResultView",
+              "line": 828
+            },
+            {
+              "symbol": "BookingResultScreen",
+              "line": 933
+            }
+          ]
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Confirmar y recargar, misma reserva; no exponer credencial en logs/captura."
+    },
+    {
+      "id": "C12",
+      "title": "Gestión privada",
+      "role": "Client",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/CLIENT.md",
+      "targets": [
+        "apps/web/src/features/client-auth/ClientReservations.tsx",
+        "apps/web/src/app/(public)/mis-reservas/page.tsx",
+        "apps/web/src/app/cliente/mis-reservas/page.tsx"
+      ],
+      "origin": [
+        {
+          "path": "src/client/screens/reservations.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "MyReservationsScreen",
+              "line": 68
+            },
+            {
+              "symbol": "ReservationDetailScreen",
+              "line": 183
+            },
+            {
+              "symbol": "PrivateAccessScreen",
+              "line": 634
+            }
+          ]
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Invitado válido accede sólo su reserva; autenticado sólo propias; secreto inválido denegado."
+    },
+    {
+      "id": "C13",
+      "title": "Reprogramación",
+      "role": "Client",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/CLIENT.md",
+      "targets": [
+        "apps/web/src/features/client-auth/ClientReservations.tsx",
+        "apps/web/src/features/booking/BookingControls.tsx",
+        "apps/web/src/features/public-store/api.ts"
+      ],
+      "origin": [
+        {
+          "path": "src/client/screens/reservations.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "RescheduleScreen",
+              "line": 337
+            },
+            {
+              "symbol": "confirm",
+              "line": 390
+            }
+          ]
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Reprogramar permitido y Staff ve cambio; fuera de ventana denegado sin pérdida."
+    },
+    {
+      "id": "C14",
+      "title": "Cancelación",
+      "role": "Client",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/CLIENT.md",
+      "targets": [
+        "apps/web/src/features/client-auth/ClientReservations.tsx",
+        "apps/web/src/features/public-store/api.ts"
+      ],
+      "origin": [
+        {
+          "path": "src/client/screens/reservations.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "CancelReservationScreen",
+              "line": 499
+            },
+            {
+              "symbol": "confirmCancel",
+              "line": 523
+            }
+          ]
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Cancelar válida, otros roles observan, fuera de ventana/no credencial deniega."
+    },
+    {
+      "id": "C15",
+      "title": "Productos/pedidos",
+      "role": "Client",
+      "prior_observation": "RESIDUAL_UNACCREDITED",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/CLIENT.md",
+      "targets": [
+        "apps/web/src/features/orders/ProductCatalog.tsx",
+        "apps/web/src/features/orders/api.ts",
+        "apps/web/src/app/(public)/productos/page.tsx",
+        "apps/web/src/app/(public)/productos/[sku]/page.tsx",
+        "apps/web/src/app/(public)/pedidos/[id]/page.tsx"
+      ],
+      "origin": [
+        {
+          "path": "src/client/screens/products.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "ProductsScreen",
+              "line": 33
+            },
+            {
+              "symbol": "ProductDetailScreen",
+              "line": 106
+            },
+            {
+              "symbol": "CartScreen",
+              "line": 189
+            },
+            {
+              "symbol": "OrderRequestScreen",
+              "line": 277
+            },
+            {
+              "symbol": "OrderResultScreen",
+              "line": 452
+            },
+            {
+              "symbol": "OrdersScreen",
+              "line": 512
+            },
+            {
+              "symbol": "OrderTrackingScreen",
+              "line": 565
+            }
+          ]
+        }
+      ],
+      "next_action": "Read exact original and transfer missing composition/integration; KEEP only proven",
+      "required_acceptance": "Solicitar producto autorizado, seguir mismo pedido, permiso ajeno denegado; no venta/stock ficticio."
+    },
+    {
+      "id": "C16",
+      "title": "Cursos",
+      "role": "Client",
+      "prior_observation": "RESIDUAL_UNACCREDITED",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/CLIENT.md",
+      "targets": [
+        "apps/web/src/features/courses/api.ts",
+        "apps/web/src/app/(public)/cursos/publicos/page.tsx"
+      ],
+      "origin": [
+        {
+          "path": "src/client/screens/courses.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "CoursesScreen",
+              "line": 24
+            },
+            {
+              "symbol": "CourseDetailScreen",
+              "line": 87
+            }
+          ]
+        }
+      ],
+      "next_action": "Read exact original and transfer missing composition/integration; KEEP only proven",
+      "required_acceptance": "Ver curso publicado y detalle real; no mostrar curso privado."
+    },
+    {
+      "id": "C17",
+      "title": "Mis cosas",
+      "role": "Client",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/CLIENT.md",
+      "targets": [
+        "apps/web/src/features/client-auth/ClientReservations.tsx",
+        "apps/web/src/features/client-auth/flows.tsx",
+        "apps/web/src/app/cliente/mis-cosas/page.tsx"
+      ],
+      "origin": [
+        {
+          "path": "src/client/screens/identity.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "MyThingsScreen",
+              "line": 33
+            }
+          ]
+        },
+        {
+          "path": "src/client/screens/reservations.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "MyReservationsScreen",
+              "line": 68
+            }
+          ]
+        },
+        {
+          "path": "src/client/screens/products.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "OrdersScreen",
+              "line": 512
+            }
+          ]
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Login completo, reservas/pedidos de la cuenta, detalle y retorno; no datos ajenos."
+    },
+    {
+      "id": "C18",
+      "title": "Identidad y cuenta",
+      "role": "Client",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/POV/CLIENT.md",
+      "targets": [
+        "apps/web/src/features/client-auth/flows.tsx",
+        "apps/web/src/features/client-auth/ClientFrame.tsx",
+        "apps/web/src/features/client-auth/api.ts"
+      ],
+      "origin": [
+        {
+          "path": "src/client/screens/identity.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "LoginScreen",
+              "line": 205
+            },
+            {
+              "symbol": "RegisterScreen",
+              "line": 276
+            },
+            {
+              "symbol": "VerifyPhoneScreen",
+              "line": 351
+            },
+            {
+              "symbol": "RecoverScreen",
+              "line": 408
+            },
+            {
+              "symbol": "ProfileScreen",
+              "line": 469
+            },
+            {
+              "symbol": "ProfileEditScreen",
+              "line": 533
+            },
+            {
+              "symbol": "ChangePhoneScreen",
+              "line": 605
+            }
+          ]
+        },
+        {
+          "path": "src/client/screens/reservations.tsx",
+          "exists_in_package": true,
+          "symbols": [
+            {
+              "symbol": "SessionExpiredScreen",
+              "line": 741
+            }
+          ]
+        }
+      ],
+      "next_action": "Check actual consumer and prior evidence; complete differences and missing variants, then revalidate",
+      "required_acceptance": "Completar login hasta Mis cosas; MFA real, invalidación, error y recuperación; no acceso Staff."
+    },
+    {
+      "id": "S00",
+      "title": "Transversal S00",
+      "role": "Shared",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/00_SHARED_SHELL_AUTH.md",
+      "next_action": "Verify preserved Codex work, correct residual, revalidate consumers"
+    },
+    {
+      "id": "S01",
+      "title": "Transversal S01",
+      "role": "Shared",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/00_SHARED_SHELL_AUTH.md",
+      "next_action": "Verify preserved Codex work, correct residual, revalidate consumers"
+    },
+    {
+      "id": "S02",
+      "title": "Transversal S02",
+      "role": "Shared",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/00_SHARED_SHELL_AUTH.md",
+      "next_action": "Verify preserved Codex work, correct residual, revalidate consumers"
+    },
+    {
+      "id": "S03",
+      "title": "Transversal S03",
+      "role": "Shared",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/00_SHARED_SHELL_AUTH.md",
+      "next_action": "Verify preserved Codex work, correct residual, revalidate consumers"
+    },
+    {
+      "id": "S04",
+      "title": "Transversal S04",
+      "role": "Shared",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/00_SHARED_SHELL_AUTH.md",
+      "next_action": "Verify preserved Codex work, correct residual, revalidate consumers"
+    },
+    {
+      "id": "S05",
+      "title": "Transversal S05",
+      "role": "Shared",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/00_SHARED_SHELL_AUTH.md",
+      "next_action": "Verify preserved Codex work, correct residual, revalidate consumers"
+    },
+    {
+      "id": "S06",
+      "title": "Transversal S06",
+      "role": "Shared",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/00_SHARED_SHELL_AUTH.md",
+      "next_action": "Verify preserved Codex work, correct residual, revalidate consumers"
+    },
+    {
+      "id": "S07",
+      "title": "Transversal S07",
+      "role": "Shared",
+      "prior_observation": "REVALIDATE_PREVIOUS_PARTIAL",
+      "acceptance": "PENDING",
+      "plan": "PLAN/00_SHARED_SHELL_AUTH.md",
+      "next_action": "Verify preserved Codex work, correct residual, revalidate consumers"
+    }
+  ]
+}

@@ -1,10 +1,8 @@
 import { MfaChallenge } from "@/features/client-auth/flows";
-import { businessHref } from "@/features/public-store/api";
+import { clientBusinessId } from "@/features/public-store/api";
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ businessId?: string }> }) {
-  const { businessId } = await searchParams;
-  const booking = typeof businessId === "string" && /^[a-f0-9-]{36}$/i.test(businessId)
-    ? businessHref("/reservar", businessId, { resume: "1" })
-    : undefined;
-  return <MfaChallenge booking={booking} />;
+export default async function Page({ searchParams }: { searchParams: Promise<{ businessId?: string; resume?: string }> }) {
+  const query = await searchParams;
+  const businessId = clientBusinessId(query.businessId);
+  return <MfaChallenge businessId={businessId} resume={Boolean(businessId && query.resume === "1")} />;
 }

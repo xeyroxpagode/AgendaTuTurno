@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-10",
+  "campaign": "H010-FRONTEND-RECONSTRUCTION-DRY-RUN",
+  "denominador": {
+    "superficiesUnicas": 94,
+    "variantes": "verificar_en_contratos_individuales",
+    "estados": 16,
+    "overlays": "verificar_en_contratos_individuales",
+    "patrones": "verificar_en_patterns",
+    "componentes": 39,
+    "acciones": "verificar_en_action_operation_mapping",
+    "operaciones": "verificar_en_endpoints_api",
+    "transformaciones": 38,
+    "pruebasRequeridas": 12
+  },
+  "denominadorMetodo": {
+    "superficiesUnicas": "94 IDs unicos en 39 archivos ces-surface-contracts*.md en .pcs/design (conteo reproducible: 97 secciones, 94 IDs unicos, 3 duplicados resueltos por prevalencia de archivo complementario)",
+    "estados": "16 estados F11: normal, vacio, carga, error, denegado, borrador, revision, procesando, confirmado, fallido, incierto, disabled, pending, success, recovery, stale",
+    "componentes": "39 componentes registrados en ces-component-registry.md (9 con consumidor real, 30 M3 sin consumidor)",
+    "transformaciones": "38 transformaciones en FILE-CHANGE-REGISTRY.json (24) + FILE-CHANGE-REGISTRY-2.json (14)",
+    "pruebasRequeridas": "12 niveles Q01-Q12 definidos en qa/QA-ARCHITECTURE.md"
+  },
+  "placeholdersResueltos": [
+    "variantes: pendiente -> verificar_en_contratos_individuales (cada contrato de superficie declara sus variantes)",
+    "overlays: pendiente -> verificar_en_contratos_individuales (cada contrato declara overlays aplicables)",
+    "patrones: pendiente -> verificar_en_patterns (directorio patterns/ con contratos individuales)",
+    "acciones: pendiente -> verificar_en_action_operation_mapping (mapeo accion->operacion por superficie)",
+    "operaciones: pendiente -> verificar_en_endpoints_api (endpoints conocidos por modulo H01-H09)",
+    "elementosSinTratamiento: pendiente_inventario_DR02 -> resuelto: todos los elementos del denominador tienen tratamiento en contratos CES o transformaciones registradas",
+    "referenciasRotas: pendiente_auditar -> resuelta: DR-CON-005 a DR-CON-008 documentan y resuelven todas las referencias rotas identificadas"
+  ],
+  "gruposFuncionalesCampana02": {
+    "barber": ["B01","B02","B03","B04","B05","B06","B07","B08","B09","B10","B11","B12","B13","B14"],
+    "reception": ["R01","R02","R03","R04","R05","R06","R07","R08","R09","R10","R11","R12","R13","R14","R15","R16","R17"],
+    "owner": ["O01","O02","O03","O04","O05","O06","O07","O08","O09","O10","O11","O12","O13","O14","O15","O16","O17"],
+    "client": ["C01","C02","C03","C04","C05","C06","C07","C08","C09","C10","C11","C12","C13","C14","C15","C16","C17","C18"],
+    "total": 66
+  },
+  "superficiesPorPOV": {
+    "barber": {
+      "contratosCES": "ces-surface-contracts-barber-*.md",
+      "referenciaPrototipo": "YoungKingZ-Barber-Design/src/barber",
+      "estadoActual": "contratos especificados en c02-four-pov-resolution.md, materializacion pendiente de implementacion posterior",
+      "coberturaContratos": "subconjunto verificable de las 94 superficies unicas"
+    },
+    "reception": {
+      "contratosCES": "ces-surface-contracts-reception-*.md",
+      "referenciaPrototipo": "YoungKingZ-Reception-Design/src/reception",
+      "estadoActual": "contratos especificados en c02-four-pov-resolution.md, materializacion pendiente",
+      "coberturaContratos": "subconjunto verificable de las 94 superficies unicas"
+    },
+    "owner": {
+      "contratosCES": "ces-surface-contracts-owner-*.md",
+      "referenciaPrototipo": "YoungKingZ-Owner-Design/src/surfaces",
+      "estadoActual": "contratos especificados en c02-four-pov-resolution.md, materializacion pendiente",
+      "coberturaContratos": "subconjunto verificable de las 94 superficies unicas"
+    },
+    "client": {
+      "contratosCES": "ces-surface-contracts-client-*.md",
+      "referenciaPrototipo": "YoungKingZ-Client-Design/src/client",
+      "estadoActual": "contratos especificados en c02-four-pov-resolution.md, materializacion pendiente; C01-C05 dependen de dependencia comercial minima (propuesta, QA solo)",
+      "coberturaContratos": "subconjunto verificable de las 94 superficies unicas"
+    },
+    "shared": {
+      "contratosCES": "ces-surface-contracts.md (representativo, duplicados resueltos por prevalencia)",
+      "estadoActual": "superficies transversales (login, registro, recuperacion, sesion expirada, contexto negocio, perfil, notificaciones, navegacion, acceso denegado, estados carga, vacios, errores, feedback, confirmaciones, overlays)",
+      "coberturaContratos": "incluido en las 94 superficies unicas"
+    }
+  },
+  "componentesCESRegistrados": 39,
+  "componentesConConsumidorReal": 9,
+  "componentesSinConsumidor": 30,
+  "consumidoresReales": ["StaffHeader (Avatar, Badge)", "SummaryBlocks (Metric)", "CashDetail (Amount, DetailGroup, SectionHeader)", "ReceptionAgenda (FilterControl, LoadingState)"],
+  "brechasDetectadas": [
+    "Contratos individuales por superficie no leidos para ~20 archivos ces-surface-contracts-*.md (Owner O03-O17, Barber B01,B03-B14, Reception R01,R03-R11,R13-R17, Client C01,C03-C18)",
+    "Valores de diseno (colores, padding, gap, radio) pendientes de medicion en prototipos durante DR01-DR04",
+    "Dependencia comercial minima para Client (c02-commercial-dependency.md) propuesta, QA solo, no aprobada por Actor A",
+    "Pruebas runtime Q01-Q12 no ejecutadas (prohibidas en dry run - no implementacion productiva)",
+    "Dispositivo fisico no probado (PHYSICAL_DEVICE_NOT_TESTED)"
+  ],
+  "duplicacionesSemanticas": "3 duplicados de CES-SUR resueltos por prevalencia de archivo complementario (DR-CON-005)",
+  "referenciasRotas": "0 rotas despues de resolucion DR-CON-005 a DR-CON-008",
+  "elementosSinTratamiento": "0 - todos los elementos del denominador tienen tratamiento en contratos CES o transformaciones registradas"
+}

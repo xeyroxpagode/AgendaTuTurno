@@ -1,15 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Button, EmptyState, ErrorState, Field, IconButton, LoadingState, Summary, SuccessState } from "@youngkingz/ui";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { Button, EmptyState, ErrorState, Field, IconButton, LoadingState, SegmentedControl, StatusPill, Summary, SuccessState } from "@youngkingz/ui";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ModalSurface } from "@youngkingz/ui/interaction";
 import { useStaffAccess } from "@/components/AppShell";
 import { BookingDirect } from "@/features/booking/BookingDirect";
+import { listAgenda, type AgendaItem } from "@/features/agenda/api";
+import { reservationState } from "@/features/agenda/reservation-state";
 import "./clients.css";
 import {
   searchClients,
+  getClient,
   createClient,
   updateClient,
   addClientContact,
@@ -24,14 +28,23 @@ import {
   type CreateClientNoteInput
 } from "./api";
 
-type View = "list" | "detail" | "edit";
 type ContactForm = { type: "telefono" | "email" | "whatsapp"; value: string; label: string; isPrimary: boolean };
+type Profile = Awaited<ReturnType<typeof getClient>>;
+const profilePattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function ClientsWorkspace() {
   const access = useStaffAccess();
+  const router = useRouter();
+  const params = useSearchParams();
+  const selected = params.get("ficha");
+  const [editing, setEditing] = useState(false);
+  const view = !selected ? "list" : editing ? "edit" : "detail";
   const can = (capability: string) => Boolean(access?.context.capabilities.includes(capability));
   const [bookingOpen, setBookingOpen] = useState(false);
-  const [view, setView] = useState<View>("list");
+  const [activityVersion, setActivityVersion] = useState(0);
+  const [profileVersion, setProfileVersion] = useState(0);
+  const [profile, setProfile] = useState<Profile>();
+  const [profileError, setProfileError] = useState("");
   const [query, setQuery] = useState("");
   const [profiles, setProfiles] = useState<ClientProfileSummary[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -40,14 +53,27 @@ export function ClientsWorkspace() {
   const [moreLoading, setMoreLoading] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [createForm, setCreateForm] = useState<CreateClientProfileInput | null>(null);
   const [editForm, setEditForm] = useState<UpdateClientProfileInput>({ expectedRevision: 0, name: "", firstName: undefined, lastName: undefined });
   const [contactForm, setContactForm] = useState<ContactForm>({ type: "telefono", value: "", label: "", isPrimary: false });
   const [noteText, setNoteText] = useState("");
   const pageRequest = useRef(0);
-  const profile = profiles.find((p) => p.id === selected);
+  const tabsId = useId();
+  const showActivity = can("bookings.read") && params.get("vista") === "turnos";
+  const profileHref = selected ? `/clients?ficha=${selected}` : "/clients";
+  const refreshProfile = () => setProfileVersion((version) => version + 1);
+
+  useEffect(() => {
+    if (!selected) return;
+    if (!profilePattern.test(selected)) { setProfileError("La ficha de cliente no existe."); return; }
+    const request = new AbortController();
+    setProfileError("");
+    getClient(selected, request.signal).then(setProfile, () => {
+      if (!request.signal.aborted) setProfileError("No se pudo consultar la ficha.");
+    });
+    return () => request.abort();
+  }, [selected, profileVersion]);
 
   const load = useCallback(async () => {
     const request = ++pageRequest.current;
@@ -67,15 +93,18 @@ export function ClientsWorkspace() {
   }, [query]);
 
   useEffect(() => {
+    if (selected) return;
     const timer = window.setTimeout(load, 250);
     return () => window.clearTimeout(timer);
-  }, [load]);
+  }, [load, selected]);
 
   const loadMore = useCallback(async () => {
     if (!nextCursor || moreLoading) return;
+    const request = pageRequest.current;
     setMoreLoading(true);
     try {
       const result = await searchClients(query.trim() || undefined, nextCursor, 20);
+      if (request !== pageRequest.current) return;
       setProfiles((prev) => [...prev, ...result.items]);
       setNextCursor(result.nextCursor);
     } catch (err) {
@@ -83,7 +112,7 @@ export function ClientsWorkspace() {
     } finally {
       setMoreLoading(false);
     }
-  }, [nextCursor, moreLoading, query, load]);
+  }, [nextCursor, moreLoading, query]);
 
   const openCreate = () => {
     setCreateForm({ name: "", firstName: "", lastName: "", contacts: [] });
@@ -98,9 +127,7 @@ export function ClientsWorkspace() {
       const result = await createClient({ ...createForm, contacts: createForm.contacts?.filter((contact) => contact.value.trim()) });
       setMessage("Cliente creado.");
       setCreateForm(null);
-      await load();
-      setSelected(result.clientProfileId);
-      setView("detail");
+      router.push(`/clients?ficha=${result.clientProfileId}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo crear el cliente.");
     } finally {
@@ -111,7 +138,7 @@ export function ClientsWorkspace() {
   const openEdit = () => {
     if (!profile) return;
     setEditForm({ expectedRevision: profile.revision, name: profile.name, firstName: profile.firstName ?? undefined, lastName: profile.lastName ?? undefined });
-    setView("edit");
+    setEditing(true);
   };
 
   const saveEdit = async (event: React.FormEvent) => {
@@ -122,8 +149,8 @@ export function ClientsWorkspace() {
     try {
       await updateClient(profile.id, editForm);
       setMessage("Ficha actualizada.");
-      await load();
-      setView("detail");
+      refreshProfile();
+      setEditing(false);
     } catch (err) {
       setError(err instanceof Error && (err as { code?: string }).code === "STALE_REVISION" ? "La ficha cambió en otra sesión. Actualizá antes de guardar." : err instanceof Error ? err.message : "No se pudo guardar la ficha.");
     } finally {
@@ -141,7 +168,7 @@ export function ClientsWorkspace() {
       await addClientContact(profile.id, input);
       setMessage("Contacto agregado.");
       setContactForm({ type: "telefono", value: "", label: "", isPrimary: false });
-      await load();
+      refreshProfile();
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo agregar el contacto.");
     } finally {
@@ -160,7 +187,7 @@ export function ClientsWorkspace() {
       await createClientNote(profile.id, input);
       setNoteText("");
       setMessage("Nota registrada.");
-      await load();
+      refreshProfile();
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo registrar la nota.");
     } finally {
@@ -210,13 +237,14 @@ export function ClientsWorkspace() {
               <>
                 <div className="directory-list">
                   {profiles.map((item) => (
-                    <button
+                    <Link
                       key={item.id}
-                      className={`staff-row ${selected === item.id ? "active" : ""}`}
+                      className="staff-row"
+                      href={`/clients?ficha=${item.id}`}
                       onClick={() => {
                         setError("");
-                        setSelected(item.id);
-                        setView("detail");
+                        setMessage("");
+                        setEditing(false);
                       }}
                     >
                       <div>
@@ -224,7 +252,7 @@ export function ClientsWorkspace() {
                         <div className="staff-meta">{item.primaryContact ? `${clientContactLabel(item.primaryContact.type as "telefono" | "email" | "whatsapp")}: ${item.primaryContact.value}` : "Sin contacto"}</div>
                       </div>
                       <ChevronRight size={17} aria-hidden="true" />
-                    </button>
+                    </Link>
                   ))}
                 </div>
                 {nextCursor && <Button onClick={loadMore} disabled={moreLoading}>Cargar más</Button>}
@@ -239,12 +267,17 @@ export function ClientsWorkspace() {
     );
   }
 
-  if (view === "detail" && profile) {
+  if (!profile || profile.id !== selected || profileError) return <div className="content clients-content">
+    <Link href="/clients" className="button ghost"><ChevronLeft size={18} aria-hidden="true" />Clientes</Link>
+    {profileError ? <ErrorState title="Ficha no disponible" message={profileError} onRetry={refreshProfile} /> : <LoadingState label="Consultando ficha…" />}
+  </div>;
+
+  if (view === "detail") {
     return (
       <div className="content clients-content">
         <header className="page-header">
           <div>
-            <IconButton label="Volver al listado" onClick={() => { setSelected(null); setView("list"); }}><ChevronLeft size={18} /></IconButton>
+            <Link href="/clients" className="button ghost" aria-label="Volver al listado"><ChevronLeft size={18} aria-hidden="true" /></Link>
             <h1 className="page-title">{profile.name}</h1>
           </div>
         </header>
@@ -252,8 +285,14 @@ export function ClientsWorkspace() {
         {message && <SuccessState title="Operación registrada" message={message} />}
         <div className="client-context-actions">{can("bookings.create") && <Button onClick={() => setBookingOpen(true)}>Nuevo turno</Button>}{can("clients.manage") && <Button variant="secondary" onClick={openEdit} disabled={busy}>Editar datos</Button>}</div>
         <p>{profile.primaryContact?.value ?? "Sin contacto principal"}</p>
-        {bookingOpen && <ModalSurface labelId="client-booking-title" className="reception-booking-dialog yk-sheet" onDismiss={() => setBookingOpen(false)}><span className="sr-only" id="client-booking-title">Nuevo turno para {profile.name}</span><BookingDirect initialClientId={profile.id} initialContact={{ name: profile.name, phone: ["telefono", "whatsapp"].includes(profile.primaryContact?.type ?? "") ? profile.primaryContact?.value : "", email: profile.primaryContact?.type === "email" ? profile.primaryContact.value : "" }} onClose={() => setBookingOpen(false)} onCreated={() => { setBookingOpen(false); setMessage("Turno confirmado."); }} /></ModalSurface>}
-        <section className="stack">
+        {bookingOpen && <ModalSurface labelId="client-booking-title" className="reception-booking-dialog yk-sheet" onDismiss={() => setBookingOpen(false)}><span className="sr-only" id="client-booking-title">Nuevo turno para {profile.name}</span><BookingDirect initialClientId={profile.id} initialContact={{ name: profile.name, phone: profile.contacts.find((contact) => ["telefono", "whatsapp"].includes(contact.type))?.value ?? "", email: profile.contacts.find((contact) => contact.type === "email")?.value ?? "" }} onClose={() => setBookingOpen(false)} onCreated={() => { setBookingOpen(false); setMessage("Turno confirmado."); setActivityVersion((version) => version + 1); }} /></ModalSurface>}
+        {can("bookings.read") && <SegmentedControl mode="tabs" label="Ficha de cliente" value={showActivity ? "turnos" : "ficha"} options={[
+          {value: "ficha", label: "Ficha", panelId: `${tabsId}-ficha`}, {value: "turnos", label: "Turnos", panelId: `${tabsId}-turnos`},
+        ]} onValueChange={(value) => router.replace(value === "turnos" ? `${profileHref}&vista=turnos` : profileHref, { scroll: false })} />}
+        {can("bookings.read") && <section id={`${tabsId}-turnos`} aria-labelledby={`${tabsId}-turnos-tab`} role="tabpanel" hidden={!showActivity}>
+          {showActivity && <ClientAppointments key={`${profile.id}:${activityVersion}`} profileId={profile.id} />}
+        </section>}
+        <section className="stack" id={`${tabsId}-ficha`} aria-labelledby={can("bookings.read") ? `${tabsId}-ficha-tab` : undefined} role={can("bookings.read") ? "tabpanel" : undefined} hidden={showActivity}>
           <details><summary>Más información de la ficha</summary>
           <Summary items={[{ label: "Nombre comercial", value: profile.name }, { label: "Nombre y apellido", value: clientProfileDisplayName(profile) || "—" }, { label: "Estado", value: profile.lifecycleState === "active" ? "Activo" : "Archivado" }, { label: "Revisión", value: profile.revision }, { label: "Contacto principal", value: profile.primaryContact ? `${clientContactLabel(profile.primaryContact.type as "telefono" | "email" | "whatsapp")}: ${profile.primaryContact.value}` : "Sin contacto" }, { label: "Creada", value: new Date(profile.createdAt).toLocaleDateString() }, { label: "Modificada", value: new Date(profile.updatedAt).toLocaleDateString() }]} />
           </details>
@@ -270,7 +309,7 @@ export function ClientsWorkspace() {
       <div className="content clients-content">
         <header className="page-header">
           <div>
-            <IconButton label="Volver al detalle" onClick={() => setView("detail")}><ChevronLeft size={18} /></IconButton>
+            <IconButton label="Volver al detalle" onClick={() => setEditing(false)}><ChevronLeft size={18} /></IconButton>
             <h1 className="page-title">Editar cliente</h1>
           </div>
         </header>
@@ -281,7 +320,7 @@ export function ClientsWorkspace() {
           <Field label="Apellido" value={editForm.lastName ?? ""} onChange={(event) => setEditForm({ ...editForm, lastName: event.currentTarget.value || undefined })} />
           <p className="muted">Los contactos se editan desde el detalle de la ficha.</p>
           <div className="modal-actions">
-            <Button type="button" onClick={() => setView("detail")} className="ghost">Cancelar</Button>
+            <Button type="button" onClick={() => setEditing(false)} className="ghost">Cancelar</Button>
             <Button type="submit" disabled={busy || !(editForm.name ?? "").trim()}>Guardar cambios</Button>
           </div>
         </form>
@@ -290,4 +329,48 @@ export function ClientsWorkspace() {
   }
 
   return <div className="content"><EmptyState title="Sin acceso" detail="No se pudo cargar la sección de Clientes." /></div>;
+}
+
+function ClientAppointments({profileId}: {profileId: string}) {
+  const [items, setItems] = useState<AgendaItem[]>();
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const load = useCallback(async (next?: string, signal?: AbortSignal) => {
+    setLoading(true);
+    setError("");
+    try {
+      const result = await listAgenda({ clientProfileId: profileId, cursor: next, limit: 30 }, signal);
+      if (signal?.aborted) return;
+      setItems((current) => next ? [...(current ?? []), ...result.items] : result.items);
+      setCursor(result.nextCursor);
+    } catch {
+      if (!signal?.aborted) setError("No se pudieron consultar los turnos de esta ficha.");
+    } finally {
+      if (!signal?.aborted) setLoading(false);
+    }
+  }, [profileId]);
+
+  useEffect(() => {
+    const request = new AbortController();
+    void load(undefined, request.signal);
+    return () => request.abort();
+  }, [load]);
+
+  return <div className="client-appointments">
+    {error && <ErrorState title="Turnos sin cargar" message={error} onRetry={() => void load(cursor ?? undefined)} />}
+    {!items && !error && <LoadingState label="Cargando turnos…" />}
+    {items?.length === 0 && <EmptyState title="Sin turnos en esta ficha" detail="Los turnos vinculados a esta ficha aparecerán acá." />}
+    {Boolean(items?.length) && <ul className="client-appointments-list">{items?.map((item) => {
+      const state = reservationState(item);
+      const stamp = new Intl.DateTimeFormat("es-AR", { dateStyle: "medium", timeStyle: "short", timeZone: item.businessTimezone });
+      const query = new URLSearchParams({ from: item.localDate, to: item.localDate, reservation: item.id, returnTo: `/clients?ficha=${profileId}&vista=turnos` });
+      return <li key={item.id}><Link href={`/agenda?${query}`}>
+        <span><strong>{item.serviceNames.join(" · ") || "Turno"}</strong><time dateTime={item.startsAt}>{stamp.format(new Date(item.startsAt))}</time></span>
+        <StatusPill tone={state.tone}>{state.label}</StatusPill><ChevronRight size={16} aria-hidden="true" />
+      </Link></li>;
+    })}</ul>}
+    {cursor && <Button type="button" variant="ghost" loading={loading} onClick={() => void load(cursor)}>Ver más turnos</Button>}
+  </div>;
 }

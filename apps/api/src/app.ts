@@ -3,11 +3,12 @@ import cors from "@fastify/cors";
 import swagger from "@fastify/swagger";
 import swaggerUi from "@fastify/swagger-ui";
 import { ZodError, z } from "zod";
-import { DomainError, delegableCapabilities, terminateSessionsSchema } from "@youngkingz/contracts";
-import { runtime, supabaseAdmin } from "./lib/runtime.js";
+import { DomainError, delegableCapabilities } from "@youngkingz/contracts";
+import { runtime } from "./lib/runtime.js";
 import { authorizationService, type Actor } from "./modules/iam/authorization.js";
 import { acceptInvitation, issueInvitation, listInvitations, reissueInvitation, revokeInvitation } from "./modules/iam/invitations.js";
 import { contexts, currentContext, permissions, switchContext } from "./modules/iam/context.js";
+import { reconcileStaffSessions, requestStaffPasswordRecovery, terminateStaffSessions } from "./modules/iam/sessions.js";
 import { activeRoles, createStaff, getStaff, grants, issueGrant, lifecycle, listStaff, replaceRoles, revokeGrant, roleHistory, updateStaff } from "./modules/team/service.js";
 import { operationId } from "./modules/system/operations.js";
 import { rows, sql } from "./lib/sql.js";
@@ -94,6 +95,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.get("/v1/iam/access-sessions", { preHandler: authenticate }, async request => {
     const a=requireCapability(request,"iam.sessions.read");
     const query=z.object({view:z.enum(["ACTIVE","HISTORY"]).default("ACTIVE"),cursor:z.string().datetime().optional(),limit:z.coerce.number().int().min(1).max(20).default(6)}).parse(request.query);
+    await reconcileStaffSessions(a.accountId);
     const items=await rows<{id:string;current:boolean;createdAt:Date;lastSeenAt:Date;expiresAt:Date;revokedAt?:Date;revokedReason?:string}>(sql`select id,case when id=${a.accessSessionId} then true else false end current,created_at "createdAt",last_seen_at "lastSeenAt",expires_at "expiresAt",revoked_at "revokedAt",revoked_reason "revokedReason"
       from iam.access_sessions where account_id=${a.accountId}
       ${query.view==="ACTIVE"?sql`and revoked_at is null and expires_at>now()`:sql`and (revoked_at is not null or expires_at<=now())`}
@@ -102,10 +104,12 @@ export async function buildApp(): Promise<FastifyInstance> {
     const hasMore=items.length>query.limit;const page=hasMore?items.slice(0,query.limit):items;
     return {items:page,nextCursor:hasMore?page.at(-1)?.lastSeenAt:null};
   });
-  app.post("/v1/iam/access-sessions/terminate", { preHandler: authenticate }, async request => { const a=requireCapability(request,"iam.sessions.terminate");const input=terminateSessionsSchema.parse(request.body);const target=input.scope==="CURRENT"?sql`id=${a.accessSessionId}`:input.scope==="OTHERS"?sql`id<>${a.accessSessionId}`:sql`true`;const terminated=await rows(sql`update iam.access_sessions set revoked_at=now(),revoked_reason='USER_TERMINATED' where account_id=${a.accountId} and revoked_at is null and ${target} returning id`);return {terminated:terminated.length}; });
+  app.post("/v1/iam/access-sessions/terminate", { preHandler: authenticate }, async request =>
+    terminateStaffSessions(requireCapability(request,"iam.sessions.terminate"),request.headers.authorization!,request.body));
   app.get("/v1/iam/account-security", { preHandler: authenticate }, async request => { const a=actor(request);return (await rows(sql`select recovery_required "recoveryRequired",compromised_at "compromisedAt",sessions_valid_after "sessionsValidAfter",revision from iam.account_security_states where account_id=${a.accountId}`))[0]??{recoveryRequired:false}; });
   app.post("/v1/iam/account-security/compromised", { preHandler: authenticate }, async request => { const a=actor(request);await rows(sql`insert into iam.account_security_states(account_id,compromised_at,recovery_required,sessions_valid_after) values (${a.accountId},now(),true,now()) on conflict(account_id) do update set compromised_at=now(),recovery_required=true,sessions_valid_after=now(),revision=iam.account_security_states.revision+1,updated_at=now()`);await rows(sql`update iam.access_sessions set revoked_at=now(),revoked_reason='ACCOUNT_COMPROMISED' where account_id=${a.accountId} and revoked_at is null`);return {blocked:true}; });
-  app.post("/v1/iam/password-recovery", async request => { const email=z.object({email:z.string().email()}).parse(request.body).email;await supabaseAdmin.auth.resetPasswordForEmail(email,{redirectTo:`${runtime.webOrigin}/reset-password`});return {accepted:true,message:"If the account exists, recovery instructions will be sent."}; });
+  app.post("/v1/iam/password-recovery", async request =>
+    requestStaffPasswordRecovery(z.object({email:z.string().trim().email()}).parse(request.body).email));
 
   app.get("/v1/operations/:operationId", { preHandler: authenticate }, async request => { const a=actor(request);const id=operationParam.parse(request.params).operationId;const broad=a.capabilities.has("iam.operations.read");const item=(await rows(sql`select operation_id "operationId",command_name "commandName",status::text status,response_status "responseStatus",response_body "responseBody",error_code "errorCode",completed_at "completedAt" from system.operation_attempts where operation_id=${id} and business_id=${a.businessId} ${broad?sql``:sql`and actor_account_id=${a.accountId}`}`))[0];if(!item)throw new DomainError("NOT_FOUND","Operation not found",404);return item; });
   app.get("/v1/audit", { preHandler: authenticate }, async request => { const a=requireCapability(request,"iam.audit.read");const query=z.object({cursor:z.string().datetime().optional(),limit:z.coerce.number().int().min(1).max(100).default(50)}).parse(request.query);return rows(sql`select ae.id,ae.action,ae.capability,ae.resource_type "resourceType",ae.resource_id "resourceId",ae.outcome,ae.changes,ae.occurred_at "occurredAt",p.first_name || coalesce(' '||p.last_name,'') "actorName" from system.audit_events ae left join iam.user_accounts ua on ua.id=ae.actor_account_id left join iam.persons p on p.id=ua.person_id where ae.business_id=${a.businessId} ${query.cursor?sql`and ae.occurred_at<${query.cursor}`:sql``} order by ae.occurred_at desc limit ${query.limit}`); });

@@ -9,7 +9,7 @@ const modalOwners = new WeakMap<Document, ModalOwnership>();
 
 function usable(element: Element | null): element is HTMLElement {
   return element instanceof HTMLElement && element.isConnected && !element.closest("[inert], [hidden]")
-    && element.getClientRects().length > 0 && !element.matches(":disabled");
+    && (element.checkVisibility?.() ?? element.getClientRects().length > 0) && !element.matches(":disabled");
 }
 
 function acquireModal(dialog: HTMLDialogElement, trigger: Element | null) {
@@ -83,6 +83,19 @@ export function ModalSurface({ labelId, initialFocus, className = "", onDismiss,
 
   return <dialog ref={element} className={`yk-dialog ${className}`} aria-labelledby={labelId}
     onCancel={(event) => { event.preventDefault(); onDismiss(); }}
+    onKeyDown={(event) => {
+      const dialog = event.currentTarget;
+      if (event.key !== "Tab" || !(event.target instanceof Element) || event.target.closest("dialog") !== dialog) return;
+      const stops = Array.from(dialog.querySelectorAll<HTMLElement>("a[href], button, input:not([type=hidden]), select, textarea, summary, [tabindex]"))
+        .filter((candidate) => usable(candidate) && candidate.tabIndex >= 0 && candidate.closest("dialog") === dialog);
+      const first = stops[0];
+      const last = stops.at(-1);
+      const active = dialog.ownerDocument.activeElement;
+      if (event.shiftKey ? active === first || (active instanceof HTMLElement && active.tabIndex < 0) : active === last) {
+        event.preventDefault();
+        (event.shiftKey ? last : first)?.focus();
+      }
+    }}
     onPointerDown={(event) => {
       backdropPressed.current = event.currentTarget === event.target && outside(event.currentTarget, event.clientX, event.clientY);
     }}

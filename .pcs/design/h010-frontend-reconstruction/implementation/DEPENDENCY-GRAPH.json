@@ -1,0 +1,94 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-10",
+  "campaign": "H010-FRONTEND-RECONSTRUCTION-DRY-RUN",
+  "niveles": [
+    {
+      "nivel": 0,
+      "nombre": "Fundamentos (L0)",
+      "elementos": ["globals.css", "unified.css", "ces-components.css", "tokens de diseño"],
+      "dependencias": [],
+      "puedeEjecutarseIndependientemente": true
+    },
+    {
+      "nivel": 1,
+      "nombre": "Primitivas y patrones compartidos (L1-L3)",
+      "elementos": ["packages/ui/src/*", "AppShell.tsx", "BottomNavigation.tsx", "StaffHeader.tsx", "staff-navigation.tsx", "StaffDestinations.tsx", "DayRail.tsx"],
+      "dependencias": ["nivel 0"],
+      "puedeEjecutarseIndependientemente": true,
+      "nota": "No lógica de negocio, rutas, auth ni permisos específicos de POV en packages/ui"
+    },
+    {
+      "nivel": 2,
+      "nombre": "Shell y navegación raíz",
+      "elementos": ["apps/web/src/app/layout.tsx", "apps/web/src/app/(staff)/layout.tsx"],
+      "dependencias": ["nivel 1"],
+      "puedeEjecutarseIndependientemente": false
+    },
+    {
+      "nivel": 3,
+      "nombre": "Features transversales (auth, contexto, cuenta)",
+      "elementos": ["features/auth/*", "features/access/*", "features/account/*", "client-auth/*"],
+      "dependencias": ["nivel 2"],
+      "puedeEjecutarseIndependientemente": false
+    },
+    {
+      "nivel": 4,
+      "nombre": "Features por POV - Barber",
+      "elementos": ["features/agenda/* (Barber)", "features/attendance/*", "features/inventory/* (Barber)", "features/schedules/*", "features/absence/*", "features/professionals/* (Barber)"],
+      "dependencias": ["nivel 2", "nivel 3"],
+      "puedeEjecutarseIndependientemente": true,
+      "corte": "Corte Barber"
+    },
+    {
+      "nivel": 4,
+      "nombre": "Features por POV - Reception",
+      "elementos": ["features/agenda/* (Reception)", "features/finance/* (Reception cash)", "features/inventory/* (Reception)", "features/clients/*", "features/orders/*", "features/booking/*"],
+      "dependencias": ["nivel 2", "nivel 3"],
+      "puedeEjecutarseIndependientemente": true,
+      "corte": "Corte Reception"
+    },
+    {
+      "nivel": 4,
+      "nombre": "Features por POV - Owner",
+      "elementos": ["features/team/*", "features/finance/* (Owner)", "features/economy/*", "features/courses/*", "features/reporting/*", "features/history/*"],
+      "dependencias": ["nivel 2", "nivel 3"],
+      "puedeEjecutarseIndependientemente": true,
+      "corte": "Corte Owner"
+    },
+    {
+      "nivel": 4,
+      "nombre": "Features por POV - Client",
+      "elementos": ["features/public-store/*", "client-auth/*", "features/orders/* (Cliente)"],
+      "dependencias": ["nivel 2", "dependencia_comercial_minima (propuesta, QA solo)"],
+      "puedeEjecutarseIndependientemente": false,
+      "corte": "Corte Client",
+      "nota": "C06-C18 implementables sin dependencia comercial. C01-C05 bloqueadas hasta aprobación de c02-commercial-dependency.md (ubicada en .pcs/architecture/c02-commercial-dependency.md, propuesta técnica, QA solo, no aprobada por Actor A)."
+    },
+    {
+      "nivel": 5,
+      "nombre": "QA y pruebas",
+      "elementos": ["tests/*", "playwright tests", "vitest tests", "fixtures QA"],
+      "dependencias": ["todos los niveles anteriores"],
+      "puedeEjecutarseIndependientemente": false
+    },
+    {
+      "nivel": 6,
+      "nombre": "Publicación y rollback",
+      "elementos": ["render.yaml", "variables de entorno", "build", "health checks"],
+      "dependencias": ["nivel 5"],
+      "puedeEjecutarseIndependientemente": false
+    }
+  ],
+  "ciclos": "Ninguno detectado. La dependencia de Client hacia dependencia comercial mínima es una limitación documentada, no un ciclo.",
+  "cortesIndependientes": ["Corte Barber", "Corte Reception", "Corte Owner", "Corte Client"],
+  "cortesConDependencias": ["QA y pruebas (depende de todos los cortes)", "Publicación (depende de QA)"],
+  "secuenciaRecomendada": [
+    "1. Fundamentos y CSS (nivel 0-1)",
+    "2. Shell y navegación (nivel 2)",
+    "3. Auth y contexto (nivel 3)",
+    "4. Cortes Barber, Reception, Owner, Client en paralelo (nivel 4)",
+    "5. QA integrada (nivel 5)",
+    "6. Publicación (nivel 6)"
+  ]
+}

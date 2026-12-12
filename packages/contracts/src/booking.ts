@@ -175,6 +175,7 @@ export const staffAgendaQuerySchema = z.object({
   toDate: localDateSchema.optional(),
   status: z.enum(["ALL", "CONFIRMED", "CANCELLED", "NO_SHOW"]).default("ALL"),
   staffMemberId: z.string().uuid().optional(),
+  clientProfileId: z.string().uuid().optional(),
   cursor: z.string().datetime().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 }).strict();
@@ -187,6 +188,7 @@ export const staffCreateReservationSchema = z.object({
   visibleStart: z.string().regex(/^([01]\d|2[0-3]):[0-5][0-9]$/, "Time must be HH:mm"),
   professionalPreference: professionalPreferenceSchema,
   contact: bookingContactSchema,
+  clientProfileId: z.string().uuid().optional(),
   reason: z.string().trim().min(3).max(500).optional(),
 }).strict();
 export type StaffCreateReservationInput = z.infer<typeof staffCreateReservationSchema>;

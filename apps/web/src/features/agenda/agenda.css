@@ -15,6 +15,97 @@
   white-space: nowrap;
 }
 
+.agenda-content[data-agenda-role="BARBER"] { max-width: 850px; }
+.agenda-content[data-agenda-role="BARBER"] .agenda-date-tools { display: grid; }
+.agenda-content[data-agenda-role="BARBER"] .agenda-search { flex: 1 1 10rem; }
+.agenda-content[data-agenda-role="BARBER"] .agenda-entry-actions:empty { display: none; }
+.barber-agenda-date { display: flex; align-items: center; justify-content: center; gap: 2px; }
+.barber-agenda-date button {
+  background: transparent;
+  color: var(--muted);
+  border: 0;
+  border-radius: var(--radius-control);
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-transform: capitalize;
+}
+.barber-agenda-date button:hover { background: var(--raised); color: var(--text); }
+.barber-agenda-date .barber-agenda-calendar { gap: 8px; padding: 0 10px; color: var(--text); font-size: .875rem; }
+.barber-agenda-calendar svg { flex: none; }
+.barber-agenda-next, .barber-agenda-row {
+  display: grid;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  border: 0;
+}
+.barber-agenda-next {
+  grid-template-columns: auto minmax(0,1fr) auto;
+  gap: 8px 16px;
+  margin-block: 16px;
+  padding: clamp(14px, 3vw, 22px);
+  border-radius: var(--radius-lg);
+  background: var(--brand-fill);
+  color: var(--on-brand);
+}
+.barber-agenda-next:hover { background: var(--brand-fill-hover); }
+.barber-agenda-next > span:first-child {
+  grid-column: 1/-1;
+  font-size: .7rem;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.barber-agenda-next time { font-size: clamp(1.6rem, 7vw, 2.5rem); }
+.barber-agenda-next time, .barber-agenda-row time { font-weight: 750; font-variant-numeric: tabular-nums; }
+.barber-agenda-bookings { margin-block: 18px; }
+.barber-agenda-bookings h2 { margin: 0 0 8px; font-size: .875rem; color: var(--muted); }
+.barber-agenda-bookings summary { min-height: 44px; align-content: center; cursor: pointer; color: var(--muted); }
+.barber-agenda-bookings summary span { margin-inline-start: 8px; }
+.barber-agenda-bookings ul { margin: 0; padding: 0; list-style: none; background: var(--panel); border-radius: var(--radius-md); }
+.barber-agenda-bookings li + li { border-top: 1px solid var(--line-subtle); }
+.barber-agenda-row {
+  grid-template-columns: minmax(3rem,auto) minmax(0,1fr) auto auto;
+  gap: clamp(6px, 2vw, 14px);
+  padding: 10px clamp(8px,3vw,16px);
+  min-height: 58px;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--text);
+}
+.barber-agenda-row:hover { background: var(--raised); }
+.barber-agenda-contact { display: grid; min-width: 0; gap: 4px; overflow-wrap: anywhere; }
+.barber-agenda-next small { color: inherit; }
+.barber-agenda-row small, .barber-agenda-empty { color: var(--muted); }
+.barber-agenda-row time small { display: block; max-width: 12ch; font-weight: 500; }
+.barber-agenda-row .yk-pill { max-width: 8em; overflow-wrap: anywhere; text-align: center; }
+.barber-agenda-walkin { margin-top: 16px; }
+.attendance-intake { max-width: 700px; display: grid; gap: var(--space-4); }
+.attendance-intake > .yk-button { justify-self: start; }
+.attendance-intake-contact { display: grid; gap: var(--space-1); }
+.attendance-intake-contact > span, .attendance-intake-services small { color: var(--muted); }
+.attendance-intake-services { border: 1px solid var(--line); border-radius: var(--radius-md); }
+.attendance-intake-services .check-row { min-height: 44px; }
+.attendance-supplies-section { border-block-end: 1px solid var(--line); padding-block: var(--space-3); }
+.attendance-supplies { list-style: none; padding: 0; margin: 0; }
+.attendance-supply-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  border-block-end: 1px solid var(--line-subtle);
+}
+.attendance-supply-line > :not(.yk-quantity, strong) { grid-column: 1/-1; justify-self: start; }
+.attendance-supply-line p { margin: 0; }
+@media (max-width: 480px) {
+  .agenda-content[data-agenda-role="BARBER"] .agenda-filter-trigger span { display: none; }
+  .agenda-content[data-agenda-role="BARBER"] .agenda-search input { font-size: .875rem; }
+}
+
 .agenda-filter-dialog > header {
   display: flex;
   align-items: center;

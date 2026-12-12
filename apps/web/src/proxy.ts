@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { isStaffRoute, matchesRoute } from "@/lib/staff-routes";
 
 /**
  * H03.U02 + U03/U04 · Proxy de rutas.
@@ -15,15 +16,6 @@ import { NextResponse, type NextRequest } from "next/server";
 
 /** Rutas CLIENT que exigen sesión y destino de redirect propio. */
 const CLIENT_PRIVATE_PREFIXES = ["/cliente/mis-cosas", "/cliente/cuenta", "/cliente/mis-reservas"];
-/** Rutas CLIENT públicas por contrato: nunca deben redirigirse. */
-const CLIENT_PUBLIC_PREFIXES = [
-  "/cliente/registro",
-  "/cliente/ingresar",
-  "/cliente/verificar",
-  "/cliente/recuperar",
-  "/cliente/recuperar/codigo",
-];
-
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
   const supabase = createServerClient(
@@ -43,27 +35,15 @@ export async function proxy(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
   const pathname = request.nextUrl.pathname;
 
-  // Las superficies públicas CLIENT nunca se protegen, aunque caigan bajo /cliente/*.
-  const isClientPublic = CLIENT_PUBLIC_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
-  const isClientPrivate = !isClientPublic && CLIENT_PRIVATE_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
-  // H07: /cursos es Staff; /cursos/publicos es Discovery público y NO se protege.
-  const isCourseStaff = pathname.startsWith("/cursos") && !pathname.startsWith("/cursos/publicos");
-  const isStaffProtected =
-    isCourseStaff ||
-    pathname.startsWith("/team") ||
-    pathname.startsWith("/account") ||
-    pathname.startsWith("/context") ||
-    pathname.startsWith("/agenda") ||
-    pathname.startsWith("/availability") ||
-    // H03.U06 · Ausencias y atención real: superficies privadas de Staff.
-    pathname.startsWith("/absences") ||
-    pathname.startsWith("/attendance");
-
-  if (!user && (isStaffProtected || isClientPrivate)) {
+  const isClientPrivate = CLIENT_PRIVATE_PREFIXES.some((prefix) => matchesRoute(pathname, prefix));
+  if (!user && (isStaffRoute(pathname) || isClientPrivate)) {
     const url = request.nextUrl.clone();
     url.pathname = isClientPrivate ? "/cliente/ingresar" : "/login";
+    url.search = "";
     url.searchParams.set("reason", "expired");
-    return NextResponse.redirect(url);
+    const redirect = NextResponse.redirect(url);
+    response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
+    return redirect;
   }
   return response;
 }

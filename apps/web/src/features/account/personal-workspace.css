@@ -1,0 +1,17 @@
+.personal-workspace{max-width:780px;margin-inline:auto;min-width:0}
+.personal-workspace-header{display:grid;gap:10px;margin-block-end:20px}
+.personal-workspace-header>a{justify-self:start;padding-inline:6px 12px;gap:6px}
+.personal-workspace-header p{color:var(--muted);margin:6px 0 0}
+.personal-workspace-section{margin-block:24px}
+.personal-workspace-section h2{font-size:15px;margin:0 0 10px}
+.personal-workspace-stack{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.personal-workspace-row{min-width:0;min-height:48px;padding:10px 14px;border-radius:14px;background:var(--panel);display:flex;align-items:center;gap:12px}
+.personal-workspace-row>span:first-of-type{min-width:0;flex:1;overflow-wrap:anywhere}
+.personal-workspace-row strong,.personal-workspace-row small{display:block}
+.personal-workspace-row small{color:var(--muted);margin-block-start:3px}
+.personal-workspace-link{min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.personal-workspace-link>svg{flex:none}
+.personal-workspace-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}
+.personal-workspace-metrics>div{min-width:0;padding:14px;background:var(--panel);border-radius:14px}
+.personal-workspace-metrics dt{color:var(--muted);font-size:13px}
+.personal-workspace-metrics dd{margin:5px 0 0;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}

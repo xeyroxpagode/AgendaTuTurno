@@ -1,0 +1,122 @@
+{
+  "schema_version": 1,
+  "candidate": null,
+  "scope_inventory": [],
+  "excluded": [],
+  "findings": [],
+  "criteria": [
+    {
+      "id": "A01",
+      "title": "Inventario completo",
+      "status": "NOT_RUN",
+      "evidence": [],
+      "reviewer": null,
+      "independent": false
+    },
+    {
+      "id": "A02",
+      "title": "Frontend/arquitectura",
+      "status": "NOT_RUN",
+      "evidence": [],
+      "reviewer": null,
+      "independent": false
+    },
+    {
+      "id": "A03",
+      "title": "Backend/DB/contratos",
+      "status": "NOT_RUN",
+      "evidence": [],
+      "reviewer": null,
+      "independent": false
+    },
+    {
+      "id": "A04",
+      "title": "Permisos/seguridad",
+      "status": "NOT_RUN",
+      "evidence": [],
+      "reviewer": null,
+      "independent": false
+    },
+    {
+      "id": "A05",
+      "title": "Visual cuatro POV",
+      "status": "NOT_RUN",
+      "evidence": [],
+      "reviewer": null,
+      "independent": false
+    },
+    {
+      "id": "A06",
+      "title": "Patrones/motion/responsive/a11y",
+      "status": "NOT_RUN",
+      "evidence": [],
+      "reviewer": null,
+      "independent": false
+    },
+    {
+      "id": "A07",
+      "title": "QA/negativos/regresión",
+      "status": "NOT_RUN",
+      "evidence": [],
+      "reviewer": null,
+      "independent": false
+    },
+    {
+      "id": "A08",
+      "title": "Performance",
+      "status": "NOT_RUN",
+      "evidence": [],
+      "reviewer": null,
+      "independent": false
+    },
+    {
+      "id": "A09",
+      "title": "Hallazgos corregidos y revalidados",
+      "status": "NOT_RUN",
+      "evidence": [],
+      "reviewer": null,
+      "independent": false
+    },
+    {
+      "id": "A10",
+      "title": "Aceptación independiente",
+      "status": "NOT_RUN",
+      "evidence": [],
+      "reviewer": null,
+      "independent": false
+    }
+  ],
+  "release_readiness": [
+    {
+      "id": "L01",
+      "status": "NOT_RUN",
+      "evidence": []
+    },
+    {
+      "id": "L02",
+      "status": "NOT_RUN",
+      "evidence": []
+    },
+    {
+      "id": "L03",
+      "status": "NOT_RUN",
+      "evidence": []
+    },
+    {
+      "id": "L04",
+      "status": "NOT_RUN",
+      "evidence": []
+    },
+    {
+      "id": "L05",
+      "status": "NOT_RUN",
+      "evidence": []
+    },
+    {
+      "id": "L06",
+      "status": "NOT_RUN",
+      "evidence": []
+    }
+  ],
+  "publication": "NOT_AUTHORIZED"
+}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   capabilities, capabilitySchema, delegableCapabilities, grantableCapabilitiesByRole,
-  roleCapabilities, orderStatuses, orderRequestInput, orderDeliverInput,
+  roleCapabilities, orderStatuses, orderRequestInput, orderDeliverInput, clientOrderQuerySchema,
   orderSourceReferenceSchema, ORDER_SOURCE_PREFIX, orderErrorCodeStatus
 } from "@youngkingz/contracts";
 
@@ -12,6 +12,15 @@ const ORDERS_CAPS = [
 ] as const;
 
 describe("F01 / WP-0 — contratos y permisos H06", () => {
+  it("la bandeja Client exige negocio y conserva la validación estricta de filtros", () => {
+    const businessId = "00000000-0000-4000-8000-000000000001";
+    expect(clientOrderQuerySchema.parse({ businessId, status: "REQUESTED", limit: "2" }))
+      .toEqual({ businessId, status: "REQUESTED", customerKind: "ALL", limit: 2 });
+    expect(clientOrderQuerySchema.safeParse({ status: "REQUESTED" }).success).toBe(false);
+    expect(clientOrderQuerySchema.safeParse({ businessId, clientProfileId: businessId }).success).toBe(false);
+    expect(clientOrderQuerySchema.safeParse({ businessId, status: "ACTIVE" }).success).toBe(false);
+  });
+
   it("T001: siete estados comerciales, sin UNKNOWN", () => {
     expect(orderStatuses).toEqual(["REQUESTED", "CONFIRMED", "PREPARING", "READY", "DELIVERED", "REJECTED", "CANCELLED"]);
     expect(orderStatuses).not.toContain("UNKNOWN");

@@ -42,20 +42,22 @@ export type AgendaQuery = {
   toDate?: string;
   status?: "ALL" | "CONFIRMED" | "CANCELLED" | "NO_SHOW";
   staffMemberId?: string;
+  clientProfileId?: string;
   cursor?: string;
   limit?: number;
 };
 
-export async function listAgenda(query: AgendaQuery = {}) {
+export async function listAgenda(query: AgendaQuery = {}, signal?: AbortSignal) {
   const params = new URLSearchParams();
   if (query.fromDate) params.set("fromDate", query.fromDate);
   if (query.toDate) params.set("toDate", query.toDate);
   if (query.status && query.status !== "ALL") params.set("status", query.status);
   if (query.staffMemberId) params.set("staffMemberId", query.staffMemberId);
+  if (query.clientProfileId) params.set("clientProfileId", query.clientProfileId);
   if (query.cursor) params.set("cursor", query.cursor);
   if (query.limit) params.set("limit", String(query.limit));
   const suffix = params.toString();
-  return api<{ items: AgendaItem[]; courseOccupancy?: AgendaCourse[]; nextCursor: string | null }>(`/v1/staff/bookings${suffix ? `?${suffix}` : ""}`);
+  return api<{ items: AgendaItem[]; courseOccupancy?: AgendaCourse[]; nextCursor: string | null }>(`/v1/staff/bookings${suffix ? `?${suffix}` : ""}`, { signal });
 }
 
 export const getAgendaReservation = (id: string) => api<AgendaDetail>(`/v1/staff/bookings/${id}`);
@@ -66,6 +68,7 @@ export const createAgendaReservation = (body: {
   visibleStart: string;
   professionalPreference: { type: "ANY" } | { type: "SPECIFIC"; staffMemberId: string };
   contact: { name: string; phone: string; email?: string };
+  clientProfileId?: string;
   reason?: string;
 }, operationId = crypto.randomUUID()) => api<{ reservationId: string; status: string; startsAt: string; endsAt: string; staffMemberId: string; commercialTotalMinor: number }>("/v1/staff/bookings", {
   method: "POST",

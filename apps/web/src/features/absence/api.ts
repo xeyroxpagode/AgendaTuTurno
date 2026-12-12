@@ -73,7 +73,7 @@ export type AbsenceQuery = {
 
 export type StaffOption = { staffMemberId: string; displayName: string };
 
-export const listAbsences = (query: AbsenceQuery = {}) => {
+export const listAbsences = (query: AbsenceQuery = {}, signal?: AbortSignal) => {
   const params = new URLSearchParams();
   if (query.staffMemberId) params.set("staffMemberId", query.staffMemberId);
   if (query.localDate) params.set("localDate", query.localDate);
@@ -81,10 +81,10 @@ export const listAbsences = (query: AbsenceQuery = {}) => {
   if (query.toDate) params.set("toDate", query.toDate);
   if (query.status && query.status !== "ALL") params.set("status", query.status);
   params.set("limit", String(query.limit ?? 50));
-  return api<{ items: AbsenceSummary[] }>(`/v1/absences?${params.toString()}`);
+  return api<{ items: AbsenceSummary[] }>(`/v1/absences?${params.toString()}`, { signal });
 };
 
-export const getAbsence = (id: string) => api<AbsenceDetail>(`/v1/absences/${id}`);
+export const getAbsence = (id: string, signal?: AbortSignal) => api<AbsenceDetail>(`/v1/absences/${id}`, { signal });
 
 export const listAbsenceConflicts = (id: string) => api<{ items: AbsenceConflict[] }>(`/v1/absences/${id}/conflicts`);
 

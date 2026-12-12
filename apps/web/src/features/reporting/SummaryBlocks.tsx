@@ -1,13 +1,21 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, ChevronRight } from "lucide-react";
-import { Metric, Quantity, SegmentedControl, useViewTransition } from "@youngkingz/ui";
+import { SegmentedControl, useViewTransition } from "@youngkingz/ui";
+import { shiftCivilDate } from "@/components/DayRail";
 import { BlockView } from "./BlockView";
 import { InterventionCards, type LinkBuilder } from "./shared";
-import type { Block, Intervention, MoneyBlockData, OwnerSummaryResponse, ShiftsBlockData } from "./api";
-import { formatCount, formatMinor } from "./format";
+import { reportingApi, type Block, type HistoryEntry, type Intervention, type MoneyBlockData, type OwnerSummaryResponse, type ShiftsBlockData } from "./api";
+import { classifyFailure } from "./failure";
+import { formatCount, formatInstant, formatMinor } from "./format";
+
+const activityLabels: Record<string, string> = {
+  SALE_CONFIRMED: "Venta confirmada", MONEY_CONFIRMED: "Cobro confirmado", CASH_MOVEMENT: "Movimiento de caja",
+  OBLIGATION_CHANGE: "Obligación actualizada", ATTENDANCE: "Actividad de atención", RESERVATION_CHANGE: "Reserva actualizada",
+  ORDER_TRANSITION: "Pedido actualizado", STOCK_MOVEMENT: "Movimiento de existencias", COURSE_SESSION_EVENT: "Actividad de curso", ECONOMY_EVENT: "Actividad económica",
+};
 
 /**
  * C02 · Resumen del Dueño.
@@ -36,9 +44,28 @@ export function SummaryBlocks({
     ? attention.data?.length ?? 0
     : null;
   const [perspective, setPerspective] = useState<"ATTENTION" | "ACTIVITY">("ATTENTION");
+  const [activity, setActivity] = useState<{ date: string; block: Block<HistoryEntry[]> }>();
+  const [activityRevision, setActivityRevision] = useState(0);
+  const date = summary?.localDate;
   const panelId = useId();
   const panels = useRef<HTMLDivElement>(null);
   useViewTransition(panels, perspective, ["ATTENTION", "ACTIVITY"]);
+
+  useEffect(() => {
+    if (!date || perspective !== "ACTIVITY") return;
+    let current = true;
+    setActivity(undefined);
+    void reportingApi.history({ from: date, to: shiftCivilDate(date, 1), limit: 6 }).then((response) => {
+      if (!current) return;
+      const { items, state, completeness, asOf, interval } = response;
+      setActivity({ date, block: { data: items, state, completeness, asOf, interval } });
+    }, (error: unknown) => {
+      if (!current) return;
+      const failure = classifyFailure(error);
+      setActivity({ date, block: { state: failure.state, data: null, completeness: "UNKNOWN", asOf: null, error: failure } });
+    });
+    return () => { current = false; };
+  }, [date, perspective, activityRevision]);
 
   return (
     <div className="c02-summary">
@@ -46,6 +73,7 @@ export function SummaryBlocks({
 
       {attentionCount !== null && attentionCount > 0 && (
         <button type="button" className="c02-attention-signal" onClick={() => {
+          setPerspective("ATTENTION");
           document.querySelector("[data-c02-summary-attention]")?.scrollIntoView({
             behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
             block: "start",
@@ -68,30 +96,31 @@ export function SummaryBlocks({
 
         <BlockView className="c02-summary-shifts" title="Turnos" block={shifts} businessTimezone={timezone} onRetry={onRetry} discloseMetadata render={(data) => {
           const total = data.attended + data.confirmed + data.cancelled + data.noShow;
+          const day = date ? { from: date, to: date } : {};
           const rows = [
-            { label: "Finalizados", value: data.attended, href: link("/attendance", { status: "COMPLETED", view: "OPERATIVO" }) },
-            { label: "En atención", value: null, href: link("/attendance", { status: "IN_PROGRESS", view: "OPERATIVO" }) },
-            { label: "Pendientes", value: data.confirmed, href: link("/agenda", { status: "CONFIRMED", view: "OPERATIVO" }) },
-            { label: "Ausentes", value: data.noShow, href: link("/agenda", { status: "NO_SHOW", view: "OPERATIVO" }) },
-            { label: "Cancelados", value: data.cancelled, href: link("/agenda", { status: "CANCELLED", view: "OPERATIVO" }) },
+            { label: "Finalizados", value: data.attended, href: link("/attendance", { ...day, status: "COMPLETED", view: "OPERATIVO" }) },
+            { label: "En atención", value: null, href: link("/attendance", { ...day, status: "IN_PROGRESS", view: "OPERATIVO" }) },
+            { label: "Pendientes", value: data.confirmed, href: link("/agenda", { ...day, status: "CONFIRMED", view: "OPERATIVO" }) },
+            { label: "Ausentes", value: data.noShow, href: link("/agenda", { ...day, status: "NO_SHOW", view: "OPERATIVO" }) },
+            { label: "Cancelados", value: data.cancelled, href: link("/agenda", { ...day, status: "CANCELLED", view: "OPERATIVO" }) },
           ];
           return (
             <div className="c02-summary-body">
-              <Metric label="Turnos atendidos" value={`${formatCount(data.attended)}/${formatCount(total)}`} subtitle="atendidos hoy" tone="positive" />
-              <Quantity value={total} unit="turnos" className="c02-turn-qty" />
+              {total === 0 ? <p>Sin turnos para la fecha seleccionada</p> : <>
+              <div className="c02-turn-progress-copy"><strong>{formatCount(data.attended)}/{formatCount(total)}</strong><span>atendidos</span></div>
               <div className="c02-turn-progress" role="progressbar" aria-label={`${data.attended} de ${total} turnos atendidos`}
                 aria-valuemin={0} aria-valuemax={Math.max(total, 1)} aria-valuenow={data.attended}>
                 <span style={{ width: `${total ? Math.min(100, (data.attended / total) * 100) : 0}%` }} />
               </div>
               <ul className="c02-turn-list">
                 {rows.map((row) => <li key={row.label}>
-                  <Link href={row.href} prefetch={false}><span>{row.label}</span><strong>{row.value === null ? "—" : formatCount(row.value)}</strong><ChevronRight size={15} aria-hidden="true" /></Link>
+                  <Link href={row.href} prefetch={false}><span>{row.label}</span><strong>{row.value === null ? "Consultar" : formatCount(row.value)}</strong><ChevronRight size={15} aria-hidden="true" /></Link>
                 </li>)}
               </ul>
+              </>}
               {data.courseSessions > 0 && <p className="muted">Sesiones de curso aparte: {formatCount(data.courseSessions)}.</p>}
               <div className="report-actions">
-                <Link className="button secondary" href={link("/agenda")} prefetch={false}>Abrir agenda</Link>
-                <Link className="button ghost" href={link("/attendance")} prefetch={false}>Ver atención real</Link>
+                <Link className="button secondary" href={link("/agenda", { ...day, status: null })} prefetch={false}>Abrir agenda</Link>
               </div>
             </div>
           );
@@ -113,11 +142,14 @@ export function SummaryBlocks({
             )} />
           </div>
           <div role="tabpanel" id={`${panelId}-activity`} aria-labelledby={`${panelId}-activity-tab`} hidden={perspective !== "ACTIVITY"} tabIndex={0}>
-          <div className="c02-activity">
-            <h2>Actividad</h2>
-            <p className="muted">Historial operativo con carga progresiva y destinos autorizados.</p>
-            <Link className="button secondary" href={link("/historial", { view: "HISTORIAL" })} prefetch={false}>Abrir historial</Link>
-          </div>
+            <BlockView title="Actividad de la jornada" block={activity?.date === date && activity ? activity.block : failureBlock<HistoryEntry[]>()}
+              businessTimezone={timezone} onRetry={date ? () => setActivityRevision((value) => value + 1) : onRetry} discloseMetadata
+              render={(items) => <ul className="c02-turn-list">{items.map((item) => {
+                const label = activityLabels[item.type] ?? "Actividad operativa";
+                const content = <><span>{label}</span><time dateTime={item.occurredAt}>{formatInstant(item.occurredAt, timezone)}</time></>;
+                return <li key={item.eventId}>{item.destination ? <Link href={link(item.destination)} prefetch={false}>{content}<ChevronRight size={15} aria-hidden="true" /></Link> : <div>{content}</div>}</li>;
+              })}</ul>} />
+            <Link className="button secondary" href={link("/historial", { view: "HISTORIAL", ...(date ? { from: date, to: shiftCivilDate(date, 1) } : {}) })} prefetch={false}>Abrir historial</Link>
           </div>
         </div>
       </section>

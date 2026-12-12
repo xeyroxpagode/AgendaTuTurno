@@ -39,6 +39,10 @@ export function businessHref(path: string, businessId: string, selection?: Recor
   return query.size ? `${path}?${query}` : path;
 }
 
+export function clientBusinessId(value: unknown) {
+  return typeof value === "string" && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(value) ? value : "";
+}
+
 export function localClock(value: string, timeZone: string) {
   return new Intl.DateTimeFormat("es-AR", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(value));
 }
@@ -74,10 +78,10 @@ export const publicStore = {
   businesses: (signal?: AbortSignal) => request<{ businesses: PublicBusiness[] }>("booking-businesses", { signal }),
   services: (id: string, signal?: AbortSignal) => request<{ services: PublicService[]; bookingWindow?: BookingWindow | null }>(path(id, "catalog/services"), { signal }),
   professionals: (id: string, signal?: AbortSignal) => request<{ professionals: PublicProfessional[] }>(path(id, "catalog/professionals"), { signal }),
-  availability: (id: string, serviceIds: string[], professionalPreference: Preference, date: string, signal: AbortSignal) =>
+  availability: (id: string, serviceIds: string[], professionalPreference: Preference, date: string, signal: AbortSignal, throughDate = date) =>
     request<{ business: { timezone: string }; days: { date: string; slots: Slot[] }[] }>(
       path(id, "availability/search"),
-      { ...post({ serviceIds, professionalPreference, fromDate: date, throughDate: date }), signal },
+      { ...post({ serviceIds, professionalPreference, fromDate: date, throughDate }), signal },
     ),
   quote: (id: string, serviceIds: string[], professionalPreference: Preference, localDate: string, visibleStart: string) =>
     request<Quote>(path(id, "booking-quotes"), post({ serviceIds, professionalPreference, localDate, visibleStart })),

@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { Search, SlidersHorizontal, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Button, ErrorState, Field } from "@youngkingz/ui";
+import { ModalSurface } from "@youngkingz/ui/interaction";
 import {
   reportingApi, validatePeriod,
   type Block, type HistoryResponse, type ReportingQuery,
@@ -42,6 +44,8 @@ export function HistoryWorkspace({ finance = false }: { finance?: boolean }) {
   const [response, setResponse] = useState<HistoryResponse | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
+  const [search, setSearch] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const periodError = validatePeriod(from, to);
   const query: ReportingQuery = useMemo(() => ({
@@ -107,6 +111,30 @@ export function HistoryWorkspace({ finance = false }: { finance?: boolean }) {
     };
   }, [failure]);
 
+  const filterForm = (
+    <form className="report-filters" aria-label="Filtros del historial" onSubmit={(event) => event.preventDefault()}>
+      <Field label="Desde" type="date" value={from} onChange={(event) => setQuery({ from: event.target.value, cursor: "" })} />
+      <Field label="Hasta (exclusivo)" type="date" value={to} onChange={(event) => setQuery({ to: event.target.value, cursor: "" })} />
+      <Field label="Tipo de hecho">
+        <select value={type} onChange={(event) => setQuery({ type: event.target.value, cursor: "" })}>
+          {finance ? FINANCE_TYPES.map((option) => <option key={option.id} value={option.id}>{option.label}</option>) : <>
+            <option value="">Todos</option>
+            {HISTORY_TYPES.map((option) => <option key={option} value={option}>{option}</option>)}
+          </>}
+        </select>
+      </Field>
+      <Field label="Estado">
+        <select value={state} onChange={(event) => setQuery({ status: event.target.value, cursor: "" })}>
+          <option value="">Todos</option>
+          {HISTORY_STATES.map((option) => <option key={option} value={option}>{option}</option>)}
+        </select>
+      </Field>
+      <Button type="button" onClick={() => setQuery({ from: null, to: null, type: null, status: null, cursor: null })}>
+        Limpiar filtros
+      </Button>
+    </form>
+  );
+
   return (
     <div className={finance ? "report-content history-embedded" : "content report-content"} data-testid="history-workspace">
       {!finance && <header className="page-header">
@@ -118,32 +146,30 @@ export function HistoryWorkspace({ finance = false }: { finance?: boolean }) {
         <span className="muted">Generado: {formatInstant(response?.generatedAt ?? null)}</span>
       </header>}
 
-      <form className="report-filters" aria-label="Filtros del historial" onSubmit={(event) => event.preventDefault()}>
-        <Field label="Desde" type="date" value={from} onChange={(event) => setQuery({ from: event.target.value, cursor: "" })} />
-        <Field label="Hasta (exclusivo)" type="date" value={to} onChange={(event) => setQuery({ to: event.target.value, cursor: "" })} />
-        <Field label="Tipo de hecho">
-          <select value={type} onChange={(event) => setQuery({ type: event.target.value, cursor: "" })}>
-            {finance ? FINANCE_TYPES.map((option) => <option key={option.id} value={option.id}>{option.label}</option>) : <>
-              <option value="">Todos</option>
-              {HISTORY_TYPES.map((option) => <option key={option} value={option}>{option}</option>)}
-            </>}
-          </select>
-        </Field>
-        <Field label="Estado">
-          <select value={state} onChange={(event) => setQuery({ status: event.target.value, cursor: "" })}>
-            <option value="">Todos</option>
-            {HISTORY_STATES.map((option) => <option key={option} value={option}>{option}</option>)}
-          </select>
-        </Field>
-        <Button type="button" onClick={() => setQuery({ from: null, to: null, type: null, status: null, cursor: null })}>
-          Limpiar filtros
-        </Button>
-      </form>
+      {finance ? <>
+        <div className="owner-finance-history-toolbar">
+          <label><Search size={17} aria-hidden="true" /><input type="search" value={search} onChange={(event) => setSearch(event.target.value)}
+            aria-label="Buscar en los movimientos cargados" placeholder="Buscar en esta página" /></label>
+          <Button type="button" variant="secondary" aria-haspopup="dialog" aria-label="Filtrar movimientos" onClick={() => setFiltersOpen(true)}>
+            <SlidersHorizontal size={18} aria-hidden="true" />
+          </Button>
+        </div>
+        <div className="owner-finance-history-types" aria-label="Tipos de movimiento">
+          {FINANCE_TYPES.map((option) => <Button type="button" variant="secondary" key={option.id}
+            aria-pressed={type === option.id} onClick={() => setQuery({ type: option.id, cursor: "" })}>{option.label}</Button>)}
+        </div>
+        {filtersOpen && <ModalSurface className="yk-sheet finance-review" labelId="finance-history-filters" initialFocus="#finance-history-filters" onDismiss={() => setFiltersOpen(false)}>
+          <div className="finance-header"><h2 tabIndex={-1} id="finance-history-filters">Filtrar movimientos</h2>
+            <Button type="button" variant="ghost" aria-label="Cerrar filtros de movimientos" onClick={() => setFiltersOpen(false)}><X size={20} aria-hidden="true" /></Button>
+          </div>
+          {filterForm}
+        </ModalSurface>}
+      </> : filterForm}
 
       {periodError && <ErrorState title="Error de período" message={periodError} />}
       {failure?.state === "DENIED" && <ErrorState title="Acceso denegado" message={`[${failure.code}] ${failure.message}`} />}
 
-      <HistoryTable response={response} link={link} failureBlock={failureBlock}
+      <HistoryTable response={response} link={link} failureBlock={failureBlock} financeSearch={finance ? search : undefined}
         onCursor={(next) => setQuery({ cursor: next })}
         onRetry={() => setReloadToken((token) => token + 1)} />
 

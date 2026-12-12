@@ -1,0 +1,6243 @@
+{
+  "schema_version": 1,
+  "candidate": null,
+  "candidate_local_only": true,
+  "inventory_frozen": false,
+  "units": [
+    {
+      "id": "B01",
+      "title": "Jornada y raíz",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "B02",
+      "title": "Agenda activa",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "B03",
+      "title": "Detalle reserva",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "B04",
+      "title": "Atención desde turno",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "B05",
+      "title": "Walk-in",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "B06",
+      "title": "Servicios realizados",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "B07",
+      "title": "Consumo",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "B08",
+      "title": "Finalización",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "B09",
+      "title": "Insumos",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "B10",
+      "title": "Historial",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "B11",
+      "title": "Economía propia",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "B12",
+      "title": "Mi horario",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "B13",
+      "title": "Ausencias",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "B14",
+      "title": "Perfil, Más y avisos",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "R01",
+      "title": "Raíz operativa",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "R02",
+      "title": "Agenda multiactor",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "R03",
+      "title": "Nuevo turno client-first",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "R04",
+      "title": "Ticket y edición",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "R05",
+      "title": "Detalle operativo",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "R06",
+      "title": "Reprogramación",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "R07",
+      "title": "Llegada",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "R08",
+      "title": "Cancelación e inasistencia",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "R09",
+      "title": "Walk-in",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "R10",
+      "title": "Atención",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "R11",
+      "title": "Cobro desde turno",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "R12",
+      "title": "Caja",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "R13",
+      "title": "Nueva venta",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "R14",
+      "title": "Clientes",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "R15",
+      "title": "Pedidos",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "R16",
+      "title": "Inventario",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "R17",
+      "title": "Más, cuenta y avisos",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "O01",
+      "title": "Resumen",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "O02",
+      "title": "Agenda administrativa",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "O03",
+      "title": "Equipo",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "O04",
+      "title": "Personal",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "O05",
+      "title": "Horarios y ausencias",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "O06",
+      "title": "Servicios y oferta",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "O07",
+      "title": "Productos",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "O08",
+      "title": "Insumos",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "O09",
+      "title": "Movimientos",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "O10",
+      "title": "Finanzas",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "O11",
+      "title": "Caja y reporting",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "O12",
+      "title": "Pedidos",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "O13",
+      "title": "Cursos",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "O14",
+      "title": "Clientes",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "O15",
+      "title": "Acuerdos y obligaciones",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "O16",
+      "title": "Avisos",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "O17",
+      "title": "Más y configuración",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "C01",
+      "title": "Entrada al negocio",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "C02",
+      "title": "Home comercial",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "C03",
+      "title": "Servicios y variantes",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "C04",
+      "title": "Profesionales",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "C05",
+      "title": "Trabajos",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "C06",
+      "title": "Disponibilidad",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "C07",
+      "title": "Reserva full-screen",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "C08",
+      "title": "Datos Client",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "C09",
+      "title": "Productos adicionales",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "C10",
+      "title": "Revisión editable",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "C11",
+      "title": "Resultado reserva",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "C12",
+      "title": "Gestión privada",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "C13",
+      "title": "Reprogramación",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "C14",
+      "title": "Cancelación",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "C15",
+      "title": "Productos/pedidos",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "C16",
+      "title": "Cursos",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "C17",
+      "title": "Mis cosas",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "C18",
+      "title": "Identidad y cuenta",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "S00",
+      "title": "Transversal S00",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "S01",
+      "title": "Transversal S01",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "S02",
+      "title": "Transversal S02",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "S03",
+      "title": "Transversal S03",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "S04",
+      "title": "Transversal S04",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "S05",
+      "title": "Transversal S05",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "S06",
+      "title": "Transversal S06",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    },
+    {
+      "id": "S07",
+      "title": "Transversal S07",
+      "status": "PENDING",
+      "surfaces": [],
+      "disposition": null,
+      "criteria": [
+        {
+          "id": "U01",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U02",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U03",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U04",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U05",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U06",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U07",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U08",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U09",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        },
+        {
+          "id": "U10",
+          "status": "NOT_RUN",
+          "evidence": [],
+          "reason": null
+        }
+      ],
+      "source_refs": [],
+      "changed_files": [],
+      "keep_reason": null,
+      "evidence": [],
+      "review": null,
+      "blocking_reason": null
+    }
+  ],
+  "gates": {
+    "P": [
+      {
+        "id": "P01",
+        "title": "Runtime local",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "P02",
+        "title": "Cuatro logins completos",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "P03",
+        "title": "Barber",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "P04",
+        "title": "Reception",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "P05",
+        "title": "Owner",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "P06",
+        "title": "Client",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "P07",
+        "title": "Fundamentos y shell",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "P08",
+        "title": "Componentes y consumidores",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "P09",
+        "title": "Patrones y motion",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "P10",
+        "title": "Responsive y a11y",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "P11",
+        "title": "Operaciones, Cross-POV, auth y persistencia",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "P12",
+        "title": "Legacy",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "P13",
+        "title": "Evidencia visual",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "P14",
+        "title": "Revisiones independientes",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "P15",
+        "title": "Regresión final",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "P16",
+        "title": "G01/G02 locales",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      }
+    ],
+    "G01": [
+      {
+        "id": "G01.01",
+        "title": "Workspace canónico identificado y recuperable.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G01.02",
+        "title": "Referencias indispensables disponibles.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G01.03",
+        "title": "Contexto PCS reconciliado.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G01.04",
+        "title": "Infraestructura de ejecución comprobada.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G01.05",
+        "title": "Decisiones vinculantes registradas.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G01.06",
+        "title": "Contradicciones materiales resueltas.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G01.07",
+        "title": "Patrones rechazados identificados.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G01.08",
+        "title": "Referencias accesibles para crítica e implementación.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G01.09",
+        "title": "Fundamentos visuales implementados.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G01.10",
+        "title": "Componentes requeridos implementados y exportables.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G01.11",
+        "title": "Variantes justificadas y comprobadas.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G01.12",
+        "title": "Motion y estados definidos e implementados.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G01.13",
+        "title": "Duplicaciones clasificadas y estrategia de migración establecida.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G01.14",
+        "title": "Todas las superficies aplicables inventariadas.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G01.15",
+        "title": "Composiciones completas de los cuatro POV.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G01.16",
+        "title": "Componentes y decisiones trazados a cada superficie.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G01.17",
+        "title": "Permisos y variantes especificados.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G01.18",
+        "title": "Navegación y responsive resueltos.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G01.19",
+        "title": "Consumidores representativos de los cuatro POV integrados.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G01.20",
+        "title": "Cobertura de familias y variantes materiales.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G01.21",
+        "title": "Pruebas visuales y dinámicas ejecutadas.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G01.22",
+        "title": "Integraciones funcionales representativas comprobadas.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G01.23",
+        "title": "Regresiones afectadas evaluadas.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G01.24",
+        "title": "Crítica independiente realizada con referencias suficientes.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G01.25",
+        "title": "Hallazgos materiales corregidos y revalidados.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G01.26",
+        "title": "Resultados respaldados por evidencia reproducible.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G01.27",
+        "title": "Contexto final y handoff consolidados.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G01.28",
+        "title": "Checkpoint de código recuperable.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      }
+    ],
+    "G02": [
+      {
+        "id": "G02.A01",
+        "title": "Todas las superficies aplicables reconciliadas mediante denominador verificable.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G02.A02",
+        "title": "Todas las composiciones materializadas en frontend real.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G02.A03",
+        "title": "Todas las variantes materiales resueltas.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G02.A04",
+        "title": "Todos los controles interactivos con comportamiento efectivo.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G02.B01",
+        "title": "Doce familias CES completas.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G02.B02",
+        "title": "Todos los componentes requeridos en M7.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G02.B03",
+        "title": "Todos los patrones y animaciones aceptados.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G02.B04",
+        "title": "T01.01–T01.10 y CES-D01–CES-D19 cerrados.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G02.B05",
+        "title": "Las 28 condiciones G01 y GF01–GF06 satisfechas.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G02.C01",
+        "title": "Barber materializado y aceptado.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G02.C02",
+        "title": "Reception materializado y aceptado.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G02.C03",
+        "title": "Owner materializado y aceptado.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G02.C04",
+        "title": "Client materializado y aceptado.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G02.C05",
+        "title": "Coherencia visual y funcional cross-POV aceptada.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G02.D01",
+        "title": "Reglas H01–H09 preservadas.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G02.D02",
+        "title": "Autorización, aislamiento y persistencia verificados.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G02.D03",
+        "title": "Navegación, continuidad y recuperación resueltas.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G02.D04",
+        "title": "Responsive, accesibilidad y rendimiento aceptados.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G02.D05",
+        "title": "Regresiones pertinentes aprobadas.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G02.E01",
+        "title": "Hallazgos materiales corregidos y revalidados.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G02.E02",
+        "title": "Revisiones independientes efectivas completadas.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G02.E03",
+        "title": "Legacy y arquitectura consolidados.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G02.E04",
+        "title": "PCS y checkpoint final recuperables.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      },
+      {
+        "id": "G02.E05",
+        "title": "Handoff a Campaña 03 preparado.",
+        "status": "NOT_RUN",
+        "evidence": [],
+        "review": null,
+        "reason": null
+      }
+    ]
+  },
+  "cross_pov": [
+    {
+      "id": "X01",
+      "title": "Escenario del contrato QA",
+      "status": "NOT_RUN",
+      "evidence": [],
+      "review": null,
+      "reason": null
+    },
+    {
+      "id": "X02",
+      "title": "Escenario del contrato QA",
+      "status": "NOT_RUN",
+      "evidence": [],
+      "review": null,
+      "reason": null
+    },
+    {
+      "id": "X03",
+      "title": "Escenario del contrato QA",
+      "status": "NOT_RUN",
+      "evidence": [],
+      "review": null,
+      "reason": null
+    },
+    {
+      "id": "X04",
+      "title": "Escenario del contrato QA",
+      "status": "NOT_RUN",
+      "evidence": [],
+      "review": null,
+      "reason": null
+    },
+    {
+      "id": "X05",
+      "title": "Escenario del contrato QA",
+      "status": "NOT_RUN",
+      "evidence": [],
+      "review": null,
+      "reason": null
+    },
+    {
+      "id": "X06",
+      "title": "Escenario del contrato QA",
+      "status": "NOT_RUN",
+      "evidence": [],
+      "review": null,
+      "reason": null
+    },
+    {
+      "id": "X07",
+      "title": "Escenario del contrato QA",
+      "status": "NOT_RUN",
+      "evidence": [],
+      "review": null,
+      "reason": null
+    },
+    {
+      "id": "X08",
+      "title": "Escenario del contrato QA",
+      "status": "NOT_RUN",
+      "evidence": [],
+      "review": null,
+      "reason": null
+    },
+    {
+      "id": "X09",
+      "title": "Escenario del contrato QA",
+      "status": "NOT_RUN",
+      "evidence": [],
+      "review": null,
+      "reason": null
+    },
+    {
+      "id": "X10",
+      "title": "Escenario del contrato QA",
+      "status": "NOT_RUN",
+      "evidence": [],
+      "review": null,
+      "reason": null
+    },
+    {
+      "id": "X11",
+      "title": "Escenario del contrato QA",
+      "status": "NOT_RUN",
+      "evidence": [],
+      "review": null,
+      "reason": null
+    },
+    {
+      "id": "X12",
+      "title": "Escenario del contrato QA",
+      "status": "NOT_RUN",
+      "evidence": [],
+      "review": null,
+      "reason": null
+    },
+    {
+      "id": "X13",
+      "title": "Escenario del contrato QA",
+      "status": "NOT_RUN",
+      "evidence": [],
+      "review": null,
+      "reason": null
+    },
+    {
+      "id": "X14",
+      "title": "Escenario del contrato QA",
+      "status": "NOT_RUN",
+      "evidence": [],
+      "review": null,
+      "reason": null
+    },
+    {
+      "id": "X15",
+      "title": "Escenario del contrato QA",
+      "status": "NOT_RUN",
+      "evidence": [],
+      "review": null,
+      "reason": null
+    },
+    {
+      "id": "X16",
+      "title": "Escenario del contrato QA",
+      "status": "NOT_RUN",
+      "evidence": [],
+      "review": null,
+      "reason": null
+    }
+  ],
+  "open_findings": [],
+  "reviews": [],
+  "next_action": "S00; preparar runtime una vez y empezar transferencia vertical B02 cuando dependencias estén satisfechas"
+}

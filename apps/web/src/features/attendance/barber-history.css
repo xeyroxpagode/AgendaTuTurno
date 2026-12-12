@@ -1,0 +1,12 @@
+.barber-history { max-width: 760px; }
+.barber-history-back { margin-bottom: var(--space-2); }
+.barber-history .yk-field { max-width: 22rem; margin: var(--space-4) 0; }
+.barber-history-list { list-style: none; padding: 0; margin: var(--space-4) 0; background: var(--panel); border-radius: var(--radius-md); }
+.barber-history-list li + li { border-top: 1px solid var(--line-subtle); }
+.barber-history-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-3); width: 100%; min-height: 64px; border: 0; background: transparent; color: var(--text); padding: var(--space-3); text-align: start; }
+.barber-history-row:hover { background: var(--raised); border-radius: var(--radius-md); }
+.barber-history-row span { display: grid; gap: var(--space-1); overflow-wrap: anywhere; }
+.barber-history-row small, .barber-history-row time { color: var(--muted); }
+.barber-history-detail { display: grid; gap: var(--space-3); }
+.barber-history-detail > :is(h2, p) { margin: 0; }
+.barber-history-detail > .yk-button { justify-self: start; }

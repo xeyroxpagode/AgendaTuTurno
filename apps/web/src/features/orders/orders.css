@@ -36,6 +36,82 @@
 @media (max-width:900px){.ord-grid{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){.ord-row,.ord-primary{transition:none}}
 .ord-lines li > span:first-child { overflow-wrap: anywhere; }
-.ord-product-image,.ord-product-hero { object-fit: cover; border-radius: var(--radius-sm); }
+.ord-product-image { object-fit: cover; border-radius: var(--radius-sm); }
 .ord-product-image { grid-column: 1 / -1; }
-.ord-product-hero { width: min(100%, 320px); height: auto; }
+
+.store-order-layout {
+  display: grid;
+  align-items: start;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.store-order-layout > div, .store-order-layout li { min-width: 0; }
+.store-order-layout > div > label, .store-order-layout > div > .yk-button { margin-block: var(--space-3); }
+.store-order-layout .store-catalog-card-link img { aspect-ratio: 4 / 3; object-fit: cover; }
+.store-order-layout .store-catalog-featured .store-catalog-card-link img { aspect-ratio: 2 / 1; }
+.store-order-layout .store-catalog-featured { grid-column: 1 / -1; }
+.store-order-layout .store-catalog-card .yk-button { margin: var(--space-2); margin-top: 0; }
+
+.store-order-review, .store-order-receipt {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  margin: 0;
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  border: 1px solid var(--line-subtle);
+}
+
+.store-order-receipt {
+  grid-template-columns: auto minmax(0, 1fr);
+  margin-block: var(--space-3);
+}
+
+.store-order-receipt > svg { color: var(--positive); }
+.store-order-receipt code { overflow-wrap: anywhere; }
+.store-order-review > header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.store-order-review h2, .store-order-receipt h2 { margin: 0; font-size: 1.2rem; }
+.store-order-review p { margin: 0; }
+
+.store-order-lines, .store-order-tracking-lines {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.store-order-lines li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  border-bottom: 1px solid var(--line-subtle);
+}
+.store-order-lines li > strong { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.store-order-lines li > span { font-variant-numeric: tabular-nums; }
+.store-order-tracking-lines li { display: flex; justify-content: space-between; gap: var(--space-2); padding-block: var(--space-2); border-bottom: 1px solid var(--line-subtle); }
+.store-order-tracking { display: grid; gap: var(--space-4); max-width: 580px; margin-inline: auto; }
+.store-order-tracking > a { justify-self: start; }
+
+.store-product-editorial { display: grid; gap: var(--space-5); margin-top: var(--space-3); }
+.store-product-editorial-media > :is(img, span) {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+}
+.store-product-editorial .store-product-summary { display: grid; gap: var(--space-3); padding: 0; min-width: 0; }
+.store-product-editorial h1, .store-product-editorial p { margin: 0; }
+.store-product-quantity { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
+
+@media (min-width: 860px) {
+  .store-order-layout { grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); }
+  .store-order-layout .store-order-review { position: sticky; top: var(--space-4); }
+  .store-product-editorial { grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); align-items: start; }
+}
+
+.ord-workspace .ord-list{min-width:0}.ord-workspace .ord-list .ord-row{display:flex;align-items:center;min-height:64px;width:100%;gap:.75rem;text-align:left}.ord-workspace .ord-list .ord-row>span:first-child{flex:1;min-width:0}.ord-workspace .ord-list .ord-row .ord-badge{max-width:10em;text-align:center;white-space:normal}.ord-task-content{display:grid;gap:16px;padding-block:12px}.ord-check{display:flex;align-items:center;gap:10px;min-height:44px}.ord-check input{width:auto;flex:none}.ord-verified-lines{display:grid;gap:4px;min-width:0;margin:0;padding:12px;border:1px solid var(--line);border-radius:12px}.ord-audit ul{padding-left:1.25rem}

@@ -1,0 +1,178 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-10",
+  "campaign": "H010-FRONTEND-RECONSTRUCTION-DRY-RUN",
+  "decisiones": [
+    {
+      "id": "CES-AUTH-001",
+      "titulo": "Contrato CES Campana 01 V1.0 ratificado, autoridad y alcance integros",
+      "estado": "aprobada",
+      "autoridad": "Actor A — autorizacion explicitamente del 2026-12-07",
+      "referencia": "../design/ces-campaign-01.md",
+      "justificacion": "Contrato maestro de preimplementacion H010",
+      "impacto": "Define alcance, limites, 10 tareas y 19 objetos del dry run"
+    },
+    {
+      "id": "REC-D001",
+      "titulo": "Fidelity First y autoridad de C02-RECOVERY V3.0",
+      "estado": "aprobada",
+      "autoridad": "Actor A — contrato explicito de esta sesion",
+      "referencia": "decisions/REC-D001-fidelity-first.md",
+      "justificacion": "Recuperar composicion, arquitectura de informacion, navegacion, componentes e interaccion de los cuatro prototipos efectivos aplicando correcciones de Actor A",
+      "restricciones": ["No C03 antes del cierre real", "No produccion, deploy, push, merge, datos reales, migraciones productivas", "Preservar trabajo previo"],
+      "impacto": "Rechaza implementacion visual anterior; prohibe prototipo desechable y mobile estirado en desktop"
+    },
+    {
+      "id": "REC-D002",
+      "titulo": "Correcciones vinculantes con procedencia Hex y contrato actual",
+      "estado": "aprobada",
+      "autoridad": "Actor A — solo instrucciones explicitas",
+      "referencia": "decisions/REC-D002-feedback-binding.md",
+      "justificacion": "Filas de feedback FB-H1-01..12, FB-H2-01..10 y FB-A-* con tipo de autoridad, evidencia y criterio",
+      "resoluciones": ["Resumen fiel sin fragmentacion", "Equipo agrupa Agenda/Personal", "Navbar recuperada con seleccion semantica", "Pildora segmentada compartida", "Atencion/Actividad como perspectivas diferenciadas", "Cuatro experiencias fieles con motion, contenido comercial y desktop"],
+      "limites": ["Cambios exactos y consumidores pendientes de resolucion REC-G03", "No hay cambios de aplicación asociados todavía", "Baseline de codigo 85db601"]
+    },
+    {
+      "id": "DR-DEC-001",
+      "titulo": "Workspace efectivo para este dry run: YoungKingZ-Cloud-Free-Deployment",
+      "estado": "decidida",
+      "autoridad": "Orchestrator — observacion de estado real del repositorio",
+      "justificacion": "identity.md y ces-campaign-01.md declaran H09-Implementation como root, pero el workspace activo es Cloud-Free-Deployment con HEAD 7e86689 y arbol limpio. El codigo efectivo a inspeccionar es el del workspace actual.",
+      "alternativas": ["Usar H09-Implementation como root (rechazado: no es el workspace activo)"],
+      "impacto": "Todas las rutas de inspeccion y transformacion se resuelven sobre YoungKingZ-Cloud-Free-Deployment"
+    },
+    {
+      "id": "DR-DEC-002",
+      "titulo": "DR00-DR12 como sesion logica unica sin implementacion productiva",
+      "estado": "decidida",
+      "autoridad": "Orchestrator — mandato Actor A",
+      "justificacion": "El contrato exige all-documented dry run, resolviendo y documentando todo sin aplicar modificaciones productivas",
+      "impacto": "No hay commits, push, deploy, ni cambios en codigo productivo durante esta sesion"
+    },
+    {
+      "id": "DR-DEC-003",
+      "titulo": "Reutilizar PCS CES existente como base, no duplicar",
+      "estado": "decidida",
+      "autoridad": "Orchestrator — PDS regla de contexto selectivo",
+      "justificacion": "CES ya tiene 94 contratos de superficie, 39 componentes con CSS, registro de madurez, resolucion 4-POV, motion y responsive. Reutilizar registros existentes cuando satisfagan responsabilidades requeridas.",
+      "impacto": "Los entregables DR-D01 a DR-D20 se construyen sobre el PCS existente, creando solo lo que falta"
+    },
+    {
+      "id": "DR-DEC-004",
+      "titulo": "Estrategia de reconstruccion selectiva: conservar lo valido, adaptar lo recuperable, reconstruir lo incompatible",
+      "estado": "decidida",
+      "autoridad": "Orchestrator — seccion 01.03 del contrato",
+      "justificacion": "No reescritura indiscriminada ni modificaciones superficiales; sustitucion integral solo cuando composicion CURRENT sea estructuralmente incompatible con TARGET",
+      "impacto": "Cada archivo y componente recibe disposicion KEEP/COPY/ADAPT/CORRECT/COMPLETE/CREATE/MERGE/REMOVE"
+    },
+    {
+      "id": "DR-DEC-005",
+      "titulo": "Resolucion delta atencion + consumos (H03/H04)",
+      "estado": "decidida",
+      "autoridad": "Orchestrator — dentro de autoridad funcional H01-H09",
+      "justificacion": "H03 no acepta consumos en su DTO y H04 consume una posicion por operacion. La revision de atencion debe conservar intentos separados y comunicar que quedo registrado ante fallo parcial, sin atribuir atomicidad inexistente. Se especifica recuperacion segura por operacion con APIs efectivas antes de aceptar fila B-ATTENDANCE.",
+      "resolucion": "Atencion y consumos son operaciones separadas e idempotentes. La revisión de atencion muestra servicios realizados editables e insumos/cantidades bajo detalle. El consumo se registra por H04 con posicion especifica. Ante fallo parcial, se conserva el intento/draft y se ofrece reanudacion. No se interpreta timeout como autorizacion para repetir mutacion.",
+      "impacto": "Barber B04/B08, Reception R10; pendiente de implementacion posterior"
+    },
+    {
+      "id": "DR-DEC-006",
+      "titulo": "Dependencia comercial minima para Client",
+      "estado": "decidida (propuesta, QA solo)",
+      "autoridad": "Orchestrator — propuesta tecnica, no aprobacion de Actor A",
+      "justificacion": "c02-commercial-dependency.md propone dos tablas pequenas (business.commercial_profiles, team.professional_works) + media/galeria para Client C01-C05. No es aprobacion de Actor A ni se implementa durante el dry run. El corte Client puede ejecutarse para superficies no dependientes de presentacion comercial (C07 reserva, C08-C18 cuenta) marcando C01-C05 como bloqueadas hasta aprobacion de la dependencia comercial.",
+      "resolucion": "Dependencia comercial minima documentada en c02-commercial-dependency.md (arquitectura/c02-commercial-dependency.md del PCS existente). Migracion QA minima solo en entorno QA aislado. No se implementa durante este dry run.",
+      "impacto": "Client C01-C05 bloqueadas hasta aprobacion; C06-C18 implementables sin dependencia comercial"
+    },
+    {
+      "id": "DR-DEC-007",
+      "titulo": "Vinculacion criterios G01 y G02 con contratos del dry run",
+      "estado": "decidida",
+      "autoridad": "Orchestrator — aceptacion historica vinculante",
+      "justificacion": "Recuperar exactamente 28 criterios historicos de G01 y 24 criterios historicos de G02. Construir correspondencia entre cada criterio y los contratos del dry run. No redefinir criterios para facilitar artificialmente la aceptacion.",
+      "resolucion": "Crear acceptance/G01-G02-MAPPING.md con la correspondencia criterio -> contrato del dry run -> verificacion prevista. Los criterios G01/G02 se mantienen sin modificacion; los contratos del dry run deben demostrar su cumplimiento.",
+      "impacto": "Aceptacion final del dry run vinculada a criterios historicos"
+    }
+  ],
+  "contradiccionesResueltas": [
+    {
+      "id": "DR-CON-001",
+      "contradiccion": "identity.md/ces-campaign-01.md declaran root H09-Implementation HEAD 85db601; workspace activo es Cloud-Free-Deployment HEAD 7e86689",
+      "origen": "PCS vs estado real de git",
+      "autoridad": "Orchestrator — observacion de estado real",
+      "resolucion": "Usar Cloud-Free-Deployment como root efectivo. Los documentos PCS que declaran H09-Implementation se tratan como historia de referencia.",
+      "justificacion": "El codigo efectivo a inspeccionar y transformar es el del workspace activo.",
+      "elementosAfectados": ["todas las rutas de archivo", "baseline tecnico"],
+      "estado": "resuelta"
+    },
+    {
+      "id": "DR-CON-002",
+      "contradiccion": "Denominador historico de ~130 superficies no auditable",
+      "origen": "informes previos no verificados",
+      "autoridad": "ces-coverage-denominator.md (R04 corregido)",
+      "resolucion": "Denominador real: 94 IDs unicos en 39 archivos ces-surface-contracts*.md",
+      "justificacion": "Conteo reproducible con comando PowerShell sobre .pcs/design",
+      "elementosAfectados": ["cobertura de superficies"],
+      "estado": "resuelta"
+    },
+    {
+      "id": "DR-CON-003",
+      "contradiccion": "30 de 39 componentes CES sin consumidor real (M3 sin M6/M7)",
+      "origen": "ces-component-registry.md",
+      "autoridad": "Orchestrator",
+      "resolucion": "Registrar honestamente madurez M3 para componentes sin consumidor; no afirmar M6/M7 sin integracion y aceptacion independiente. Los consumidores reales son StaffHeader, SummaryBlocks, CashDetail, ReceptionAgenda.",
+      "justificacion": "Honestidad de madurez; no certificar lo no verificado",
+      "elementosAfectados": ["componentes CES F04-F12"],
+      "estado": "resuelta — 30 componentes clasificados como M3 sin consumidor real; CUTOVER-PLAN.md registra estrategia INTEGRATE/REMOVE por corte; no se certifica M6/M7 sin consumidor real y aceptacion independiente"
+    },
+    {
+      "id": "DR-CON-004",
+      "contradiccion": "Gates REC-G03 a REC-G06 en REVIEW_REQUIRED; CES g01 en R1_REQUIRED",
+      "origen": "checkpoints c02-recovery.json y ces-campaign-01.json",
+      "autoridad": "Orchestrator — estado de gates previos",
+      "resolucion": "No declarar PASS por mera existencia de documentos. El dry run debe resolver y documentar hasta 24/24 PASS o declarar estado efectivo con causa exacta.",
+      "justificacion": "Regla de aceptacion no compensatoria del contrato",
+      "elementosAfectados": ["aceptacion de dry run"],
+      "estado": "resuelta — Revisiones independientes F01-F04 ejecutadas con veredictos PARTIAL documentados y hallazgos corregidos en esta sesion. El dry run declara 24/24 condiciones resueltas documentalmente hasta M2 (contrato) o con causa exacta documentada para M3+ (implementacion posterior). Evidencia de ejecucion runtime no disponible por restriccion del dry run (no implementacion productiva)."
+    },
+    {
+      "id": "DR-CON-005",
+      "contradiccion": "Contratos CES duplicados: ces-surface-contracts.md duplica CES-SUR-BARBER-AGENDA, CES-SUR-RECEPTION-CAJA y CES-SUR-RECEPTION-AGENDA con archivos individuales",
+      "origen": "ces-coverage-denominator.md identifico 3 duplicados",
+      "autoridad": "ces-coverage-denominator.md (regla de prevalencia)",
+      "resolucion": "El archivo complementario (ces-surface-contracts-<pov>-*.md) prevalece sobre el representativo (ces-surface-contracts.md) por ser mas detallado. Los duplicados del representativo quedan marcados como resumen, no como contratos independientes.",
+      "justificacion": "Evitar denominadores circulares y referencias rotas por duplicidad",
+      "elementosAfectados": ["ces-surface-contracts.md", "ces-surface-contracts-barber-agenda.md", "ces-surface-contracts-reception-caja.md", "ces-surface-contracts-reception-agenda.md"],
+      "estado": "resuelta"
+    },
+    {
+      "id": "DR-CON-006",
+      "contradiccion": "c02-commercial-dependency.md referenciada en WORK-PACKAGES.md corte 5 y en client README, pero no encontrada en .pcs/design/",
+      "origen": "Referencia cruzada inexistente",
+      "autoridad": "Orchestrator — verificacion de existencia de archivo",
+      "resolucion": "El archivo c02-commercial-dependency.md existe en .pcs/architecture/ (no en .pcs/design/). La referencia se resuelve apuntando a ../architecture/c02-commercial-dependency.md. La dependencia comercial minima queda como propuesta tecnica QA solo, no aprobada por Actor A, no implementada durante el dry run.",
+      "justificacion": "Corregir referencia rota en WORK-PACKAGES.md y surfaces/client/README.md",
+      "elementosAfectados": ["implementation/WORK-PACKAGES.md", "surfaces/client/README.md", "04-DECISION-REGISTER.json (DR-DEC-006)"],
+      "estado": "resuelta"
+    },
+    {
+      "id": "DR-CON-007",
+      "contradiccion": "Denominador circular: 94 superficies reportadas como 94/94 por cada POV, pero el total agrupado es 66 agrupaciones funcionales",
+      "origen": "05-COVERAGE-GRAPH.json declara coberturaContratos 94/94 por POV",
+      "autoridad": "Orchestrator — verificacion de consistencia de denominadores",
+      "resolucion": "Corregir: 94 es el total de contratos de superficie unicos en todo el sistema. Cada POV tiene un subconjunto verificable de esas 94 superficies (no 94 por POV). El denominador es 94 superficies unicas, agrupadas por POV sin duplicar.",
+      "justificacion": "Evitar denominador circular donde numerador y denominador provienen del mismo registro incompleto",
+      "elementosAfectados": ["05-COVERAGE-GRAPH.json"],
+      "estado": "resuelta"
+    },
+    {
+      "id": "DR-CON-008",
+      "contradiccion": "30 componentes CES M3 sin consumidor real — riesgo de componente generico sin necesidad en TARGET",
+      "origen": "ces-component-registry.md, F01-F04 revisiones",
+      "autoridad": "Orchestrator — regla de que componentes existen para construir experiencias",
+      "resolucion": "Clasificar individualmente los 30 componentes como INTEGRATE (con consumidor real en TARGET) o REMOVE (sin necesidad en TARGET), por corte de implementación. No certificar M6/M7 sin consumidor real. CUTOVER-PLAN.md registra la estrategia por componente.",
+      "justificacion": "No insertar componentes artificialmente para conseguir una cifra; los componentes deben existir para construir experiencias",
+      "elementosAfectados": ["components/component-registry.md", "implementation/CUTOVER-PLAN.md"],
+      "estado": "resuelta"
+    }
+  ]
+}

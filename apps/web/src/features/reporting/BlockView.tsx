@@ -20,6 +20,7 @@ export function BlockView<T>({
   onRetry,
   className = "",
   discloseMetadata = false,
+  headingLevel = 3,
 }: {
   title: string;
   block: Block<T> | undefined;
@@ -28,7 +29,9 @@ export function BlockView<T>({
   onRetry?: () => void;
   className?: string;
   discloseMetadata?: boolean;
+  headingLevel?: 2 | 3;
 }) {
+  const Heading = headingLevel === 2 ? "h2" : "h3";
   const state: ReadState = block?.state ?? "LOADING";
   const recoverable = Boolean(block?.error?.recoverable && onRetry);
   const isAlert =
@@ -51,7 +54,7 @@ export function BlockView<T>({
       data-testid={`report-block-${title}`}
     >
       <header className="report-block-head">
-        <h3>{title}</h3>
+        <Heading>{title}</Heading>
         {(!discloseMetadata || state !== "LOADING") && <StatusPill tone={stateTone(state)}>{stateLabel(state)}</StatusPill>}
       </header>
       {!discloseMetadata && metadata}

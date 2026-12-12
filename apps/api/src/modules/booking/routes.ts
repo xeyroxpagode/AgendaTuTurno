@@ -356,6 +356,7 @@ export async function registerBookingRoutes(app: FastifyInstance) {
   app.post("/v1/staff/bookings", { preHandler: authenticate }, async request => {
     const a = requireCapability(request, "bookings.create");
     const body = staffCreateReservationSchema.parse(request.body);
+    if (body.clientProfileId) requireCapability(request, "clients.read");
     const operationId = opIdFromHeader(request.headers as Record<string, unknown>);
     return createStaffReservation({
       businessId: a.businessId,
@@ -365,6 +366,7 @@ export async function registerBookingRoutes(app: FastifyInstance) {
       visibleStart: body.visibleStart,
       professionalPreference: body.professionalPreference,
       contact: body.contact,
+      clientProfileId: body.clientProfileId,
       reason: body.reason,
       operationId,
     });

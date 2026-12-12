@@ -1,0 +1,296 @@
+{
+  "baseline": "08ffd8c observed, verify local",
+  "paths": [
+    {
+      "path": "apps/api/src/modules/orders/queries.ts",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/next-env.d.ts",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/app/(staff)/attendance/page.tsx",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/app/(staff)/layout.tsx",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/app/ces-components.css",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/app/globals.css",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/app/layout.tsx",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/app/page.tsx",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/app/unified.css",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/components/AppShell.tsx",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/components/BottomNavigation.tsx",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/components/DayRail.tsx",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/components/StaffDestinations.tsx",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/components/StaffHeader.tsx",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/components/staff-destinations.css",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/components/staff-header.css",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/components/staff-navigation.tsx",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/features/agenda/AgendaWorkspace.tsx",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/features/agenda/ReceptionAgenda.tsx",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/features/agenda/ReceptionReservationDetail.tsx",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/features/agenda/agenda.css",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/features/agenda/reception-agenda.css",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/features/attendance/AttendanceWorkspace.tsx",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/features/auth/ActivationForm.tsx",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/features/auth/LoginForm.tsx",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/features/auth/NewPasswordForm.tsx",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/features/auth/RecoveryForm.tsx",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/features/booking/BookingControls.tsx",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/features/booking/BookingDirect.tsx",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/features/client-auth/ClientFrame.tsx",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/features/client-auth/flows.tsx",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/features/courses/CoursesWorkspace.tsx",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/features/courses/courses.css",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/features/finance/ReceptionCash.tsx",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/features/finance/useDurableOperation.ts",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/features/public-store/Storefront.tsx",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/features/public-store/api.ts",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/features/public-store/client-store.css",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/features/reporting/SummaryBlocks.tsx",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/features/reporting/reporting.css",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/features/team/TeamWorkspace.tsx",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/tsconfig.json",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "packages/contracts/src/index.ts",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "packages/ui/src/index.tsx",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "packages/ui/src/interaction.tsx",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "tests/h01/e2e/staff.spec.ts",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "tests/h01/unit/contracts.spec.ts",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "tests/h03/e2e/absence-attendance.spec.ts",
+      "observation": "modified",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/features/agenda/reservation-state.ts",
+      "observation": "untracked",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/features/attendance/BarberAttendanceSupplies.tsx",
+      "observation": "untracked",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/features/finance/ReceptionAttendanceCheckout.tsx",
+      "observation": "untracked",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "tests/h01/e2e/barber-experience.spec.ts",
+      "observation": "untracked",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "tests/h01/e2e/client-visual.spec.ts",
+      "observation": "untracked",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "tests/h01/e2e/owner-experience.spec.ts",
+      "observation": "untracked",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "tests/h01/e2e/reception-login.spec.ts",
+      "observation": "untracked",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "tests/h01/e2e/test-4-accounts.spec.ts",
+      "observation": "untracked",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "tests/h01/e2e/visual-capture.spec.ts",
+      "observation": "untracked",
+      "source": "Auditor L276, intermediate"
+    },
+    {
+      "path": "apps/web/src/features/public-store/commercial-components.css",
+      "observation": "patched",
+      "source": "Main L1010"
+    }
+  ],
+  "warning": "intermediate status, not final diff; do not revert or stage blindly"
+}

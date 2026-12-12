@@ -15,14 +15,16 @@ async function check(path: string, token: string) {
 export default async function Home({ searchParams }: { searchParams: Promise<{ businessId?: string; tienda?: string }> }) {
   const { businessId, tienda } = await searchParams;
   const storefrontId = typeof businessId === "string" ? businessId : "";
-  if (tienda === "1") return <Storefront businessId={storefrontId} />;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) return <Storefront businessId={storefrontId} />;
 
   const { data: { session } } = await supabase.auth.getSession();
-  if (!session) redirect("/cliente/ingresar");
+  if (!session) {
+    if (tienda === "1") return <Storefront businessId={storefrontId} />;
+    redirect("/cliente/ingresar");
+  }
 
   const [clientResponse, staffResponse] = await Promise.all([
     check("/v1/client-auth/status", session.access_token),
@@ -31,6 +33,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
   const clientStatus = clientResponse?.ok ? await clientResponse.json() as { status: string } : null;
   const isClient = clientStatus?.status === "ACTIVE";
   const isStaff = staffResponse?.ok === true;
+  if (tienda === "1") return <Storefront businessId={storefrontId} signedIn={isClient} />;
 
   // Fallo de red: no redirect silencioso a un contexto que no corresponde.
   if (!clientResponse && !staffResponse) {

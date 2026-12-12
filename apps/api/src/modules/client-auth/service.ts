@@ -234,19 +234,30 @@ export async function startPhoneChange(provider: ProviderIdentity, principal: Cl
     on conflict(account_id) do update set expected_identity_revision=excluded.expected_identity_revision,requested_phone_hash=excluded.requested_phone_hash,
       started_at=now(),expires_at=excluded.expires_at,confirmed_at=null
     where iam.client_phone_change_states.confirmed_at is not null or iam.client_phone_change_states.expires_at<=now()`);
-  const pending = await one<{ requestedPhoneHash: string }>(sql`select requested_phone_hash "requestedPhoneHash" from iam.client_phone_change_states where account_id=${principal.accountId} and confirmed_at is null and expires_at>now()`);
+  const pending = await one<{ requestedPhoneHash: string; expiresInSeconds: number }>(sql`select requested_phone_hash "requestedPhoneHash",
+    ceil(extract(epoch from (expires_at-now())))::int "expiresInSeconds"
+    from iam.client_phone_change_states where account_id=${principal.accountId} and confirmed_at is null and expires_at>now()`);
   if (pending?.requestedPhoneHash !== phoneHash(newPhone)) throw new DomainError("CONFLICT", "A phone change is already in progress", 409);
   await audit(principal.accountId, provider, "PHONE_CHANGE_STARTED", "SUCCEEDED");
-  return { accepted: true, expiresInSeconds: 900 };
+  return { accepted: true, expiresInSeconds: pending.expiresInSeconds };
 }
 
 export async function confirmPhoneChange(provider: ProviderIdentity, principal: ClientPrincipal, expectedRevision: number) {
   const newPhone = requireVerifiedPhone(provider);
   const result = await database.client.begin(async (tx) => {
-    const pending = await tx`select expected_identity_revision,requested_phone_hash from iam.client_phone_change_states
-      where account_id=${principal.accountId} and confirmed_at is null and expires_at>now() for update` as unknown as { expected_identity_revision: number; requested_phone_hash: string }[];
+    const pending = await tx`select expected_identity_revision,requested_phone_hash,confirmed_at,(expires_at>now()) live
+      from iam.client_phone_change_states where account_id=${principal.accountId} for update` as unknown as {
+        expected_identity_revision: number; requested_phone_hash: string; confirmed_at: string | null; live: boolean;
+      }[];
     const change = pending[0];
     if (!change || Number(change.expected_identity_revision) !== expectedRevision || change.requested_phone_hash !== phoneHash(newPhone)) throw new DomainError("CONFLICT", "No matching verified phone change is pending", 409);
+    if (change.confirmed_at) {
+      const [current] = await tx`select revision from iam.client_identity_states
+        where account_id=${principal.accountId} and verified_phone_e164=${newPhone}`;
+      if (Number(current?.revision) !== expectedRevision + 1) throw new DomainError("STALE_REVISION", "Client identity changed", 409);
+      return { revision: Number(current!.revision), verifiedPhone: maskPhone(newPhone), replayed: true };
+    }
+    if (!change.live) throw new DomainError("CONFLICT", "No matching verified phone change is pending", 409);
     const updated = await tx`update iam.client_identity_states set verified_phone_e164=${newPhone},phone_verified_at=now(),revision=revision+1,updated_at=now()
       where account_id=${principal.accountId} and revision=${expectedRevision} returning revision` as unknown as { revision: number }[];
     if (!updated[0]) throw new DomainError("STALE_REVISION", "Client identity changed", 409);
@@ -255,11 +266,13 @@ export async function confirmPhoneChange(provider: ProviderIdentity, principal: 
     await tx`update iam.client_access_sessions set revoked_at=now(),revoked_reason='PHONE_CHANGED' where account_id=${principal.accountId} and id<>${principal.clientSessionId} and revoked_at is null`;
     await tx`update iam.client_access_sessions set security_revision_at_creation=${account[0]!.security_revision},last_seen_at=now() where id=${principal.clientSessionId}`;
     await tx`update iam.client_phone_change_states set confirmed_at=now() where account_id=${principal.accountId}`;
-    return { revision: Number(updated[0].revision), verifiedPhone: maskPhone(newPhone) };
+    return { revision: Number(updated[0].revision), verifiedPhone: maskPhone(newPhone), replayed: false };
   });
-  await supabaseAdmin.auth.admin.signOut(provider.bearer, "others");
-  await audit(principal.accountId, provider, "PHONE_CHANGE_CONFIRMED", "SUCCEEDED");
-  return result;
+  if (!result.replayed) {
+    await supabaseAdmin.auth.admin.signOut(provider.bearer, "others");
+    await audit(principal.accountId, provider, "PHONE_CHANGE_CONFIRMED", "SUCCEEDED");
+  }
+  return { revision: result.revision, verifiedPhone: result.verifiedPhone };
 }
 
 export async function changeClientPassword(provider: ProviderIdentity, principal: ClientPrincipal, input: ChangeClientPasswordInput) {

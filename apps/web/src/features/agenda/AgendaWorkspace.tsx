@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronRight, Search, SlidersHorizontal, X } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, EmptyState, EntityRow, ErrorState, LoadingState, StatusPill, SuccessState } from "@youngkingz/ui";
 import { ModalSurface } from "@youngkingz/ui/interaction";
@@ -15,14 +15,15 @@ import {
   type AgendaCourse, type AgendaDetail, type AgendaItem, type ProfessionalOption,
 } from "./api";
 import { BookingDirect } from "@/features/booking/BookingDirect";
+import { BookingCalendar } from "@/features/booking/BookingControls";
 import { ReceptionAgenda } from "./ReceptionAgenda";
 import { ReceptionReservationDetail } from "./ReceptionReservationDetail";
+import { reservationGroup, reservationState } from "./reservation-state";
 import "./agenda.css";
 
 type DateRange = { from: string; to: string };
 
 const DAY_MS = 86_400_000;
-const _shortDay = new Intl.DateTimeFormat("es-AR", { day: "numeric", month: "short" });
 
 function todayLocal(): string {
   const now = new Date();
@@ -84,15 +85,59 @@ const statusLabel = (status: string): string => {
   return "En revisión";
 };
 
-/**
- * H03.U05 · Agenda de reservas para Staff.
- *
- * UNA sola superficie de agenda para Dueño, Recepción y Barbero. La
- * diferencia entre roles NO es una vista distinta: es el ALCANCE que el
- * servidor autoriza (agenda compartida vs agenda propia) y qué acciones
- * contextuales se ofrecen. El frontend sólo refleja capacidades; la
- * autoridad vive en el backend.
- */
+function BarberReservations({ items, openingId, showNext, searching, multipleDays, onOpen, onClear }: {
+  items: AgendaItem[]; openingId: string | null; showNext: boolean; searching: boolean; multipleDays: boolean;
+  onOpen: (id: string) => void; onClear: () => void;
+}) {
+  const ordered = [...items].sort((left, right) => left.startsAt.localeCompare(right.startsAt));
+  const active = ordered.filter((item) => reservationGroup(item) !== "finished");
+  const history = ordered.filter((item) => reservationGroup(item) === "finished");
+  const next = showNext ? active.find((item) => !item.arrivedAt && Date.parse(item.startsAt) >= Date.now()) : undefined;
+  const remaining = active.filter((item) => item.id !== next?.id);
+
+  function serviceLine(item: AgendaItem) {
+    const minutes = Math.round((Date.parse(item.endsAt) - Date.parse(item.startsAt)) / 60_000);
+    return [item.serviceNames.join(" · "), minutes > 0 ? `${minutes} min` : ""].filter(Boolean).join(" · ");
+  }
+
+  function row(item: AgendaItem) {
+    const state = reservationState(item);
+    return <li key={item.id}>
+      <button type="button" className="barber-agenda-row" aria-haspopup="dialog" aria-busy={openingId === item.id || undefined} onClick={() => onOpen(item.id)}>
+        <time dateTime={item.startsAt}>{timeIn(item.startsAt, item.businessTimezone)}{multipleDays && <small>{dayLabel(item.localDate, item.localDate)}</small>}</time>
+        <span className="barber-agenda-contact"><strong>{item.customerName ?? "Cliente"}</strong><small>{serviceLine(item)}</small></span>
+        <StatusPill tone={state.tone}>{state.label}</StatusPill>
+        <ChevronRight size={16} aria-hidden="true" />
+      </button>
+    </li>;
+  }
+
+  return <>
+    {next && <button type="button" className="barber-agenda-next" aria-haspopup="dialog" aria-busy={openingId === next.id || undefined} onClick={() => onOpen(next.id)}>
+      <span>Próxima reserva</span>
+      <time dateTime={next.startsAt}>{timeIn(next.startsAt, next.businessTimezone)}</time>
+      <span className="barber-agenda-contact"><strong>{next.customerName ?? "Cliente"}</strong><small>{serviceLine(next)}</small></span>
+      <ChevronRight size={18} aria-hidden="true" />
+    </button>}
+    {remaining.length > 0 && <section className="barber-agenda-bookings">
+      <h2>{remaining.length} {remaining.length === 1 ? "reserva" : "reservas"}{next && " restantes"}</h2>
+      <ul>{remaining.map(row)}</ul>
+    </section>}
+    {visibleEmpty()}
+    {history.length > 0 && <details className="barber-agenda-bookings">
+      <summary>Actividad de la jornada <span>{history.length}</span></summary>
+      <ul>{history.map(row)}</ul>
+    </details>}
+  </>;
+
+  function visibleEmpty() {
+    if (next || remaining.length) return null;
+    if (history.length) return <p className="barber-agenda-empty">Sin reservas activas para la fecha elegida.</p>;
+    return <EmptyState title={searching ? "Sin resultados" : "Sin reservas"} detail={searching ? "Probá con otro nombre, servicio u horario." : "No hay reservas para las fechas y filtros elegidos."}
+      action={searching ? <Button variant="ghost" onClick={onClear}>Limpiar búsqueda</Button> : undefined} />;
+  }
+}
+
 export function AgendaWorkspace() {
   const context = useStaffAccess()?.context;
   const capabilities = context?.capabilities;
@@ -109,6 +154,7 @@ export function AgendaWorkspace() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [openingId, setOpeningId] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -120,6 +166,7 @@ export function AgendaWorkspace() {
   const [reassignReason, setReassignReason] = useState("");
   const [hydrated, setHydrated] = useState(false);
   const [search, setSearch] = useState("");
+  const [returnTo, setReturnTo] = useState<string | null>(null);
   const pageToken = useRef(0);
   const detailToken = useRef(0);
   const [rescheduleForm, setRescheduleForm] = useState({ localDate: "", visibleStart: "", staffMemberId: "" });
@@ -218,7 +265,11 @@ export function AgendaWorkspace() {
     const params = new URLSearchParams(window.location.search);
     const from = params.get("from");
     const to = params.get("to");
-    if (from && to) setRange({ from, to });
+    if (from && shiftCivilDate(from, 1) !== from) {
+      setRange({ from, to: to && to >= from && shiftCivilDate(to, 1) !== to ? to : from });
+    }
+    const origin = params.get("returnTo");
+    if (origin && (/^\/resumen(?:\?|$)/.test(origin) || /^\/clients\?ficha=[\da-f-]{36}&vista=turnos$/i.test(origin))) setReturnTo(origin);
     const status = params.get("status");
     if (status === "CONFIRMED" || status === "CANCELLED" || status === "NO_SHOW") setStatusFilter(status);
     const professional = params.get("professional");
@@ -272,17 +323,13 @@ export function AgendaWorkspace() {
 
   const today = todayLocal();
   const dayCount = Math.max(1, Math.round((dayValue(range.to) - dayValue(range.from)) / DAY_MS) + 1);
-  const grouped = useMemo(() => {
+  const visible = useMemo(() => {
     const query = search.trim().toLocaleLowerCase("es-AR");
-    const visible = items.filter((item) => `${item.customerName ?? ""} ${item.serviceNames.join(" ")}`.toLocaleLowerCase("es-AR").includes(query));
-    if (isReception && dayCount === 1) {
-      const todayGroups: Array<[string, AgendaItem[]]> = [
-        ["Presentes", visible.filter((item) => item.status === "CONFIRMED" && item.arrivedAt)],
-        ["Por llegar", visible.filter((item) => item.status === "CONFIRMED" && !item.arrivedAt)],
-        ["Otros turnos", visible.filter((item) => item.status !== "CONFIRMED")],
-      ];
-      return todayGroups.filter(([, group]) => group.length);
-    }
+    if (!query) return items;
+    return items.filter((item) => `${item.customerName ?? ""} ${item.serviceNames.join(" ")} ${timeIn(item.startsAt, item.businessTimezone)}`.toLocaleLowerCase("es-AR").includes(query));
+  }, [items, search]);
+
+  const grouped = useMemo(() => {
     const byStaff = new Map<string, AgendaItem[]>();
     for (const item of visible) {
       const list = byStaff.get(item.staffMemberId) ?? [];
@@ -290,24 +337,25 @@ export function AgendaWorkspace() {
       byStaff.set(item.staffMemberId, list);
     }
     return [...byStaff.entries()];
-  }, [items, search, isReception, dayCount]);
-
-  const next = isBarber && dayCount === 1 && !search && !loading && !error
-    ? items.filter((item) => item.status === "CONFIRMED" && !item.arrivedAt && Date.parse(item.startsAt) >= Date.now())
-      .sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0]
-    : undefined;
+  }, [visible]);
 
   const nameOf = useCallback((staffMemberId: string) => {
     const found = professionals.find((professional) => professional.staffMemberId === staffMemberId);
     return found?.displayName ?? (isBarber && !sharedScope ? "Vos" : "Profesional asignado");
   }, [professionals, isBarber, sharedScope]);
   const activeFilterCount = Number(dayCount > 1) + Number(statusFilter !== "ALL") + Number(Boolean(staffFilter));
+  const changeDay = (date: string) => setRange({ from: date, to: date });
+  const shiftRange = (offset: number) => setRange(({ from, to }) => ({ from: shiftCivilDate(from, offset), to: shiftCivilDate(to, offset) }));
+  const agendaReturn = `/agenda?${new URLSearchParams({ from: range.from, to: range.to, ...(statusFilter !== "ALL" ? { status: statusFilter } : {}), ...(staffFilter ? { professional: staffFilter } : {}) })}`;
+  const attendanceUrl = (params: Record<string, string>) => `/attendance?${new URLSearchParams({ ...params, returnTo: agendaReturn })}`;
 
   return (
     <div className={`content agenda-content${isReception ? " reception-agenda-page" : ""}`} data-agenda-role={context?.role}>
       {isReception ? <>
         <ReceptionAgenda from={range.from} to={range.to} today={today} items={items} courses={courseOccupancy}
+          returnTo={returnTo}
           professionals={professionals} loading={loading} error={error} message={message} openingId={openingId}
+          checkoutScope={context && can("checkout.create") ? `${context.businessId}:${context.roleAssignmentId}` : undefined}
           canCreate={canCreate} canAttend={can("attendance.register")} canReadAttendance={can("attendance.read")} canAvailability={can("availability.read")}
           nextCursor={nextCursor} loadingMore={loadingMore} search={search} staffFilter={staffFilter} statusFilter={statusFilter}
           onSearch={setSearch} onProfessional={setStaffFilter} onStatus={setStatusFilter} onDate={(date) => setRange({ from: date, to: date })}
@@ -321,16 +369,16 @@ export function AgendaWorkspace() {
       </> : <>
       <header className="page-header">
         <div>
-          <h1 className="page-title">{isReception && range.from === today && range.to === today ? "Hoy" : "Agenda"}</h1>
-          <p className="agenda-glance">
+          {returnTo && <Link className="button ghost" href={returnTo}><ChevronLeft size={16} aria-hidden="true" />{returnTo.startsWith("/clients?") ? "Volver a la ficha" : "Volver al resumen"}</Link>}
+          <h1 className="page-title">Agenda</h1>
+          {!isBarber && <p className="agenda-glance">
             <strong>{dayLabel(range.from, range.to)}</strong>
             {!loading && !error && items.length > 0 && <span className="prime-metric">{items.filter((item) => item.status === "CONFIRMED").length} confirmados</span>}
-          </p>
+          </p>}
         </div>
         <div className="inline agenda-entry-actions">
         {!isBarber && can("attendance.register") && <Link className="button secondary" href="/attendance?walkIn=1">Atender sin turno</Link>}
-        {isBarber && can("attendance.register") && <Link className="button secondary" href="/attendance?walkIn=1">Registrar atención presencial</Link>}
-        {canCreate && (
+        {!isBarber && canCreate && (
           <Button
             onClick={() => { setCreating((value) => !value); setMessage(""); setError(""); }}
             disabled={busy}
@@ -347,16 +395,23 @@ export function AgendaWorkspace() {
       {!selected && message && <SuccessState title="Operación registrada" message={message} />}
 
       <div className="agenda-toolbar agenda-date-tools" role="group" aria-label="Filtros de la agenda">
-        <DayRail anchor={range.from} selected={dayCount === 1 ? range.from : undefined}
-          onSelect={(date) => setRange({ from: date, to: date })}
-          onMove={(offset) => setRange({ from: shiftCivilDate(range.from, offset), to: shiftCivilDate(range.to, offset) })} />
+        {isBarber ? <div className="barber-agenda-date" role="group" aria-label="Fecha de la agenda">
+          <button type="button" aria-label="Día anterior" onClick={() => shiftRange(-1)}><ChevronLeft size={18} aria-hidden="true" /></button>
+          <button type="button" className="barber-agenda-calendar" aria-haspopup="dialog" onClick={() => setCalendarOpen(true)}><CalendarDays size={16} aria-hidden="true" />{dayLabel(range.from, range.to)}</button>
+          <button type="button" aria-label="Día siguiente" onClick={() => shiftRange(1)}><ChevronRight size={18} aria-hidden="true" /></button>
+        </div> : <DayRail anchor={range.from} selected={dayCount === 1 ? range.from : undefined} onSelect={changeDay} onMove={shiftRange} />}
         <div className="agenda-find">
           <label className="agenda-search"><Search size={17} aria-hidden="true" /><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar cliente o servicio" aria-label="Buscar en los turnos cargados" /></label>
           {range.from !== today || range.to !== today ? <Button variant="ghost" onClick={() => setRange({ from: today, to: today })}>Hoy</Button> : null}
           <Button variant="secondary" className="agenda-filter-trigger" aria-haspopup="dialog" aria-label={activeFilterCount ? `Filtros de agenda, ${activeFilterCount} activos` : "Filtros de agenda"} onClick={() => setFiltersOpen(true)}>
             <SlidersHorizontal size={17} aria-hidden="true" /> <span>Filtros{activeFilterCount > 0 && ` (${activeFilterCount})`}</span>
           </Button>
+          {isBarber && canCreate && <Button aria-label="Crear turno" aria-expanded={creating} aria-controls="agenda-nuevo-turno" onClick={() => setCreating((value) => !value)}><Plus size={17} aria-hidden="true" /></Button>}
         </div>
+        {calendarOpen && <ModalSurface className="agenda-filter-dialog yk-sheet" labelId="barber-agenda-calendar-title" initialFocus="#barber-agenda-calendar-title" onDismiss={() => setCalendarOpen(false)}>
+          <header><h2 id="barber-agenda-calendar-title" tabIndex={-1}>Elegir fecha</h2><Button variant="ghost" aria-label="Cerrar calendario" onClick={() => setCalendarOpen(false)}><X size={18} aria-hidden="true" /></Button></header>
+          <BookingCalendar today={today} date={range.from} allowPast onDate={(date) => { changeDay(date); setCalendarOpen(false); }} />
+        </ModalSurface>}
         {filtersOpen && <ModalSurface className="agenda-filter-dialog yk-sheet" labelId="agenda-filter-title" initialFocus="#agenda-filter-title" onDismiss={() => setFiltersOpen(false)}>
           <header>
             <h2 id="agenda-filter-title" tabIndex={-1}>Filtros de agenda</h2>
@@ -401,17 +456,10 @@ export function AgendaWorkspace() {
       )}
       </div>
 
-      {next && <section className="agenda-next" aria-label="Próxima reserva">
-        <h2>Próxima reserva</h2>
-        <button type="button" className="agenda-item" aria-haspopup="dialog" aria-busy={openingId === next.id || undefined} onClick={() => void openReservation(next.id)}>
-          <time dateTime={next.startsAt} className="agenda-time prime-metric">{timeIn(next.startsAt, next.businessTimezone)}</time>
-          <span className="agenda-main"><strong>{next.customerName ?? "Cliente"}</strong><span className="muted">{next.serviceNames.join(" · ")}</span></span>
-          <ChevronRight size={18} aria-hidden="true" />
-        </button>
-      </section>}
-
       {loading ? (
         <LoadingState label="Cargando agenda…" />
+      ) : error && !items.length ? null : isBarber ? (
+        <BarberReservations items={visible} openingId={openingId} showNext={dayCount === 1 && !search.trim() && !error} searching={Boolean(search.trim())} multipleDays={dayCount > 1} onOpen={(id) => void openReservation(id)} onClear={() => setSearch("")} />
       ) : items.length === 0 ? (
         <EmptyState
           title="Sin turnos en el período"
@@ -423,8 +471,8 @@ export function AgendaWorkspace() {
       ) : (
         <div className="agenda-groups">
           {grouped.map(([staffMemberId, group]) => (
-            <section className="agenda-group" key={staffMemberId} aria-label={isReception && dayCount === 1 ? staffMemberId : `Turnos de ${nameOf(staffMemberId)}`}>
-              <h2>{isReception && dayCount === 1 ? staffMemberId : isBarber ? "Turnos" : nameOf(staffMemberId)}</h2>
+            <section className="agenda-group" key={staffMemberId} aria-label={`Turnos de ${nameOf(staffMemberId)}`}>
+              <h2>{nameOf(staffMemberId)}</h2>
               {group.map((item) => (
                 <EntityRow key={item.id} label={item.customerName ?? "Cliente"} subtitle={`${item.serviceNames.join(" · ")}`} trailing={<StatusPill tone={statusTone(item.status)}>{item.status === "CONFIRMED" && item.arrivedAt ? "Presente" : statusLabel(item.status)}</StatusPill>} onSelect={() => void openReservation(item.id)} />
               ))}
@@ -451,6 +499,7 @@ export function AgendaWorkspace() {
           ))}</ul>
         </section>
       )}
+      {isBarber && can("attendance.register") && <Link className="button ghost barber-agenda-walkin" href={attendanceUrl({ walkIn: "1" })}><Plus size={16} aria-hidden="true" />Registrar atención presencial</Link>}
       </>}
 
       {detailLoading && <span className="sr-only" role="status">Abriendo reserva…</span>}
@@ -510,8 +559,9 @@ export function AgendaWorkspace() {
             </div>
           )}
 
-          {can("attendance.register") && selected.reservation.status === "CONFIRMED" && selected.reservation.arrivedAt && (
-            <Link className="button secondary" href={`/attendance?reservation=${selected.reservation.id}`}>Registrar atención de este turno</Link>
+          {selected.reservation.attendanceId && can("attendance.read") && <Link className="button secondary" href={attendanceUrl({ atencion: selected.reservation.attendanceId })}>Ver atención</Link>}
+          {can("attendance.register") && selected.reservation.status === "CONFIRMED" && selected.reservation.arrivedAt && !selected.reservation.attendanceId && (
+            <Link className="button secondary" href={attendanceUrl({ reservation: selected.reservation.id })}>Registrar atención de este turno</Link>
           )}
 
           {canNoShow && selected.reservation.status === "CONFIRMED" && (

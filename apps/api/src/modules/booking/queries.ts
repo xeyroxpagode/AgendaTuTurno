@@ -9,7 +9,7 @@
  * profesional se restringe a `staff_member_id` cuando el actor no tiene
  * `bookings.read` (agenda propia del barbero).
  */
-import { DomainError } from "@youngkingz/contracts";
+import { DomainError, type StaffAgendaQuery } from "@youngkingz/contracts";
 import { rows, sql } from "../../lib/sql.js";
 import type { Actor } from "../iam/authorization.js";
 
@@ -41,14 +41,7 @@ export function resolveAgendaScope(actor: Actor): AgendaScope {
   throw new DomainError("FORBIDDEN", "Missing capability: bookings.read", 403);
 }
 
-export type AgendaQuery = {
-  fromDate?: string;
-  toDate?: string;
-  status: "ALL" | "CONFIRMED" | "CANCELLED" | "NO_SHOW";
-  staffMemberId?: string;
-  cursor?: string;
-  limit: number;
-};
+export type AgendaQuery = StaffAgendaQuery;
 
 export type AgendaRow = {
   id: string;
@@ -72,6 +65,9 @@ export type AgendaRow = {
 
 export async function listStaffAgenda(actor: Actor, query: AgendaQuery) {
   const scope = resolveAgendaScope(actor);
+  if (query.clientProfileId && (scope.staffMemberId || !actor.capabilities.has("clients.read"))) {
+    throw new DomainError("FORBIDDEN", "Missing capability for client appointments", 403);
+  }
   // AC-12: un actor de agenda propia no puede consultar la de otro profesional.
   if (scope.staffMemberId && query.staffMemberId && query.staffMemberId !== scope.staffMemberId) {
     throw new DomainError("FORBIDDEN", "Cannot read another professional's agenda", 403);
@@ -79,6 +75,7 @@ export async function listStaffAgenda(actor: Actor, query: AgendaQuery) {
   const effectiveStaff = scope.staffMemberId ?? query.staffMemberId;
   const statusFilter = query.status === "ALL" ? sql`` : sql`and r.status = ${query.status}`;
   const staffFilter = effectiveStaff ? sql`and r.staff_member_id = ${effectiveStaff}` : sql``;
+  const clientFilter = query.clientProfileId ? sql`and r.client_profile_id = ${query.clientProfileId}` : sql``;
   const fromFilter = query.fromDate ? sql`and r.business_local_date >= ${query.fromDate}` : sql``;
   const toFilter = query.toDate ? sql`and r.business_local_date <= ${query.toDate}` : sql``;
   // Cursor compuesto estable: `startsAt|id` permite reanudar exactamente donde
@@ -104,11 +101,11 @@ export async function listStaffAgenda(actor: Actor, query: AgendaQuery) {
        from booking.reservations r
        ${attendanceJoin(actor)}
      where r.business_id = ${actor.businessId}
-       ${statusFilter} ${staffFilter} ${fromFilter} ${toFilter} ${cursorFilter}
+       ${statusFilter} ${staffFilter} ${clientFilter} ${fromFilter} ${toFilter} ${cursorFilter}
      order by r.starts_at asc, r.id asc
      limit ${query.limit + 1}`);
 
-  const courseOccupancy = query.status === "ALL" || query.status === "CONFIRMED" ? await rows(sql`
+  const courseOccupancy = !query.clientProfileId && (query.status === "ALL" || query.status === "CONFIRMED") ? await rows(sql`
     select a.source_id id, a.staff_member_id "staffMemberId", a.local_date "localDate",
            a.visible_start_at "startsAt", a.visible_end_at "endsAt", c.title
     from availability.resource_allocations a

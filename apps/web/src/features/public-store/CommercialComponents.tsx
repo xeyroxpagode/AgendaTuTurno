@@ -1,7 +1,7 @@
-"use client";
-
 import Link from "next/link";
+import { businessHref } from "./api";
 import { ArrowRight, ChevronDown, GraduationCap, MapPin, ShoppingBag } from "lucide-react";
+import { Media } from "@youngkingz/ui";
 import type { PublicBusiness, PublicProfessional, PublicService } from "./api";
 import type { PublicProduct } from "../orders/api";
 import "./commercial-components.css";
@@ -13,42 +13,21 @@ type CoursePreviewData = { id: string; title: string; summary: string | null };
    Cada componente recibe datos tipados y no consulta APIs ni inventa contenido.
    ---------------------------------------------------------------- */
 
-export type CommercialHeroProps = {
-  business: PublicBusiness | null;
-  directoryBusinesses: PublicBusiness[] | null;
-  bookingOpen: boolean;
-  onReserve: () => void;
-  onSwitchBusiness: (id: string) => void;
-};
-
-export function CommercialHero({ business, directoryBusinesses, bookingOpen, onReserve, onSwitchBusiness }: CommercialHeroProps) {
-  const id = business?.id ?? "";
-  const moreThanOne = Boolean(directoryBusinesses && directoryBusinesses.length > 1);
+export function CommercialHero({ business, booking, canSwitch }: {
+  business: PublicBusiness; booking: "available" | "closed" | "unavailable"; canSwitch: boolean;
+}) {
   return (
-    <section className="ces-commercial-hero" aria-labelledby="ces-store-title">
-      <div className="ces-hero-media" />
-      <div className="ces-hero-veil" />
-      <div className="ces-hero-content">
-        {business?.location && (
-          <span className="ces-hero-place"><MapPin size={15} aria-hidden="true" /> {business.location}</span>
-        )}
-        <h1 id="ces-store-title" className="ces-hero-title">
-          {business?.tagline || business?.name}
-        </h1>
-        {business?.tagline && <p className="ces-hero-business">{business.name}</p>}
-        {bookingOpen ? (
-          <button className="ces-hero-button primary" onClick={onReserve}>
-            Reservar turno <ArrowRight size={18} aria-hidden="true" />
-          </button>
-        ) : (
-          <p className="ces-hero-closed">Por el momento, la barbería tiene cerradas las reservas en línea.</p>
-        )}
-        {moreThanOne && (
-          <button className="ces-hero-switch" onClick={() => onSwitchBusiness(id)}>
-            Cambiar barbería <ArrowRight size={16} aria-hidden="true" />
-          </button>
-        )}
+    <section className="store-hero store-cover" aria-labelledby="store-title">
+      {business.coverUrl && <Media src={business.coverUrl} alt="" className="store-cover-media" />}
+      <div className="store-cover-content">
+        {business.location && <span className="store-cover-place"><MapPin size={15} aria-hidden="true" />{business.location}</span>}
+        <h1 id="store-title">{business.tagline || business.name}</h1>
+        {booking === "available" && <Link className="button primary" href={businessHref("/reservar", business.id)}>
+          Reservar turno <ArrowRight size={18} aria-hidden="true" />
+        </Link>}
+        {booking === "closed" && <p>Por el momento, la barbería tiene cerradas las reservas en línea.</p>}
       </div>
+      {canSwitch && <Link className="store-cover-switch" href="/?tienda=1">Cambiar barbería</Link>}
     </section>
   );
 }
@@ -67,7 +46,7 @@ export function ServicePreview({ service, team, businessId, bookingOpen, price }
     <details name="ces-store-service" className="ces-service" aria-labelledby={`ces-service-${service.id}`}>
       <summary className="ces-service-summary">
         <span>
-          <strong>{service.name}</strong><small>{service.durationMinutes} min</small>
+          <strong id={`ces-service-${service.id}`}>{service.name}</strong><small>{service.durationMinutes} min</small>
         </span>
         <span>{price}</span>
         <ChevronDown size={16} aria-hidden="true" />
@@ -78,10 +57,13 @@ export function ServicePreview({ service, team, businessId, bookingOpen, price }
           <p>Lo realizan {availableTeam.map((person) => person.name).join(", ")}.</p>
         )}
         {bookingOpen && (
-          <Link className="ces-service-reserve" href={`/reservar?businessId=${businessId}&service=${service.id}`}>
+          <Link className="ces-service-reserve" href={businessHref("/reservar", businessId, { service: service.id })}>
             Reservar {service.name} <ArrowRight size={18} aria-hidden="true" />
           </Link>
         )}
+        <Link className="ces-service-reserve" href={businessHref(`/catalogo/servicios/${service.id}`, businessId)}>
+          Ver detalle de {service.name} <ArrowRight size={16} aria-hidden="true" />
+        </Link>
       </div>
     </details>
   );
@@ -116,6 +98,9 @@ export function ProfessionalPreview({ professional, services, businessId, bookin
             {professional.publicTitle && <small>{professional.publicTitle}</small>}
           </div>
         </div>
+        <Link className="ces-professional-schedules" href={businessHref(`/catalogo/profesionales/${professional.id}`, businessId)}>
+          Ver perfil de {professional.name} <ArrowRight size={16} aria-hidden="true" />
+        </Link>
         {professional.bio && <p>{professional.bio}</p>}
         {professional.workLabel && <span className="ces-work-label">{professional.workLabel}</span>}
         {eligible.length > 0 && (
@@ -171,7 +156,7 @@ export type CoursePreviewProps = {
 
 export function CoursePreview({ course, businessId }: CoursePreviewProps) {
   return (
-    <Link className="ces-course-link" href={`/cursos/publicos?businessId=${businessId}#curso-${course.id}`}>
+    <Link className="ces-course-link" href={businessHref("/cursos/publicos", businessId, { curso: course.id })}>
       <GraduationCap size={24} aria-hidden="true" />
       <span>
         <strong>{course.title}</strong>{course.summary && <small>{course.summary}</small>}

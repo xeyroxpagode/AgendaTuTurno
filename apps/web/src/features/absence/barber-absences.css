@@ -1,0 +1,8 @@
+.barber-absence-action{width:100%;text-align:start;color:var(--text);border:0}
+.barber-absence-action:hover{background:var(--raised)}
+.barber-absence-action>svg{flex:none;color:var(--muted)}
+.barber-absence-dialog{width:min(100%,520px);padding:18px;display:grid;gap:14px;max-height:90dvh;overflow:auto}
+.barber-absence-dialog header{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.barber-absence-dialog header h2,.barber-absence-dialog header h3{font-size:18px;margin:0}
+.barber-absence-time{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.barber-absence-time input{width:100%;min-width:0}

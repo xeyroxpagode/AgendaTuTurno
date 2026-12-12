@@ -251,8 +251,9 @@ function CashOperation({ task, session, scope, onChanged, onDirty }: {
   </div>;
 }
 
-function ReceptionSale({ initialSale, attendance, scope, onChanged, onDirty, canConfirm }: {
+export function ReceptionSale({ initialSale, attendance, scope, onChanged, onDirty, canConfirm, attemptSuffix }: {
   initialSale?: SaleView; attendance?: AttendanceSummary; scope: string; onChanged: (sale: SaleView) => void; onDirty: (dirty: boolean) => void; canConfirm: boolean;
+  attemptSuffix?: string;
 }) {
   const [inventory, setInventory] = useState<InventorySnapshot>();
   const [quantities, setQuantities] = useState<Record<string, number>>({});
@@ -263,7 +264,7 @@ function ReceptionSale({ initialSale, attendance, scope, onChanged, onDirty, can
   const [error, setError] = useState("");
   const [intentApplied, setIntentApplied] = useState(false);
   const pending = useRef(false);
-  const key = `${scope}:reception-sale`;
+  const key = `${scope}:reception-sale${attemptSuffix ? `:${attemptSuffix}` : ""}`;
   const operation = useDurableOperation<SaleView>(key);
   const busy = working || operation.busy;
   const locked = working || operation.locked;

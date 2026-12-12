@@ -1,0 +1,13 @@
+{
+  "candidate": null,
+  "workspace": null,
+  "head": null,
+  "baseline_diff": null,
+  "unit_active": null,
+  "unit_state": "PENDING",
+  "evidence": [],
+  "findings": [],
+  "blocked": [],
+  "next_action": "S00",
+  "publication": "NOT_AUTHORIZED"
+}

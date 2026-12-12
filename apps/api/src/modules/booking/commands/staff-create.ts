@@ -29,6 +29,7 @@ export type StaffCreateInput = {
   visibleStart: string;
   professionalPreference: ProfessionalPreference;
   contact: { name: string; phone: string; email?: string | null };
+  clientProfileId?: string;
   reason?: string;
   operationId: string;
   now?: Date;
@@ -60,12 +61,18 @@ export async function createStaffReservation(input: StaffCreateInput): Promise<S
       visibleStart: input.visibleStart,
       professionalPreference: input.professionalPreference,
       reason: input.reason ?? null,
+      ...(input.clientProfileId ? { clientProfileId: input.clientProfileId, contact: input.contact } : {}),
     },
   }, async (tx) => {
     await lockAvailabilityGuard(tx, input.businessId);
 
     const [business] = await tx`select id,timezone from business.businesses where id=${input.businessId}`;
     if (!business) throw new DomainError("BOOKING_NOT_FOUND", "Business not found", 404);
+    if (input.clientProfileId) {
+      const [profile] = await tx`select id from clients.client_profiles
+        where business_id=${input.businessId} and id=${input.clientProfileId} and lifecycle_state='active' for share`;
+      if (!profile) throw new DomainError("NOT_FOUND", "La ficha de cliente no existe", 404);
+    }
 
     // Términos vigentes SIEMPRE desde el servidor (el Staff no envía precios).
     const terms = await loadCurrentTerms(tx, input.businessId, input.serviceIds);
@@ -83,8 +90,8 @@ export async function createStaffReservation(input: StaffCreateInput): Promise<S
     });
 
     const reservationId = randomUUID();
-    await tx`insert into booking.reservations(id,business_id,revision,status,owner_type,contact_snapshot,staff_member_id,policy_version_id,policy_snapshot,commercial_total_minor,currency,starts_at,ends_at,occupied_starts_at,occupied_ends_at,business_local_date,business_timezone_snapshot,created_operation_id)
-      values (${reservationId},${input.businessId},1,'CONFIRMED','GUEST',${JSON.stringify({ name: input.contact.name, phone: input.contact.phone, email: input.contact.email ?? null })}::jsonb,${slot.staffMemberId},${policy.id},${JSON.stringify(toPolicySnapshot(policy))}::jsonb,${snapshot.commercialTotalMinor},'ARS',${slot.visibleStartAt.toISOString()},${slot.visibleEndAt.toISOString()},${slot.occupiedStartAt.toISOString()},${slot.occupiedEndAt.toISOString()},${slot.localDate},${business!.timezone as string},${input.operationId})`;
+    await tx`insert into booking.reservations(id,business_id,revision,status,owner_type,client_profile_id,contact_snapshot,staff_member_id,policy_version_id,policy_snapshot,commercial_total_minor,currency,starts_at,ends_at,occupied_starts_at,occupied_ends_at,business_local_date,business_timezone_snapshot,created_operation_id)
+      values (${reservationId},${input.businessId},1,'CONFIRMED','GUEST',${input.clientProfileId ?? null},${JSON.stringify({ name: input.contact.name, phone: input.contact.phone, email: input.contact.email ?? null })}::jsonb,${slot.staffMemberId},${policy.id},${JSON.stringify(toPolicySnapshot(policy))}::jsonb,${snapshot.commercialTotalMinor},'ARS',${slot.visibleStartAt.toISOString()},${slot.visibleEndAt.toISOString()},${slot.occupiedStartAt.toISOString()},${slot.occupiedEndAt.toISOString()},${slot.localDate},${business!.timezone as string},${input.operationId})`;
 
     const claimed = await claimAllocation(tx, {
       businessId: input.businessId,

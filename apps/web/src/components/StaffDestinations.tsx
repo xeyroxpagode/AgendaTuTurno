@@ -4,7 +4,7 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { StaffLogout, useStaffAccess } from "./AppShell";
+import { useStaffAccess } from "./AppShell";
 import { staffLinks, staffRoots } from "./staff-navigation";
 import "./staff-destinations.css";
 
@@ -15,37 +15,83 @@ export function StaffMore() {
   const access = useStaffAccess();
   if (!access) return null;
   const links = staffLinks(access);
-  if (access.context.role === "RECEPTIONIST") {
+  const role = access.context.role;
+
+  if (role === "RECEPTIONIST") {
     const destinations = ["/clients", "/services", "/cursos", "/account"].flatMap((href) => links.filter((link) => link.href === href));
     const contextual = new Set(["/account/schedule", "/account/services", "/context", "/absences"]);
     const additional = links.filter((link) => link.group === "more" && !destinations.some((destination) => destination.href === link.href) && !contextual.has(link.href));
-    return <section className="content staff-more reception-more" data-testid="reception-root-mas"><h1 className="page-title">Más</h1>
-      <nav aria-label="Herramientas de recepción"><ul>{destinations.map((link) => <li key={link.href}><Link href={link.href} prefetch={false}><span>{link.label}</span><ChevronRight size={18} aria-hidden="true" /></Link></li>)}</ul></nav>
-      {additional.length > 0 && <details><summary>Más herramientas</summary><nav aria-label="Responsabilidades delegadas">{additional.map((link) => <Link key={link.href} href={link.href} prefetch={false}><span>{link.label}</span><ChevronRight size={18} aria-hidden="true" /></Link>)}</nav></details>}
-    </section>;
+    return (
+      <section className="content staff-more reception-more" data-testid="reception-root-mas">
+        <h1 className="page-title">Más</h1>
+        <nav aria-label="Herramientas de recepción">
+          <ul>{destinations.map((link) => <li key={link.href}><Link href={link.href} prefetch={false}><span>{link.label}</span><ChevronRight size={18} aria-hidden="true" /></Link></li>)}</ul>
+        </nav>
+        {additional.length > 0 && (
+          <details>
+            <summary>Más herramientas</summary>
+            <nav aria-label="Responsabilidades delegadas">
+              {additional.map((link) => <Link key={link.href} href={link.href} prefetch={false}><span>{link.label}</span><ChevronRight size={18} aria-hidden="true" /></Link>)}
+            </nav>
+          </details>
+        )}
+      </section>
+    );
   }
+
+  if (role === "BARBER") {
+    const main = [
+      { href: "/account", title: "Mi perfil", detail: "Identidad y datos personales" },
+      { href: "/account/schedule", title: "Mi horario", detail: "Semana y excepciones" },
+      { href: "/absences", title: "Ausencias y cambios", detail: "Solicitudes e impacto" },
+      { href: "/historial", title: "Mi historial", detail: "Atenciones y movimientos" },
+    ].flatMap((entry) => {
+      const link = links.find((candidate) => candidate.href === entry.href);
+      return link ? [{ ...link, ...entry }] : [];
+    });
+    const extra = links.filter((link) => link.group === "more" && !main.some((entry) => entry.href === link.href));
+    return (
+      <section className="content staff-more barber-more">
+        <h1 className="page-title">Más</h1>
+        <nav className="staff-more-groups" aria-label="Herramientas del barbero">
+          <ul>{main.map((link) => <li key={link.href}>
+            <Link href={link.href} prefetch={false}>
+              {link.icon}<span><strong>{link.title}</strong><small>{link.detail}</small></span>
+              <ChevronRight className="staff-more-arrow" size={18} aria-hidden="true" />
+            </Link>
+          </li>)}</ul>
+          {extra.length > 0 && <details>
+            <summary>Más herramientas</summary>
+            <ul>{extra.map((link) => <li key={link.href}>
+              <Link href={link.href} prefetch={false}>{link.icon}<span>{link.label}</span><ChevronRight className="staff-more-arrow" size={16} aria-hidden="true" /></Link>
+            </li>)}</ul>
+          </details>}
+        </nav>
+      </section>
+    );
+  }
+
   const tools = links.filter(({ group, href }) => group === "more" && href !== "/account/professional");
-  const attendance = access.context.role === "BARBER" && links.find(({ href }) => href === "/attendance");
-  if (attendance) tools.push({ ...attendance, label: "Mis atenciones" });
   const sections = [
     { id: "cuenta", title: "Cuenta y acceso", links: tools.filter(({ href }) => personalLinks.includes(href)) },
     { id: "profesional", title: "Actividad profesional", links: tools.filter(({ href }) => professionalLinks.includes(href)) },
     { id: "administracion", title: "Administración", links: tools.filter(({ href }) => !personalLinks.includes(href) && !professionalLinks.includes(href)) },
   ];
-  return <div className="content staff-more">
-    <h1 className="page-title">Más</h1>
-    <nav className="staff-more-groups" aria-label="Herramientas y cuenta">
-      {sections.filter((section) => section.links.length > 0).map((section) => (
-        <section key={section.id} aria-labelledby={`staff-more-${section.id}`}>
-          <h2 id={`staff-more-${section.id}`}>{section.title}</h2>
-          <ul>{section.links.map((link) => (
-            <li key={link.href}><Link href={link.href} prefetch={false}>{link.icon}<span>{link.label}</span><ChevronRight className="staff-more-arrow" size={16} aria-hidden="true" /></Link></li>
-          ))}</ul>
-        </section>
-      ))}
-    </nav>
-    <StaffLogout />
-  </div>;
+  return (
+    <div className="content staff-more">
+      <h1 className="page-title">Más</h1>
+      <nav className="staff-more-groups" aria-label="Herramientas y cuenta">
+        {sections.filter((section) => section.links.length > 0).map((section) => (
+          <section key={section.id} aria-labelledby={`staff-more-${section.id}`}>
+            <h2 id={`staff-more-${section.id}`}>{section.title}</h2>
+            <ul>{section.links.map((link) => (
+              <li key={link.href}><Link href={link.href} prefetch={false}>{link.icon}<span>{link.label}</span><ChevronRight className="staff-more-arrow" size={16} aria-hidden="true" /></Link></li>
+            ))}</ul>
+          </section>
+        ))}
+      </nav>
+    </div>
+  );
 }
 
 export function StaffStart() {

@@ -1,10 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 import { Button, ErrorState, Field, SuccessState, StatusPill, Summary } from "@youngkingz/ui";
+import { useStaffAccess } from "@/components/AppShell";
 import { api, ApiError } from "@/lib/api/client";
 import { createClient } from "@/lib/supabase/client";
+import { createStaffProofClient } from "@/features/auth/staff-password";
 import { useRouter } from "next/navigation";
+import { PersonalWorkspaceHeader } from "./PersonalWorkspaceHeader";
+import "./barber-account.css";
 
 type Me = { firstName: string; lastName?: string | null; phone?: string | null; email: string; accountStatus: string; revision: number };
 type Session = { id: string; current: boolean; createdAt: string; lastSeenAt: string; expiresAt: string; revokedAt?: string; revokedReason?: string };
@@ -15,6 +21,8 @@ type ConfirmAction = "OTHERS" | "ALL" | "COMPROMISED" | null;
 const dateTime = (value: string) => new Intl.DateTimeFormat("es-AR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 
 export function AccountWorkspace() {
+  const staff = useStaffAccess()?.context;
+  const barber = staff?.role === "BARBER";
   const [me, setMe] = useState<Me>();
   const [sessions, setSessions] = useState<Session[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>();
@@ -102,15 +110,21 @@ export function AccountWorkspace() {
     setBusy(true);
     try {
       const supabase = createClient();
-      const verified = await supabase.auth.signInWithPassword({ email: me.email, password: currentPassword });
-      if (verified.error) { setError("La contraseña actual no es válida."); return; }
-      const changed = await supabase.auth.updateUser({ password: newPassword });
+      const proof = createStaffProofClient();
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        const verified = await proof.auth.signInWithPassword({ email: me.email, password: currentPassword });
+        if (verified.error?.code === "invalid_credentials") { setError("La contraseña actual no es válida."); return; }
+        if (verified.error) throw verified.error;
+        if (verified.data.user?.id !== session?.user.id) { setError("Tu sesión cambió. Volvé a ingresar."); return; }
+      } finally {
+        await proof.auth.signOut({ scope: "local" });
+      }
+      const changed = await supabase.auth.updateUser({ password: newPassword, current_password: currentPassword });
       if (changed.error) throw changed.error;
-      await api("/v1/iam/access-sessions/terminate", { method: "POST", body: JSON.stringify({ scope: "OTHERS" }) });
-      const provider = await supabase.auth.signOut({ scope: "others" });
       setCurrentPassword(""); setNewPassword(""); setConfirmPassword("");
-      await loadSessions();
-      setMessage(provider.error ? "La contraseña cambió y Young Kingz bloqueó las otras sesiones, pero Supabase no confirmó el cierre de todos sus refresh tokens." : "Contraseña actualizada. Las demás sesiones fueron cerradas.");
+      setMessage("Contraseña actualizada. Las demás sesiones fueron cerradas.");
+      await loadSessions().catch(() => setError("No pudimos actualizar la lista de sesiones. Volvé a consultarla."));
     } catch (error) { setError(error instanceof ApiError ? error.message : error instanceof Error ? error.message : "No pudimos actualizar la contraseña."); }
     finally { setBusy(false); }
   }
@@ -131,11 +145,10 @@ export function AccountWorkspace() {
       }
       await api("/v1/iam/access-sessions/terminate", { method: "POST", body: JSON.stringify({ scope: action }) });
       if (action === "OTHERS") {
-        const result = await supabase.auth.signOut({ scope: "others" });
         await loadSessions();
-        setMessage(result.error ? "Young Kingz cerró las otras sesiones operativas, pero Supabase no confirmó el cierre global de sus refresh tokens." : "Las otras sesiones fueron cerradas. Esta sesión sigue activa.");
+        setMessage("Las otras sesiones fueron cerradas. Esta sesión sigue activa.");
       } else {
-        await supabase.auth.signOut({ scope: "global" });
+        await supabase.auth.signOut({ scope: "local" });
         router.replace("/login?reason=expired");
       }
     } catch (error) { setError(error instanceof ApiError ? error.message : "No pudimos completar la operación de seguridad."); }
@@ -145,15 +158,15 @@ export function AccountWorkspace() {
   const profileDirty = Boolean(me) && (profile.firstName !== me!.firstName || profile.lastName !== (me!.lastName ?? "") || profile.phone !== (me!.phone ?? ""));
 
   return (
-    <div className="content account-content">
-      <header className="page-header">
+    <div className={`content account-content${barber ? " personal-workspace barber-account" : ""}`}>
+      {barber ? <PersonalWorkspaceHeader title="Mi cuenta" backHref="/mas" backLabel="Más" /> : <header className="page-header">
         <div>
           <span className="eyebrow">Identidad y seguridad</span>
           <h1 className="page-title">Mi cuenta</h1>
           <p>Administrá tus datos, credenciales y sesiones desde un único lugar.</p>
         </div>
         {me && <StatusPill tone="positive">Cuenta activa</StatusPill>}
-      </header>
+      </header>}
 
       <nav className="subnav" aria-label="Secciones de Mi cuenta">
         {([["PROFILE", "Mis datos"], ["SECURITY", "Acceso y seguridad"], ["SESSIONS", "Mis sesiones"]] as [Tab, string][]).map(([value, label]) => (
@@ -164,7 +177,8 @@ export function AccountWorkspace() {
       {error && <ErrorState title="Error de cuenta" message={error} />}
       {message && <SuccessState title="Operación registrada" message={message} />}
 
-      {tab === "PROFILE" && <ProfileSection me={me} profile={profile} setProfile={setProfile} editing={editing} setEditing={setEditing} busy={busy} dirty={profileDirty} onSave={saveProfile} />}
+      {tab === "PROFILE" && <ProfileSection me={me} profile={profile} setProfile={setProfile} editing={editing} setEditing={setEditing} busy={busy} dirty={profileDirty} onSave={saveProfile} barber={barber} />}
+      {tab === "PROFILE" && barber && staff && !editing && <BarberAccountDestinations capabilities={staff.capabilities} />}
       {tab === "SECURITY" && <SecuritySection me={me} busy={busy} newEmail={newEmail} setNewEmail={setNewEmail} pendingEmail={pendingEmail} currentPassword={currentPassword} setCurrentPassword={setCurrentPassword} newPassword={newPassword} setNewPassword={setNewPassword} confirmPassword={confirmPassword} setConfirmPassword={setConfirmPassword} onEmail={changeEmail} onPassword={changePassword} _onCompromised={() => setConfirmAction("COMPROMISED")} />}
       {tab === "SESSIONS" && <SessionsSection sessions={sessions} nextCursor={nextCursor} history={history} _historyCursor={historyCursor} busy={busy} onRefresh={() => loadSessions()} onMore={() => nextCursor && loadSessions(nextCursor, true)} onHistory={() => loadHistory().catch(() => setError("No pudimos cargar el historial de sesiones."))} _onMoreHistory={() => historyCursor && loadHistory(historyCursor, true)} onOthers={() => setConfirmAction("OTHERS")} onAll={() => setConfirmAction("ALL")} />}
       {confirmAction && <ConfirmDialog action={confirmAction} onCancel={() => setConfirmAction(null)} onConfirm={executeConfirmed} />}
@@ -172,16 +186,22 @@ export function AccountWorkspace() {
   );
 }
 
-function ProfileSection({ me, profile, setProfile, editing, setEditing, busy, dirty, onSave }: { me?: Me; profile: { firstName: string; lastName: string; phone: string }; setProfile: (value: { firstName: string; lastName: string; phone: string }) => void; editing: boolean; setEditing: (value: boolean) => void; busy: boolean; dirty: boolean; onSave: (event: React.FormEvent) => void }) {
+function ProfileSection({ me, profile, setProfile, editing, setEditing, busy, dirty, onSave, barber }: { me?: Me; profile: { firstName: string; lastName: string; phone: string }; setProfile: (value: { firstName: string; lastName: string; phone: string }) => void; editing: boolean; setEditing: (value: boolean) => void; busy: boolean; dirty: boolean; onSave: (event: React.FormEvent) => void; barber: boolean }) {
   const displayName = me ? `${me.firstName} ${me.lastName ?? ""}`.trim() : "Cargando…";
+  const initials = me ? [me.firstName, me.lastName].filter(Boolean).map((name) => name?.trim().at(0)).join("").toLocaleUpperCase("es-AR") : "";
   return (
     <section className="account-panel">
+      {barber && me && <div className="barber-account-identity">
+        <span className="barber-account-avatar" aria-hidden="true">{initials}</span>
+        <div><h2>{displayName}</h2><p>Barbero</p></div>
+        {me.accountStatus === "ACTIVE" && <StatusPill tone="positive">Cuenta activa</StatusPill>}
+      </div>}
       <div className="section-head">
         <div>
           <h2>Mis datos</h2>
-          <p className="muted">Información personal permitida. Los identificadores internos no se muestran ni se editan.</p>
+          {!barber && <p className="muted">Información personal permitida. Los identificadores internos no se muestran ni se editan.</p>}
         </div>
-        {!editing && <Button className="secondary" onClick={() => setEditing(true)}>Editar datos</Button>}
+        {!editing && <Button className="secondary" disabled={!me || busy} onClick={() => setEditing(true)}>Editar datos</Button>}
       </div>
       {editing ? (
         <form className="stack" onSubmit={onSave}>
@@ -197,13 +217,27 @@ function ProfileSection({ me, profile, setProfile, editing, setEditing, busy, di
         </form>
       ) : (
         <Summary items={[
-          { label: "Nombre", value: displayName },
+          ...(!barber ? [{ label: "Nombre", value: displayName }] : []),
           { label: "Correo verificado", value: me?.email ?? "—" },
           { label: "Teléfono", value: me?.phone || "No informado" },
         ]} />
       )}
     </section>
   );
+}
+
+function BarberAccountDestinations({ capabilities }: { capabilities: string[] }) {
+  const destinations = [
+    { capability: "schedules.self.read", href: "/account/schedule", label: "Mi horario" },
+    { capability: "staff-services.self.read", href: "/account/services", label: "Mis servicios" },
+    { capability: "economy.self.read", href: "/account/economia", label: "Mi economía" },
+  ].filter(({ capability }) => capabilities.includes(capability));
+  if (!destinations.length) return null;
+  return <section className="personal-workspace-section" aria-label="Actividad profesional">
+    <ul className="personal-workspace-stack">{destinations.map(({ href, label }) => <li key={href}>
+      <Link href={href} className="personal-workspace-row personal-workspace-link"><strong>{label}</strong><ChevronRight size={17} aria-hidden="true" /></Link>
+    </li>)}</ul>
+  </section>;
 }
 
 function SecuritySection({ me, busy, newEmail, setNewEmail, pendingEmail, currentPassword, setCurrentPassword, newPassword, setNewPassword, confirmPassword, setConfirmPassword, onEmail, onPassword, _onCompromised }: { me?: Me; busy: boolean; newEmail: string; setNewEmail: (v: string) => void; pendingEmail: string; currentPassword: string; setCurrentPassword: (v: string) => void; newPassword: string; setNewPassword: (v: string) => void; confirmPassword: string; setConfirmPassword: (v: string) => void; onEmail: (e: React.FormEvent) => void; onPassword: (e: React.FormEvent) => void; _onCompromised: () => void }) {

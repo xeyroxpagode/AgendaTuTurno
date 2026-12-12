@@ -1,2 +1,8 @@
 import { ClientLogin } from "@/features/client-auth/flows";
-export default function Page(){return <ClientLogin />;}
+import { clientBusinessId } from "@/features/public-store/api";
+
+export default async function Page({ searchParams }: { searchParams: Promise<{ businessId?: string; resume?: string }> }) {
+  const query = await searchParams;
+  const businessId = clientBusinessId(query.businessId);
+  return <ClientLogin businessId={businessId} resume={Boolean(businessId && query.resume === "1")} />;
+}

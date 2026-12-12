@@ -36,12 +36,21 @@ test("G0b · capturas de CONFIRMED / PREPARING / READY / DELIVERED", async ({ pa
   await expect(page.locator(".ord-detail .ord-badge").filter({ hasText: "En preparación" })).toBeVisible({ timeout: 15000 });
   await shot("PREPARING");
   await page.getByRole("button", { name: "Marcar listo para retiro" }).click();
-  await expect(page.locator(".ord-detail .ord-badge").filter({ hasText: "Listo para retiro" })).toBeVisible({ timeout: 15000 });
+  const preparation = page.getByRole("dialog", { name: "Verificar preparación" });
+  await expect(preparation.getByRole("button", { name: "Confirmar preparación" })).toBeDisabled();
+  for (const line of await preparation.getByRole("checkbox").all()) await line.check();
+  await preparation.getByRole("button", { name: "Confirmar preparación" }).click();
+  await expect(page.locator(".ord-detail .ord-badge").filter({ hasText: "Listo para retirar" })).toBeVisible({ timeout: 15000 });
   await shot("READY");
 
-  let dialog = 0;
-  page.on("dialog", (d) => d.accept(dialog++ === 0 ? "Receptor G0b" : cashSessionId));
   await page.getByRole("button", { name: "Registrar retiro" }).click();
+  const pickup = page.getByRole("dialog", { name: "Registrar retiro" });
+  await pickup.getByLabel("Nombre de quien retira").fill("Receptor G0b");
+  await pickup.getByLabel("Cómo verificaste el retiro").selectOption("STAFF_VERIFIED");
+  await pickup.getByLabel("Caja abierta").selectOption(cashSessionId);
+  await expect(pickup.getByRole("button", {name:"Confirmar retiro"})).toBeDisabled();
+  await pickup.getByRole("checkbox", {name:/Recibí/}).check();
+  await pickup.getByRole("button", {name:"Confirmar retiro"}).click();
   await expect(page.locator(".ord-detail .ord-badge").filter({ hasText: "Entregado" })).toBeVisible({ timeout: 25000 });
   await shot("DELIVERED");
   await owner.db.end();

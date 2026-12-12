@@ -27,7 +27,7 @@ import { issueOrderCredentialTx, reissueOrderCredentialTx } from "../client-auth
 import { createSale } from "../sales/commands.js";
 import { createCheckout } from "../checkout/commands.js";
 import {
-  assertOrderAccess, auditOrderEvent, auditWithActor, checkRevision, confirmedSnapshotOf,
+  assertOrderAccess, auditOrderEvent, auditWithActor, checkRevision, clientOrderView, confirmedSnapshotOf,
   insertOrder, insertOrderLines, loadOrder, loadOrderLines, lockOrderBusiness,
   orderView, requestedSnapshotOf, resolvePublicLines, resolveVendibleLocation,
   sourceReferenceOf, stateInvalid, verifiedClientProfile,
@@ -310,12 +310,17 @@ export async function orderCancel(principal: OrderPrincipal, orderId: string, bo
         revision=revision+1, updated_at=now()
        where business_id=${businessId} and id=${orderId}`;
     await auditOrderEvent(tx, {
-      businessId, actorAccountId: actor?.accountId ?? null, operationId,
+      businessId, actorAccountId: principal.kind === "CLIENT" ? principal.accountId : actor?.accountId ?? null, operationId,
       action: "order.cancelled", capability: postConfirmed ? "orders.cancel_confirmed" : "orders.cancel",
       orderId, changes: { fromStatus: order.status, toStatus: "CANCELLED", reason: input.reason }
     });
-    return await orderView(tx, businessId, orderId);
+    return principal.kind === "CLIENT"
+      ? await clientOrderView(tx, businessId, orderId)
+      : await orderView(tx, businessId, orderId);
   });
+  if (result.replayed && principal.kind === "CLIENT") {
+    await database.client.begin((tx) => assertOrderAccess(tx, principal, orderId));
+  }
   return result;
 }
 

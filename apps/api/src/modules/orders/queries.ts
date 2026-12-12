@@ -4,11 +4,13 @@
  * primaria (C01 §6.7). El catálogo público expone sólo datos publicables:
  * sin stock exacto, ubicación, costos ni compromisos (CAP-06-01).
  */
-import { DomainError, orderQuerySchema, type PublicProduct } from "@youngkingz/contracts";
+import { z } from "zod";
+import { DomainError, orderQuerySchema, type ClientOrderView, type OrderQuery, type PublicProduct } from "@youngkingz/contracts";
 import type { Actor } from "../iam/authorization.js";
+import { requireCapability } from "../h05/domain.js";
 import { database } from "../../lib/runtime.js";
 import type { Tx } from "../system/operations.js";
-import { assertOrderAccess, loadOrder, loadOrderLines, notFound, orderView, verifiedClientProfile, type OrderPrincipal } from "./domain.js";
+import { assertOrderAccess, clientOrderView, loadOrder, loadOrderLines, notFound, orderView, verifiedClientProfile, type OrderPrincipal } from "./domain.js";
 import { resolveOrderCredential } from "../client-auth/order-credential.js";
 
 /** Lectura consistente sobre una única transacción de postgres.js. */
@@ -77,6 +79,7 @@ function decodeCursor(cursor?: string): { createdAt: string; id: string } | null
 }
 
 export async function staffOrders(actor: Actor, rawQuery: unknown) {
+  requireCapability(actor, "orders.read");
   const query = orderQuerySchema.parse(rawQuery);
   const cursor = decodeCursor(query.cursor);
   const rows = await database.client`
@@ -105,11 +108,13 @@ export async function staffOrders(actor: Actor, rawQuery: unknown) {
 }
 
 export async function staffOrderDetail(actor: Actor, id: string) {
+  requireCapability(actor, "orders.read");
   return await read((tx) => orderView(tx, actor.businessId, id));
 }
 
 /** Historial, incidencias y comprobante: vistas sobre `audit_events`, sin tabla propia. */
 export async function orderHistory(actor: Actor, id: string) {
+  requireCapability(actor, "orders.read");
   return await read(async (tx) => {
     await loadOrder(tx, actor.businessId, id);
     const [transitions, incidents, receipts] = await Promise.all([
@@ -140,18 +145,36 @@ export async function guestOrderTracking(token: string, businessId: string, orde
   });
 }
 
-export async function clientOrders(accountId: string, businessId: string, rawQuery: unknown) {
-  const query = orderQuerySchema.parse(rawQuery);
+const clientCursorSchema = z.tuple([z.string().datetime(), z.string().uuid()]);
+
+export async function clientOrders(accountId: string, businessId: string, query: OrderQuery) {
+  const [createdAt, id] = query.cursor === undefined
+    ? [null, null]
+    : clientCursorSchema.parse(Buffer.from(query.cursor, "base64url").toString("utf8").split("|"));
+
   return await read(async (tx) => {
     const clientProfileId = await verifiedClientProfile(tx, businessId, accountId);
     const rows = await tx`
-      select id from orders.product_orders
+      select id, to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') "createdAt"
+        from orders.product_orders
        where business_id = ${businessId} and customer_kind = 'CLIENT' and client_profile_id = ${clientProfileId}
+         and (customer_account_id is null or customer_account_id = ${accountId})
+         and ${query.customerKind}::text in ('ALL', 'CLIENT')
          and (${query.status}::text = 'ALL' or status = ${query.status})
-       order by created_at desc, id desc limit ${query.limit}`;
-    const items = [];
-    for (const row of rows) items.push(await orderView(tx, businessId, String(row.id)));
-    return { items, nextCursor: null };
+         and (${query.from ?? null}::timestamptz is null or created_at >= ${query.from ?? null})
+         and (${query.to ?? null}::timestamptz is null or created_at <= ${query.to ?? null})
+         and (${createdAt}::timestamptz is null or (created_at, id) < (${createdAt}::timestamptz, ${id}::uuid))
+       order by orders.product_orders.created_at desc, id desc limit ${query.limit + 1}`;
+    const page = rows.slice(0, query.limit);
+    const items: ClientOrderView[] = [];
+    for (const row of page) items.push(await clientOrderView(tx, businessId, String(row.id)));
+    const last = page.at(-1);
+    return {
+      items,
+      nextCursor: rows.length > query.limit && last
+        ? Buffer.from(`${last.createdAt}|${last.id}`).toString("base64url")
+        : null
+    };
   });
 }
 

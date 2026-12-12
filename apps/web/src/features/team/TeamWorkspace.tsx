@@ -1,13 +1,15 @@
 "use client";
 
-import { useCallback,useEffect,useMemo,useRef,useState,type RefObject } from "react";
-import { Button, EmptyState, EntityRow, ErrorState, Field, LoadingState, StatusPill, SuccessState, Summary } from "@youngkingz/ui";
+import { useCallback,useEffect,useId,useMemo,useRef,useState,type RefObject } from "react";
+import { Button, EmptyState, ErrorState, Field, LoadingState, SegmentedControl, StatusPill, SuccessState, Summary, useViewTransition } from "@youngkingz/ui";
 import { ModalSurface } from "@youngkingz/ui/interaction";
 import Link from "next/link";
-import { ArrowLeft,CalendarClock,Plus,RefreshCw,UserRoundPlus } from "lucide-react";
+import { ArrowLeft, CalendarClock, ChevronRight, Plus, Search, Settings2, X } from "lucide-react";
+import { useStaffAccess } from "@/components/AppShell";
 import { formatTodayLabel, getTeamSchedules, type ScheduleTeamSummaryItem } from "../schedules/api";
 import { api,ApiError } from "@/lib/api/client";
 import { roles,type RoleCode } from "@youngkingz/contracts";
+import { EditMemberIdentity, MemberActivity, MemberEconomy } from "./MemberProfileDetails";
 import "./team.css";
 
 type Staff={id:string;revision:number;firstName:string;lastName?:string|null;phone?:string|null;email?:string|null;roles:RoleCode[];employmentStatus:string;accessStatus:string;isSelf:boolean;isLastOwner:boolean};
@@ -25,53 +27,167 @@ const tone=(status:string):"positive"|"warning"|"danger"|"neutral"=>status==="AC
 const capabilityName=(value:string)=>({"iam.staff.list":"Consultar equipo","iam.staff.read":"Consultar detalle","iam.staff.create":"Incorporar integrantes","iam.staff.update":"Editar datos","iam.invitations.issue":"Emitir invitaciónes","iam.invitations.reissue":"Reemitir invitaciones","iam.invitations.revoke":"Revocar invitaciones"}[value]??value);
 const eventName=(item:History)=>item.action==="access.suspend"?"Se suspendió el acceso":item.action==="access.reactivate"?"Se reactivó el acceso":item.action==="access.revoke"?"Se revocó el acceso":item.action==="access.offboard"?"Se finalizó la relación laboral":item.action==="access.reonboard"?"Se inició una reincorporación":item.role?`${item.revokedAt?"Se retiró":"Se asignó"} el rol ${roleName(item.role)}`:"Cambio administrativo";
 
-export function TeamWorkspace(){
-  const [staff,setStaff]=useState<Staff[]>([]);const [selected,setSelected]=useState<string>();const [loading,setLoading]=useState(true);const [error,setError]=useState("");const [query,setQuery]=useState("");const [filter,setFilter]=useState<Filter>("CURRENT");const [showCreate,setShowCreate]=useState(false);const [capabilities,setCapabilities]=useState<string[]>([]);const [teamSchedule,setTeamSchedule]=useState<Record<string,ScheduleTeamSummaryItem>>({});const [detailDirty,setDetailDirty]=useState(false);
+const noCapabilities: string[] = [];
+const staffFilters: Record<Filter, string> = {
+  CURRENT: "Actuales", PENDING: "Pendientes", SUSPENDED: "Suspendidos", HISTORICAL: "Históricos", ALL: "Todos",
+};
+
+function staffName(member: Staff) { return [member.firstName, member.lastName].filter(Boolean).join(" "); }
+function StaffAvatar({ member }: { member: Staff }) {
+  return <span className="team-avatar" aria-hidden="true">{`${member.firstName[0] ?? ""}${member.lastName?.[0] ?? ""}`.toLocaleUpperCase("es-AR")}</span>;
+}
+
+export function TeamWorkspace({ embedded = false }: { embedded?: boolean }) {
+  const capabilities = useStaffAccess()?.context.capabilities ?? noCapabilities;
+  const canReadSchedules = capabilities.includes("schedules.read");
+  const [staff, setStaff] = useState<Staff[]>([]);
+  const [selected, setSelected] = useState<Staff>();
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<Filter>("CURRENT");
+  const [roleFilter, setRoleFilter] = useState<RoleCode | "">("");
+  const [sort, setSort] = useState<"ASC" | "DESC">("ASC");
+  const [showFilters, setShowFilters] = useState(false);
+  const [showCreate, setShowCreate] = useState(false);
+  const [teamSchedule, setTeamSchedule] = useState<Record<string, ScheduleTeamSummaryItem>>({});
+  const [detailDirty, setDetailDirty] = useState(false);
+  const revision = useRef(0);
   const selectedRow = useRef<HTMLButtonElement | null>(null);
   const detailHeading = useRef<HTMLHeadingElement>(null);
-  const load=useCallback(async(search=query,status=filter,signal?:AbortSignal)=>{setLoading(true);setError("");try{const [items,context]=await Promise.all([api<Staff[]>(`/v1/staff?status=${status}${search.trim()?`&search=${encodeURIComponent(search.trim())}`:""}`,{signal}),api<{capabilities:string[]}>("/v1/iam/context",{signal})]);if(signal?.aborted)return;setStaff(items);setCapabilities(context.capabilities);setSelected(current=>items.some(item=>item.id===current)?current:undefined);getTeamSchedules(signal).then(result=>{if(!signal?.aborted)setTeamSchedule(Object.fromEntries(result.items.map(entry=>[entry.staffMemberId,entry])));}).catch(()=>{if(!signal?.aborted)setTeamSchedule({});});}catch(error){if(!signal?.aborted)setError(error instanceof ApiError?error.message:"No pudimos cargar el equipo.");}finally{if(!signal?.aborted)setLoading(false);}},[filter,query]);
-  useEffect(()=>{const controller=new AbortController();const timer=window.setTimeout(()=>load(query,filter,controller.signal),280);return()=>{window.clearTimeout(timer);controller.abort();};},[query,filter,load]);
-  const member=staff.find(item=>item.id===selected);
+
+  const load = useCallback(async (signal?: AbortSignal) => {
+    const request = ++revision.current;
+    const live = () => !signal?.aborted && request === revision.current;
+    setLoading(true);
+    setError("");
+    const params = new URLSearchParams({ status: filter });
+    if (query.trim()) params.set("search", query.trim());
+    try {
+      const items = await api<Staff[]>(`/v1/staff?${params}`, { signal });
+      if (!live()) return;
+      setStaff(items);
+      setSelected((member) => items.find((item) => item.id === member?.id) ?? member);
+    } catch (cause) {
+      if (live()) setError(cause instanceof ApiError ? cause.message : "No pudimos cargar el equipo.");
+    } finally {
+      if (live()) setLoading(false);
+    }
+  }, [filter, query]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => void load(controller.signal), 240);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [load]);
+
+  useEffect(() => {
+    if (!canReadSchedules) return;
+    const controller = new AbortController();
+    void getTeamSchedules(controller.signal).then(({ items }) => {
+      if (!controller.signal.aborted) setTeamSchedule(Object.fromEntries(items.map((item) => [item.staffMemberId, item])));
+    }).catch(() => undefined);
+    return () => controller.abort();
+  }, [canReadSchedules]);
+
   useEffect(() => {
     if (!window.matchMedia('(max-width: 767px)').matches) return;
     if (selected) detailHeading.current?.focus();
     else selectedRow.current?.focus();
-  }, [selected]);
+  }, [selected?.id]);
 
-  function selectMember(id?: string, trigger?: HTMLButtonElement) {
-    if (id === selected) return;
+  function selectMember(member?: Staff, trigger?: HTMLButtonElement) {
+    if (member?.id === selected?.id) return;
     if (detailDirty && !window.confirm("Hay cambios de responsabilidades sin guardar. ¿Querés descartarlos?")) return;
     if (trigger) selectedRow.current = trigger;
     setDetailDirty(false);
-    setSelected(id);
+    setSelected(member);
   }
-  const canCreate=capabilities.includes("iam.staff.create");
-  return <div className={`content team-content ${member?"has-selection":""}`}>
-    <header className="page-header">
-      <h1 className="page-title">Equipo</h1>
-      {canCreate && <Button onClick={()=>setShowCreate(true)}><UserRoundPlus size={17} aria-hidden="true" /> Incorporar integrante</Button>}
-    </header>
-    {error && <ErrorState title="Error de equipo" message={error} onRetry={()=>load()} />}
+  async function refreshMember() {
+    const member = selected;
+    if (member) {
+      const [identity, assignments] = await Promise.all([
+        api<Omit<Staff, "roles">>(`/v1/staff/${member.id}`),
+        api<RoleItem[]>(`/v1/staff/${member.id}/roles`),
+      ]);
+      setSelected((value) => value?.id === member.id ? { ...identity, roles: assignments.map(({ role }) => role) } : value);
+    }
+    await load();
+  }
+
+  const canCreate = capabilities.includes("iam.staff.create");
+  const filtered = staff.filter((member) => !roleFilter || member.roles.includes(roleFilter))
+    .sort((a, b) => staffName(a).localeCompare(staffName(b), "es-AR") * (sort === "DESC" ? -1 : 1));
+  const filtersApplied = filter !== "CURRENT" || Boolean(roleFilter) || sort !== "ASC";
+  return <div className={`content team-content ${selected ? "has-selection" : ""}`}>
+    {!embedded && <header className="page-header"><h1 className="page-title">Equipo</h1></header>}
+    {error && <ErrorState title="Error de equipo" message={error} onRetry={() => void load()} />}
     <section className="split team-split" aria-label="Personal">
       <div className={`directory ${selected ? "mobile-hidden-when-selected" : ""}`}>
-        <div className="directory-tools">
-          <label className="search-field"><span className="sr-only">Buscar integrantes</span><input type="search" placeholder="Buscar por nombre o correo" value={query} onChange={event=>setQuery(event.target.value)} /></label>
-          <div className="directory-filter-row">
-            <select aria-label="Filtrar equipo por estado" value={filter} onChange={event=>setFilter(event.target.value as Filter)}>
-              <option value="CURRENT">Actuales</option><option value="PENDING">Pendientes</option><option value="SUSPENDED">Suspendidos</option><option value="HISTORICAL">Históricos</option><option value="ALL">Todos</option>
-            </select>
-            <button type="button" className="icon-button" aria-label="Actualizar equipo" onClick={()=>load()}><RefreshCw size={16} aria-hidden="true" /></button>
-          </div>
-          {!loading && <span className="muted count-label">{staff.length}{staff.length===100?"+":""} integrantes</span>}
+        <div className="team-directory-toolbar">
+          <label className="team-search"><Search size={17} aria-hidden="true" /><span className="sr-only">Buscar integrantes</span>
+            <input type="search" maxLength={200} placeholder="Buscar personal" value={query} onChange={(event) => setQuery(event.target.value)} />
+          </label>
+          <Button type="button" variant={filtersApplied ? "primary" : "secondary"} aria-label="Filtrar personal" aria-haspopup="dialog" onClick={() => setShowFilters(true)}><Settings2 size={19} aria-hidden="true" /></Button>
+          {canCreate && <Button type="button" aria-label="Incorporar integrante" aria-haspopup="dialog" onClick={() => setShowCreate(true)}><Plus size={21} aria-hidden="true" /></Button>}
         </div>
-        {loading ? <LoadingState label="Cargando integrantes…" /> : staff.length ? staff.map(item=><EntityRow key={item.id} label={item.firstName + " " + item.lastName} subtitle={`${item.roles.length?item.roles.map(roleName).join(" · "):"Sin responsabilidades vigentes"}${teamSchedule[item.id]?" · "+formatTodayLabel(teamSchedule[item.id]):""}`} onSelect={()=>selectMember(item.id)} trailing={<StatusPill tone={tone(item.accessStatus)}>{accessName(item.accessStatus)}</StatusPill>} />) : <EmptyState title={query?"Sin resultados":"Sin integrantes en este estado"} detail={query?"Probá con otro nombre o correo.":"Cambiá el filtro para ver otras personas."} action={canCreate&&!query?<Button onClick={()=>setShowCreate(true)}><Plus size={16} aria-hidden="true" /> Incorporar</Button>:undefined}/>}
+        <div className="team-list-heading"><h2>{query.trim() ? "Resultados" : "Personal"}</h2>
+          {!loading && <span className="muted">{filtered.length}{staff.length === 100 && !roleFilter ? "+" : ""} integrantes</span>}
+        </div>
+        {loading ? <LoadingState label="Cargando integrantes…" /> : filtered.length > 0 ? <ul className="team-directory-list">
+          {filtered.map((member) => <li key={member.id}><button type="button" className="staff-row team-person-row" aria-pressed={selected?.id === member.id}
+            onClick={(event) => selectMember(member, event.currentTarget)}>
+            <StaffAvatar member={member} />
+            <span><strong className="staff-name">{staffName(member)}</strong><small className="staff-meta">{member.roles.length ? member.roles.map(roleName).join(" · ") : "Sin responsabilidades"}</small></span>
+            <StatusPill tone={tone(member.accessStatus)}>{accessName(member.accessStatus)}</StatusPill>
+            <ChevronRight size={16} aria-hidden="true" />
+          </button></li>)}
+        </ul> : !error && <EmptyState title="Sin coincidencias" detail="Probá otra búsqueda o restablecé los filtros."
+          action={<Button type="button" variant="secondary" onClick={() => { setQuery(""); setFilter("CURRENT"); setRoleFilter(""); setSort("ASC"); }}>Restablecer</Button>} />}
       </div>
-      <div className={`detail member-panel ${!member ? "mobile-hidden-empty" : ""}`}>
-        {member ? <><button type="button" className="mobile-back" onClick={()=>selectMember()}><ArrowLeft size={17} aria-hidden="true" /> Volver al equipo</button><MemberDetail key={`${member.id}-${member.revision}`} headingRef={detailHeading} member={member} capabilities={capabilities} onDirtyChange={setDetailDirty} onChanged={load}/></> : <EmptyState title="Seleccioná una persona" detail="Consultá sus responsabilidades, permisos, invitaciones e historial." />}
+      <div className={`detail member-panel ${!selected ? "mobile-hidden-empty" : ""}`}>
+        {selected ? <><button type="button" className="mobile-back" onClick={() => selectMember()}><ArrowLeft size={17} aria-hidden="true" /> Volver al equipo</button>
+          <MemberDetail key={`${selected.id}-${selected.revision}`} headingRef={detailHeading} member={selected} schedule={teamSchedule[selected.id]}
+            capabilities={capabilities} onDirtyChange={setDetailDirty} onChanged={refreshMember} /></>
+          : <EmptyState title="Seleccioná una persona" detail="Consultá su perfil, actividad y accesos." />}
       </div>
     </section>
+    {showFilters && <StaffFilterSheet filter={filter} role={roleFilter} sort={sort} onDismiss={() => setShowFilters(false)}
+      onApply={(next, role, order) => { setFilter(next); setRoleFilter(role); setSort(order); setShowFilters(false); }} />}
     {showCreate && <CreateMember canAssignRoles={capabilities.includes("iam.roles.assign")} onClose={()=>setShowCreate(false)} onCreated={async()=>{setShowCreate(false);await load();}} />}
   </div>;
+}
+
+function StaffFilterSheet({ filter, role, sort, onDismiss, onApply }: {
+  filter: Filter; role: RoleCode | ""; sort: "ASC" | "DESC";
+  onDismiss: () => void; onApply: (filter: Filter, role: RoleCode | "", sort: "ASC" | "DESC") => void;
+}) {
+  const [draft, setDraft] = useState({ filter, role, sort });
+  const id = useId();
+  return <ModalSurface labelId="team-filter-title" className="yk-sheet team-member-dialog stack" onDismiss={onDismiss}>
+    <header className="team-sheet-header"><h2 id="team-filter-title" tabIndex={-1}>Filtrar personal</h2>
+      <Button type="button" variant="ghost" aria-label="Cerrar filtros" onClick={onDismiss}><X size={18} aria-hidden="true" /></Button>
+    </header>
+    <div className="yk-field"><label htmlFor={`${id}-status`}>Estado del integrante</label>
+      <select id={`${id}-status`} value={draft.filter} onChange={(event) => setDraft({ ...draft, filter: event.target.value as Filter })}>
+        {Object.entries(staffFilters).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select>
+    </div>
+    <div className="yk-field"><label htmlFor={`${id}-role`}>Responsabilidad</label>
+      <select id={`${id}-role`} value={draft.role} onChange={(event) => setDraft({ ...draft, role: event.target.value as RoleCode | "" })}>
+        <option value="">Todas</option>{roles.map((item) => <option key={item} value={item}>{roleName(item)}</option>)}
+      </select>
+    </div>
+    <div className="yk-field"><label htmlFor={`${id}-sort`}>Orden</label>
+      <select id={`${id}-sort`} value={draft.sort} onChange={(event) => setDraft({ ...draft, sort: event.target.value as "ASC" | "DESC" })}>
+        <option value="ASC">Nombre A–Z</option><option value="DESC">Nombre Z–A</option>
+      </select>
+    </div>
+    <div className="form-actions">
+      <Button type="button" variant="secondary" onClick={() => onApply("CURRENT", "", "ASC")}>Restablecer</Button>
+      <Button type="button" onClick={() => onApply(draft.filter, draft.role, draft.sort)}>Aplicar filtros</Button>
+    </div>
+  </ModalSurface>;
 }
 
 function CreateMember({canAssignRoles,onClose,onCreated}:{canAssignRoles:boolean;onClose:()=>void;onCreated:()=>void}){
@@ -127,9 +243,21 @@ function CreateMember({canAssignRoles,onClose,onCreated}:{canAssignRoles:boolean
   </ModalSurface>;
 }
 
-function MemberDetail({member,capabilities,onDirtyChange,onChanged,headingRef}:{member:Staff;capabilities:string[];onDirtyChange:(dirty:boolean)=>void;onChanged:()=>void;headingRef:RefObject<HTMLHeadingElement|null>}){
+const profileViews = [
+  { value: "summary", label: "Resumen" }, { value: "activity", label: "Actividad" }, { value: "economy", label: "Economía" },
+];
+const profileViewOrder = profileViews.map(({ value }) => value);
+
+function MemberDetail({member,schedule,capabilities,onDirtyChange,onChanged,headingRef}:{member:Staff;schedule?:ScheduleTeamSummaryItem;capabilities:string[];onDirtyChange:(dirty:boolean)=>void;onChanged:()=>Promise<void>;headingRef:RefObject<HTMLHeadingElement|null>}){
   const [selectedRoles,setSelectedRoles]=useState<RoleCode[]>(member.roles);const [roleItems,setRoleItems]=useState<RoleItem[]>([]);const [grants,setGrants]=useState<Grant[]>([]);const [history,setHistory]=useState<History[]>([]);const [invitations,setInvitations]=useState<Invitation[]>([]);const [roleMode,setRoleMode]=useState<"READ"|"EDIT"|"REVIEW">("READ");const [message,setMessage]=useState("");const [error,setError]=useState("");const [busy,setBusy]=useState(false);const [lifecycle,setLifecycle]=useState<Lifecycle>();const [reason,setReason]=useState("");const [showAllHistory,setShowAllHistory]=useState(false);
   const can=(capability:string)=>capabilities.includes(capability);const rolesDirty=useMemo(()=>JSON.stringify([...selectedRoles].sort())!==JSON.stringify([...member.roles].sort()),[member.roles,selectedRoles]);useEffect(()=>onDirtyChange(rolesDirty),[rolesDirty,onDirtyChange]);useEffect(()=>()=>onDirtyChange(false),[onDirtyChange]);
+  const [profileView, setProfileView] = useState("summary");
+  const [editingIdentity, setEditingIdentity] = useState(false);
+  const [issuingInvitation, setIssuingInvitation] = useState(false);
+  const profilePanelId = useId();
+  const profilePanel = useRef<HTMLDivElement>(null);
+  useViewTransition(profilePanel, profileView, profileViewOrder);
+  const profileTabs = profileViews.filter(({ value }) => value === "summary" || (value === "activity" ? can("attendance.read.all") : can("economy.settlement.read")));
   const loadDetails=useCallback(async()=>{const tasks:Promise<void>[]=[];if(can("iam.roles.read"))tasks.push(api<RoleItem[]>(`/v1/staff/${member.id}/roles`).then(setRoleItems),api<History[]>(`/v1/staff/${member.id}/roles/history`).then(items=>setHistory(value=>[...value.filter(item=>item.action),...items])));if(can("iam.staff.read"))tasks.push(api<Invitation[]>(`/v1/staff/${member.id}/invitations`).then(setInvitations));if(can("iam.grants.read"))tasks.push(api<Grant[]>(`/v1/staff/${member.id}/grants`).then(setGrants));if(can("iam.access.read"))tasks.push(api<History[]>(`/v1/staff/${member.id}/access/history`).then(items=>setHistory(value=>[...value.filter(item=>item.role),...items])));await Promise.all(tasks);},[capabilities,member.id]);useEffect(()=>{loadDetails().catch(()=>setError("No pudimos cargar todos los detalles administrativos."));},[loadDetails]);
   function toggleRole(role:RoleCode){if(member.isLastOwner&&role==="OWNER"&&selectedRoles.includes("OWNER"))return;setSelectedRoles(value=>value.includes(role)?value.filter(item=>item!==role):[...value,role]);}
   async function saveRoles(){setBusy(true);setError("");try{const addingOwner=selectedRoles.includes("OWNER")&&!member.roles.includes("OWNER");const removingOwner=!selectedRoles.includes("OWNER")&&member.roles.includes("OWNER");await api(`/v1/staff/${member.id}/roles`,{method:"PATCH",operationId:crypto.randomUUID(),body:JSON.stringify({roles:selectedRoles,revision:member.revision,sensitiveConfirmation:addingOwner?"ASSIGN OWNER":removingOwner?"REMOVE OWNER":undefined})});setMessage("Las responsabilidades fueron confirmadas por el servidor.");setRoleMode("READ");onDirtyChange(false);await onChanged();}catch(error){setError(error instanceof ApiError&&error.code==="STALE_REVISION"?"Otra persona modificó este integrante. Actualizamos el detalle; revisá las diferencias antes de confirmar.":error instanceof ApiError?error.message:"No se pudieron actualizar los roles.");await onChanged();}finally{setBusy(false);}}
@@ -138,17 +266,91 @@ function MemberDetail({member,capabilities,onDirtyChange,onChanged,headingRef}:{
   async function grantFinanceManage(){if(!receptionist)return;setBusy(true);setError("");try{await api(`/v1/staff/${member.id}/grants`,{method:"POST",operationId:crypto.randomUUID(),body:JSON.stringify({roleAssignmentId:receptionist.id,capability:"obligations.pay"})});setMessage("Permiso para registrar pagos de liquidaciones concedido.");await loadDetails();}catch(error){setError(error instanceof ApiError&&error.code==="STALE_REVISION"?"El permiso cambió en el servidor. Actualizamos el detalle.":error instanceof ApiError?error.message:"No se pudo conceder el permiso.");await loadDetails().catch(()=>undefined);}finally{setBusy(false);}}
   async function revokeFinanceManage(){if(!financeGrant)return;if(!window.confirm("¿Revocar el permiso para registrar pagos de liquidaciones?"))return;setBusy(true);setError("");try{await api(`/v1/grants/${financeGrant.id}/revoke`,{method:"POST",operationId:crypto.randomUUID()});setMessage("Permiso para registrar pagos revocado.");await loadDetails();}catch(error){setError(error instanceof ApiError?error.message:"No se pudo revocar el permiso.");await loadDetails().catch(()=>undefined);}finally{setBusy(false);}}
   async function revokeGrant(id:string){if(!window.confirm("¿Revocar este permiso adicional de forma inmediata?"))return;setBusy(true);try{await api(`/v1/grants/${id}/revoke`,{method:"POST",operationId:crypto.randomUUID()});await loadDetails();setMessage("Permiso adicional revocado.");}catch(error){setError(error instanceof ApiError?error.message:"No se pudo revocar.");}finally{setBusy(false);}}
-  async function invitationAction(action:"issue"|"reissue"|"revoke",id?:string){setBusy(true);setError("");try{if(action==="issue"){const email=window.prompt("Correo al que se enviará la invitación:",member.email??"");if(!email){setBusy(false);return;}await api(`/v1/staff/${member.id}/invitations`,{method:"POST",operationId:crypto.randomUUID(),body:JSON.stringify({email})});}else await api(`/v1/invitations/${id}/${action}`,{method:"POST",operationId:crypto.randomUUID()});setMessage(action==="revoke"?"Invitación revocada.":"La entrega de la invitación fue solicitada.");await loadDetails();}catch(error){setError(error instanceof ApiError&&error.code==="EXTERNAL_OUTCOME_UNKNOWN"?"La invitación quedó registrada, pero la entrega no pudo confirmarse. Consultá su estado antes de reintentar.":error instanceof ApiError?error.message:"No se pudo actualizar la invitación.");await loadDetails().catch(()=>undefined);}finally{setBusy(false);}}
+  async function invitationAction(action: "issue" | "reissue" | "revoke", id?: string, email?: string) {
+    if (busy) return;
+    if (action === "issue" && !email) { setIssuingInvitation(true); return; }
+    if (action !== "issue" && !id) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const url = action === "issue" ? `/v1/staff/${member.id}/invitations` : `/v1/invitations/${id}/${action}`;
+      await api(url, { method: "POST", operationId: crypto.randomUUID(), body: email ? JSON.stringify({ email }) : undefined });
+      setMessage(action === "revoke" ? "Invitación revocada." : "La entrega de la invitación fue solicitada.");
+    } catch (cause) {
+      const uncertain = !(cause instanceof ApiError) || cause.status >= 500 || cause.code === "EXTERNAL_OUTCOME_UNKNOWN";
+      setError(uncertain ? "No pudimos confirmar la entrega. Consultá el estado de la invitación antes de volver a enviar."
+        : cause instanceof ApiError ? cause.message : "No se pudo actualizar la invitación.");
+    } finally {
+      setIssuingInvitation(false);
+      try { await loadDetails(); }
+      catch { setError((current) => current || "No pudimos actualizar el estado de la invitación."); }
+      setBusy(false);
+    }
+  }
   async function confirmLifecycle(){if(!lifecycle||reason.trim().length<3)return;setBusy(true);setError("");try{await api(`/v1/staff/${member.id}/access/${lifecycle}`,{method:"POST",operationId:crypto.randomUUID(),body:JSON.stringify({revision:member.revision,reason})});setMessage("El estado fue confirmado y las sesiones afectadas se bloquearon.");setLifecycle(undefined);setReason("");await onChanged();}catch(error){setError(error instanceof ApiError?error.message:"No se pudo modificar el acceso.");}finally{setBusy(false);}}
   const receptionist=roleItems.find(item=>item.role==="RECEPTIONIST");const scheduleGrant=grants.find(grant=>grant.capability==="schedules.manage");const financeGrant=grants.find(grant=>grant.capability==="obligations.pay");const otherGrants=grants.filter(grant=>grant.capability!=="schedules.manage"&&grant.capability!=="obligations.pay");const sortedHistory=[...history].sort((a,b)=>new Date(b.occurredAt??b.createdAt??0).getTime()-new Date(a.occurredAt??a.createdAt??0).getTime());
-  return <><header className="detail-head"><div><h2 ref={headingRef} tabIndex={-1}>{member.firstName} {member.lastName}</h2><p className="muted long-value">{member.email??"Sin correo acreditado"}</p><div className="role-summary">{member.roles.length?member.roles.map(role=><StatusPill key={role}>{roleName(role)}</StatusPill>):<span className="muted">Sin responsabilidades vigentes</span>}</div></div><div className="status-stack"><span>Relación laboral: <strong>{employmentName(member.employmentStatus)}</strong></span><StatusPill tone={tone(member.accessStatus)}>{accessName(member.accessStatus)}</StatusPill></div>{capabilities.includes("schedules.read")&&<Link className="button ghost" href={`/team/${member.id}/schedule`}><CalendarClock size={16} aria-hidden="true"/> Horarios</Link>}</header>{error&&<ErrorState title="Error de detalle" message={error} />}{message&&<SuccessState title="Operación registrada" message={message} />}
-    {can("iam.staff.read")&&<section className="section"><div className="section-head"><div><h3>Datos administrativos</h3><p className="muted">Identidad vinculada a este Business.</p></div></div><Summary items={[{ label: "Nombre", value: member.firstName + " " + member.lastName }, { label: "Correo autorizado", value: member.email??"Sin correo" }, { label: "Teléfono", value: member.phone??"No informado" }]} className="compact" /></section>}
+  return <>
+    <header className="team-profile-identity"><StaffAvatar member={member} />
+      <h2 ref={headingRef} tabIndex={-1}>{staffName(member)}</h2>
+      <div className="role-summary">{member.roles.map((role) => <span key={role}>{roleName(role)}</span>)}
+        <StatusPill tone={member.employmentStatus === "ACTIVE" ? "positive" : "neutral"}>{employmentName(member.employmentStatus)}</StatusPill></div>
+    </header>
+    <div className="team-profile-actions">
+      {can("bookings.read") && <Link className="button secondary" href={`/agenda?professional=${encodeURIComponent(member.id)}`}>Ver agenda</Link>}
+      {can("iam.staff.update") && <Button type="button" variant="secondary" aria-haspopup="dialog" onClick={() => setEditingIdentity(true)}>Editar</Button>}
+    </div>
+    {profileTabs.length > 1 && <SegmentedControl mode="tabs" label="Perfil del integrante" value={profileView} onValueChange={setProfileView}
+      options={profileTabs.map((view) => ({ ...view, panelId: `${profilePanelId}-${view.value}` }))} />}
+    <div ref={profilePanel} className="team-profile-panels">
+      <div id={`${profilePanelId}-summary`} role={profileTabs.length > 1 ? "tabpanel" : undefined}
+        aria-labelledby={profileTabs.length > 1 ? `${profilePanelId}-summary-tab` : undefined} hidden={profileView !== "summary"}>
+      {error&&<ErrorState title="Error de detalle" message={error} />}{message&&<SuccessState title="Operación registrada" message={message} />}
+    {(can("schedules.read") || can("staff-services.read")) && <section className="team-profile-group" aria-label="Configuración profesional">
+      <h3>Configuración profesional</h3>
+      <ul className="team-directory-list">
+        {can("schedules.read") && <li><Link className="team-profile-row" href={`/team/${member.id}/schedule`}>
+          <CalendarClock size={19} aria-hidden="true" /><span><strong>Jornada habitual</strong>{schedule && <small>{formatTodayLabel(schedule)}</small>}</span>
+          <ChevronRight size={16} aria-hidden="true" />
+        </Link></li>}
+        {can("staff-services.read") && member.roles.includes("BARBER") && <li><Link className="team-profile-row" href={`/team/${member.id}/services`}>
+          <Settings2 size={19} aria-hidden="true" /><span><strong>Servicios habilitados</strong></span><ChevronRight size={16} aria-hidden="true" />
+        </Link></li>}
+      </ul>
+    </section>}
+    {can("iam.staff.read") && <section className="section"><div className="section-head"><h3>Contacto</h3></div>
+      <Summary items={[{ label: "Correo autorizado", value: member.email ?? "Sin correo" }, { label: "Teléfono", value: member.phone ?? "No informado" }]} className="compact" /></section>}
     {can("iam.roles.read")&&<section className="section"><div className="section-head"><div><h3>Roles y responsabilidades</h3><p className="muted">{roleMode==="READ"?"Responsabilidades vigentes confirmadas.":roleMode==="EDIT"?"Prepará un borrador; todavía no se aplicó ningún cambio.":"Revisá las diferencias antes de confirmar."}</p></div>{roleMode==="READ"&&can("iam.roles.assign")&&<button className="link-button" onClick={()=>setRoleMode("EDIT")}>Editar roles</button>}</div>{roleMode==="READ"?<div className="role-summary">{member.roles.map(role=><StatusPill key={role}>{roleName(role)}</StatusPill>)}</div>:roleMode==="EDIT"?<><div className="role-grid">{roles.map(role=><button className={`role-toggle ${selectedRoles.includes(role)?"active":""}`} disabled={member.isLastOwner&&role==="OWNER"&&selectedRoles.includes(role)} key={role} onClick={()=>toggleRole(role)}>{roleName(role)}</button>)}</div>{member.isLastOwner&&<div className="notice">Este es el único Dueño válido. Para retirarlo, primero habilitá a otra persona como Dueño.</div>}<div className="form-actions"><button className="button ghost" onClick={()=>{setSelectedRoles(member.roles);setRoleMode("READ");}}>Cancelar</button><Button disabled={!rolesDirty} onClick={()=>setRoleMode("REVIEW")}>Revisar cambios</Button></div></>:<RoleReview current={member.roles} next={selectedRoles} busy={busy} onBack={()=>setRoleMode("EDIT")} onConfirm={saveRoles}/>}</section>}
     {can("iam.staff.read")&&<InvitationSection invitations={invitations} busy={busy} canIssue={can("iam.invitations.issue")&&!(member.accessStatus==="ACTIVE"&&member.employmentStatus==="ACTIVE")&&member.accessStatus!=="SUSPENDED"&&member.accessStatus!=="REVOKED"&&member.employmentStatus!=="INACTIVE"} canReissue={can("iam.invitations.reissue")} canRevoke={can("iam.invitations.revoke")} activeAccount={member.accessStatus==="ACTIVE"&&member.employmentStatus==="ACTIVE"} onAction={invitationAction}/>}
     {receptionist&&can("iam.grants.read")&&<section className="section"><div className="section-head"><div><h3>Permisos adicionales</h3><p className="muted">Sólo para la responsabilidad de Recepción.</p></div>{can("iam.grants.issue")&&<div className="inline"><label className="check-row"><input type="checkbox" checked={Boolean(scheduleGrant)} disabled={busy} onChange={event=>event.target.checked?grantScheduleManage():revokeScheduleManage()}/> Administrar horarios</label><label className="check-row"><input type="checkbox" checked={Boolean(financeGrant)} disabled={busy} onChange={event=>event.target.checked?grantFinanceManage():revokeFinanceManage()}/> Registrar pagos de liquidaciones</label></div>}</div><div className="resource-list">{otherGrants.map(grant=><div className="resource-row" key={grant.id}><div><strong>{capabilityName(grant.capability)}</strong><span>Alcance del Business · Vigente</span></div>{can("iam.grants.revoke")&&<button className="link-button" disabled={busy} onClick={()=>revokeGrant(grant.id)}>Revocar</button>}</div>)}{!grants.length&&<p className="muted">Sin permisos adicionales vigentes.</p>}</div></section>}
     {can("iam.access.read")&&<AccessSection member={member} capabilities={capabilities} busy={busy} onAction={setLifecycle}/>}
     {(can("iam.roles.read")||can("iam.access.read"))&&<section className="section"><div className="section-head"><div><h3>Historial reciente</h3><p className="muted">Hechos administrativos; no se pueden editar.</p></div></div>{sortedHistory.length?<div className="audit-list">{(showAllHistory?sortedHistory:sortedHistory.slice(0,5)).map((item,index)=>{const when=new Date(item.occurredAt??item.revokedAt??item.effectiveAt??item.createdAt??Date.now()).toLocaleString("es-AR");const actor=item.action?(item.actorName&&String(item.actorName).trim()?String(item.actorName):(item.actorAccountId?"Autor no disponible":"Procedimiento del sistema")):(item.revokedAt?(item.revokedByName&&String(item.revokedByName).trim()?String(item.revokedByName):(item.revokedByAccountId?"Autor no disponible":"Procedimiento del sistema")):(item.assignedByName&&String(item.assignedByName).trim()?String(item.assignedByName):(item.assignedByAccountId?"Autor no disponible":"Procedimiento del sistema")));const outcomeName=item.action?(item.outcome==="DENIED"?"Rechazado":item.outcome==="FAILED"?"Fallido":item.outcome==="UNKNOWN"?"Desconocido":"Confirmado"):"Confirmado";return <div className="audit-item" key={`${item.action??item.role}-${index}`}><strong>{eventName(item)}</strong><span>{when} - Realizado por: {actor}. Resultado: {outcomeName}.</span></div>;})}</div>:<p className="muted">No hay cambios administrativos registrados.</p>}</section>}
-    {sortedHistory.length>5&&!showAllHistory&&<button className="link-button" onClick={()=>setShowAllHistory(true)}>Ver historial completo</button>}{showAllHistory&&sortedHistory.length>5&&<button className="link-button" onClick={()=>setShowAllHistory(false)}>Ocultar historial</button>}{lifecycle&&<LifecycleDialog action={lifecycle} reason={reason} setReason={setReason} busy={busy} onCancel={()=>{setLifecycle(undefined);setReason("");}} onConfirm={confirmLifecycle}/>}</>;
+    {sortedHistory.length>5&&!showAllHistory&&<button className="link-button" onClick={()=>setShowAllHistory(true)}>Ver historial completo</button>}{showAllHistory&&sortedHistory.length>5&&<button className="link-button" onClick={()=>setShowAllHistory(false)}>Ocultar historial</button>}{lifecycle&&<LifecycleDialog action={lifecycle} reason={reason} setReason={setReason} busy={busy} onCancel={()=>{setLifecycle(undefined);setReason("");}} onConfirm={confirmLifecycle}/>}
+      </div>
+      {profileTabs.filter(({ value }) => value !== "summary").map(({ value }) => <div key={value} id={`${profilePanelId}-${value}`} role="tabpanel"
+        aria-labelledby={`${profilePanelId}-${value}-tab`} hidden={profileView !== value}>
+        {profileView === value && (value === "activity" ? <MemberActivity id={member.id} /> : <MemberEconomy id={member.id} />)}
+      </div>)}
+    </div>
+    {editingIdentity && <EditMemberIdentity member={member} onDismiss={() => setEditingIdentity(false)} onSaved={onChanged} />}
+    {issuingInvitation && <InvitationIssueSheet initialEmail={member.email ?? ""} busy={busy}
+      onDismiss={() => setIssuingInvitation(false)} onSubmit={(email) => void invitationAction("issue", undefined, email)} />}
+  </>;
+}
+
+function InvitationIssueSheet({ initialEmail, busy, onDismiss, onSubmit }: {
+  initialEmail: string; busy: boolean; onDismiss: () => void; onSubmit: (email: string) => void;
+}) {
+  const [email, setEmail] = useState(initialEmail);
+  const close = () => { if (!busy) onDismiss(); };
+  return <ModalSurface labelId="team-invitation-title" className="yk-sheet team-member-dialog stack" onDismiss={close}>
+    <h2 id="team-invitation-title" tabIndex={-1}>Emitir invitación</h2>
+    <form className="stack" onSubmit={(event) => { event.preventDefault(); if (!busy && email.trim()) onSubmit(email.trim()); }}>
+      <Field label="Correo de la persona" type="email" autoComplete="email" required disabled={busy} value={email} onChange={(event) => setEmail(event.target.value)} />
+      <div className="form-actions"><Button type="button" variant="secondary" disabled={busy} onClick={close}>Cancelar</Button>
+        <Button type="submit" loading={busy} disabled={!email.trim()}>Solicitar invitación</Button></div>
+    </form>
+  </ModalSurface>;
 }
 
 function RoleReview({current,next,busy,onBack,onConfirm}:{current:RoleCode[];next:RoleCode[];busy:boolean;onBack:()=>void;onConfirm:()=>void}){const added=next.filter(role=>!current.includes(role));const removed=current.filter(role=>!next.includes(role));const ownerChange=added.includes("OWNER")||removed.includes("OWNER");return <div className="stack"><Summary items={[{ label: "Roles actuales", value: current.length?current.map(roleName).join(", "):"Ninguno" }, { label: "Roles nuevos", value: next.length?next.map(roleName).join(", "):"Ninguno" }, { label: "Se agregan", value: added.length?added.map(roleName).join(", "):"Ninguno" }, { label: "Se retiran", value: removed.length?removed.map(roleName).join(", "):"Ninguno" }]} />{ownerChange&&<div className="notice">Cambiar el rol Dueño modifica autoridad administrativa. Los contextos retirados dejan de ser válidos y sus permisos adicionales se revocan.</div>}<div className="form-actions"><button className="button ghost" disabled={busy} onClick={onBack}>Volver</button><Button disabled={busy} onClick={onConfirm}>{busy?"Confirmando…":"Confirmar roles"}</Button></div></div>}

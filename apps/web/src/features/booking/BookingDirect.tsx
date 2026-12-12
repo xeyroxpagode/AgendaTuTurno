@@ -15,7 +15,7 @@ import { BookingAvailability, BookingChoice } from "./BookingControls";
 import "./booking-direct.css";
 
 type Contact = { name: string; phone: string; email: string };
-type Draft = { serviceIds: string[]; products: Record<string, number>; professional: string; date: string; slot: Slot | null; timezone: string; contact: Contact; reason: string };
+type Draft = { serviceIds: string[]; products: Record<string, number>; professional: string; date: string; slot: Slot | null; timezone: string; contact: Contact; clientProfileId?: string; reason: string };
 type Editor = "service" | "products" | "professional" | "time" | "client";
 type Attempt = { id: string; draft: Draft };
 type BookingProduct = { sku: string; name: string; priceMinor: number };
@@ -26,10 +26,11 @@ export function BookingDirect({ onCreated, onClose, initialDate = "", initialPro
 }) {
   const access = useStaffAccess();
   const businessId = access?.context.businessId ?? "";
+  const startWithClient = access?.context.role === "RECEPTIONIST" && !initialContact?.name;
   const scope = `${businessId}:${access?.context.roleAssignmentId ?? ""}`;
   const storageKey = `ykz-assisted-booking:${scope}:${initialClientId ?? (initialDate || "general")}:${initialProfessional || "ANY"}`;
   const [draft, setDraft] = useState<Draft>(() => ({ serviceIds: [], products: {}, professional: initialProfessional || "ANY", date: initialDate,
-    slot: null, timezone: "UTC", contact: { name: "", phone: "", email: "", ...initialContact }, reason: "" }));
+    slot: null, timezone: "UTC", contact: { name: "", phone: "", email: "", ...initialContact }, clientProfileId: initialClientId, reason: "" }));
   const [catalog, setCatalog] = useState<{ services: PublicService[]; professionals: PublicProfessional[]; window?: BookingWindow | null }>();
   const [products, setProducts] = useState<BookingProduct[]>([]);
   const [productError, setProductError] = useState("");
@@ -87,6 +88,7 @@ export function BookingDirect({ onCreated, onClose, initialDate = "", initialPro
   }, [editor, products.length]);
 
   useEffect(() => {
+    let openClient = startWithClient;
     try {
       const saved = sessionStorage.getItem(storageKey);
       if (saved) {
@@ -98,17 +100,22 @@ export function BookingDirect({ onCreated, onClose, initialDate = "", initialPro
           attempt.current = normalised;
           setDraft(normalised.draft);
           setUncertain(true);
+          openClient = false;
         }
       } else {
         const draftPayload = sessionStorage.getItem(`${storageKey}:draft`);
         if (draftPayload) {
           const savedDraft = JSON.parse(draftPayload) as Draft;
-          if (savedDraft.contact && Array.isArray(savedDraft.serviceIds)) setDraft({ ...savedDraft, products: savedDraft.products ?? {} });
+          if (savedDraft.contact && Array.isArray(savedDraft.serviceIds)) {
+            setDraft({ ...savedDraft, products: savedDraft.products ?? {} });
+            openClient = openClient && !(savedDraft.contact.name.trim() && savedDraft.contact.phone.trim());
+          }
         }
       }
-    } catch { setError("No pudimos recuperar el borrador. Verificá la agenda antes de confirmar otro turno."); setUncertain(true); }
+    } catch { setError("No pudimos recuperar el borrador. Verificá la agenda antes de confirmar otro turno."); setUncertain(true); openClient = false; }
+    if (openClient) setEditor("client");
     setRestored(true);
-  }, [storageKey]);
+  }, [storageKey, startWithClient]);
 
   useEffect(() => {
     if (!restored) return;
@@ -172,7 +179,8 @@ export function BookingDirect({ onCreated, onClose, initialDate = "", initialPro
   function requestBody(value: Draft) {
     return { serviceIds: value.serviceIds, localDate: value.date, visibleStart: value.slot ? localClock(value.slot.start, value.timezone) : "",
       professionalPreference: value.professional === "ANY" ? { type: "ANY" as const } : { type: "SPECIFIC" as const, staffMemberId: value.professional },
-      contact: { name: value.contact.name.trim(), phone: value.contact.phone.trim(), email: value.contact.email.trim() || undefined }, reason: value.reason.trim() || undefined };
+      contact: { name: value.contact.name.trim(), phone: value.contact.phone.trim(), email: value.contact.email.trim() || undefined },
+      clientProfileId: value.clientProfileId, reason: value.reason.trim() || undefined };
   }
   async function confirm() {
     if (!complete || pending.current || uncertain) return;
@@ -221,9 +229,9 @@ export function BookingDirect({ onCreated, onClose, initialDate = "", initialPro
 
   return <section className="booking-direct" aria-label="Nuevo turno">
     <header className="booking-direct-header">
-      {editor ? <button type="button" className="store-icon" aria-label="Cancelar edición" onClick={() => returnToReview(true)}><ArrowLeft size={20} /></button> : null}
+      {editor && backup.current ? <button type="button" className="store-icon" aria-label="Cancelar edición" onClick={() => returnToReview(true)}><ArrowLeft size={20} /></button> : null}
       <h2 ref={heading} tabIndex={-1}>{editor ? ({ service: "Servicios", products: "Productos", professional: "Profesional", time: "Fecha y horario", client: "Cliente" })[editor] : "Nuevo turno"}</h2>
-      {!editor && onClose && <button type="button" className="store-icon" aria-label="Cerrar nuevo turno" disabled={busy} onClick={onClose}><X size={20} /></button>}
+      {(!editor || !backup.current) && onClose && <button type="button" className="store-icon" aria-label="Cerrar nuevo turno" disabled={busy} onClick={onClose}><X size={20} /></button>}
     </header>
     {
       loadError
@@ -268,15 +276,16 @@ export function BookingDirect({ onCreated, onClose, initialDate = "", initialPro
                       <div className="booking-direct-client">
                         {access?.context.capabilities.includes("clients.read") && <><Field label="Buscar cliente" type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
                           {clientLoading && <LoadingState label="Buscando clientes…" />}{clientError && <ErrorState title="No se pudieron buscar las fichas" message={clientError} />}
-                          {clients.map((item) => <BookingChoice key={item.id} label={item.name} detail={item.primaryContact?.value} selected={false} disabled={clientLoading} onSelect={() => {
+                          {clients.map((item) => <BookingChoice key={item.id} label={item.name} detail={item.primaryContact?.value} selected={item.id === draft.clientProfileId} disabled={clientLoading} onSelect={() => {
                             setClientLoading(true); setClientError("");
                             void getClient(item.id).then((profile) => {
                               const phone = profile.contacts.find((contact) => ["telefono", "whatsapp"].includes(contact.type));
                               const email = profile.contacts.find((contact) => contact.type === "email");
-                              setDraft((value) => ({ ...value, contact: { name: item.name, phone: phone?.value ?? "", email: email?.value ?? "" } }));
-                            }, () => setClientError("No pudimos recuperar los contactos. Podés ingresar el contacto sin vincular una cuenta.")).finally(() => setClientLoading(false));
+                              setDraft((value) => ({ ...value, clientProfileId: profile.id, contact: { name: profile.name, phone: phone?.value ?? "", email: email?.value ?? "" } }));
+                            }, () => setClientError("No pudimos recuperar la ficha. Podés ingresar los datos de contacto.")).finally(() => setClientLoading(false));
                           }} />)}</>}
-                        <Field label="Nombre y apellido" value={draft.contact.name} onChange={(event) => setDraft((value) => ({ ...value, contact: { ...value.contact, name: event.target.value } }))} />
+                        {draft.clientProfileId && <Button type="button" variant="ghost" onClick={() => setDraft((value) => ({ ...value, clientProfileId: undefined }))}>Desvincular ficha</Button>}
+                        <Field label="Nombre y apellido" value={draft.contact.name} onChange={(event) => setDraft((value) => ({ ...value, clientProfileId: undefined, contact: { ...value.contact, name: event.target.value } }))} />
                         <Field label="Celular" type="tel" value={draft.contact.phone} onChange={(event) => setDraft((value) => ({ ...value, contact: { ...value.contact, phone: event.target.value } }))} />
                         <details><summary>Más detalles</summary><Field label="Correo electrónico" type="email" value={draft.contact.email} onChange={(event) => setDraft((value) => ({ ...value, contact: { ...value.contact, email: event.target.value } }))} />
                           <Field label="Nota del turno" value={draft.reason} onChange={(event) => setDraft((value) => ({ ...value, reason: event.target.value }))} /></details>
@@ -304,7 +313,7 @@ export function BookingDirect({ onCreated, onClose, initialDate = "", initialPro
     }
     {error && <ErrorState title="Error de reserva" message={error} />}
     <footer className="booking-direct-footer">
-      {editor ? <Button onClick={() => returnToReview()}>Aplicar cambios</Button>
+      {editor ? <Button disabled={editor === "client" && (clientLoading || !draft.contact.name.trim() || !draft.contact.phone.trim())} onClick={() => returnToReview()}>{editor === "client" && !backup.current ? "Revisar turno" : "Aplicar cambios"}</Button>
         : (uncertain ? (
           <div>
             <UnknownState title="Resultado de reserva incierto" message="Consultá el intento antes de reservar nuevamente para evitar duplicados." onCheck={() => void recover()} />

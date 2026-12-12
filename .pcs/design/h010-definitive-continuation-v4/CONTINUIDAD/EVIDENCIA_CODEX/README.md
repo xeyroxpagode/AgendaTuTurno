@@ -1,0 +1,2 @@
+# Capturas históricas abiertas por Codex
+Fuente principal L999; orden de rutas del comando L992. Son capturas del estado intermedio del 10/12, no del candidato final. Owner runtime está cargando; no acredita resumen. No utilizar como aceptación definitiva. Archivos recuperados: Owner-original.png, Owner-runtime-loading-390.png, Barber-agenda-runtime-390.png, Client-tienda-runtime-390.png, Reception-cobro-contextual-runtime-390.png

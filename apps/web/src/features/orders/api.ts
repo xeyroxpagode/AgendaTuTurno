@@ -44,6 +44,19 @@ export type PublicProduct = {
   variants: Array<{ sku: string; name: string; priceMinor: number }>;
 };
 
+export type ClientOrder = Pick<OrderView, "id" | "businessId" | "status" | "revision" | "currency" | "totalRequestedMinor" | "totalConfirmedMinor" | "createdAt" | "updatedAt"> & {
+  lines: Array<Pick<OrderView["lines"][number], "sku" | "name" | "quantity" | "unitPriceMinor" | "confirmedPriceMinor" | "confirmedQuantity">>;
+};
+
+export type GuestOrder = Pick<ClientOrder, "id" | "status" | "revision" | "totalRequestedMinor" | "totalConfirmedMinor"> & {
+  lines: Array<Pick<ClientOrder["lines"][number], "sku" | "name" | "quantity" | "confirmedQuantity">>;
+};
+
+export const orderStatusLabels: Record<OrderStatus, string> = {
+  REQUESTED: "Solicitado", CONFIRMED: "Confirmado", PREPARING: "En preparación", READY: "Listo para retirar",
+  DELIVERED: "Entregado", REJECTED: "Rechazado", CANCELLED: "Cancelado",
+};
+
 type Envelope<T> = { data: T; replayed?: boolean };
 
 const publicBase = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:4100";
@@ -75,34 +88,43 @@ async function withOperation<T>(key: string, call: (operationId: string) => Prom
 
 export const ordersApi = {
   /** Catálogo público: sin stock, ubicación ni costos. */
-  publicCatalog: (businessId: string) =>
+  publicCatalog: (businessId: string, cursor?: string) =>
     publicFetch<Envelope<{ items: PublicProduct[]; nextCursor: string | null }>>(
-      `/v1/public/businesses/${businessId}/products`
+      `/v1/public/businesses/${encodeURIComponent(businessId)}/products${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`
     ),
   publicProduct: (businessId: string, sku: string) =>
     publicFetch<Envelope<PublicProduct>>(`/v1/public/businesses/${businessId}/products/${encodeURIComponent(sku)}`),
 
   /** Solicitud invitada. La credencial se devuelve UNA sola vez. */
-  requestGuest: (input: { businessId: string; lines: Array<{ sku: string; quantity: number }>; contact?: { name: string } }) =>
-    withOperation(`order.guest:${input.businessId}:${input.lines.map((l) => l.sku).join(",")}`, (operationId) =>
-      publicFetch<Envelope<OrderView & { credential?: { token: string } }>>("/v1/public/orders", {
-        method: "POST", operationId, body: JSON.stringify(input)
-      })
-    ),
+  requestGuest: (input: { businessId: string; lines: Array<{ sku: string; quantity: number }>; contact?: { name: string } }, operationId: string) =>
+    publicFetch<Envelope<OrderView & { credential?: { token: string } }>>("/v1/public/orders", {
+      method: "POST", operationId, body: JSON.stringify(input)
+    }),
   requestStaff: (input: { businessId: string; lines: Array<{ sku: string; quantity: number }> }) =>
     withOperation(`order.staff:${input.businessId}:${input.lines.map((l) => l.sku).join(",")}`, (operationId) =>
       api<Envelope<OrderView>>("/v1/orders", { method: "POST", operationId, body: JSON.stringify(input) })
     ),
 
   trackGuest: (businessId: string, orderId: string, credential: string) =>
-    publicFetch<Envelope<{ id: string; status: OrderStatus; revision: number; lines: unknown[] }>>(
-      `/v1/public/orders/${orderId}?businessId=${businessId}`, { credential }
+    publicFetch<Envelope<GuestOrder>>(
+      `/v1/public/orders/${encodeURIComponent(orderId)}?businessId=${encodeURIComponent(businessId)}`, { credential }
     ),
+  listClient: (businessId: string, query: { status?: OrderStatus; cursor?: string } = {}) => {
+    const parameters = new URLSearchParams({ businessId });
+    if (query.status) parameters.set("status", query.status);
+    if (query.cursor) parameters.set("cursor", query.cursor);
+    return api<Envelope<{ items: ClientOrder[]; nextCursor: string | null }>>(`/v1/client/orders?${parameters}`);
+  },
+  cancelClient: (businessId: string, orderId: string, expectedRevision: number, reason: string, operationId: string) =>
+    api<Envelope<ClientOrder>>(`/v1/orders/${encodeURIComponent(orderId)}/cancel?businessId=${encodeURIComponent(businessId)}`, {
+      method: "POST", operationId, body: JSON.stringify({ expectedRevision, reason })
+    }),
 
-  list: (query: { status?: string; limit?: number } = {}) =>
-    api<Envelope<{ items: OrderView[]; nextCursor: string | null }>>(
-      `/v1/orders?status=${query.status ?? "ALL"}&limit=${query.limit ?? 30}`
-    ),
+  list: (query: { status?: string; limit?: number; cursor?: string } = {}, signal?: AbortSignal) => {
+    const params = new URLSearchParams({ status: query.status ?? "ALL", limit: String(query.limit ?? 30) });
+    if (query.cursor) params.set("cursor", query.cursor);
+    return api<Envelope<{ items: OrderView[]; nextCursor: string | null }>>(`/v1/orders?${params}`, { signal });
+  },
   detail: (id: string) => api<Envelope<OrderView>>(`/v1/orders/${id}`),
 
   confirm: (id: string, expectedRevision: number) =>

@@ -2,9 +2,9 @@
 
 Fecha de recuperación: 2026-12-03. Producto: AgendaTuTurno; YoungKingZ es un tenant, no la identidad universal del producto.
 
-Workspace efectivo: `C:\Users\thega\Desktop\YoungKingZ-H09-Implementation`.
+Workspace efectivo desde 2026-12-11: `C:\Users\thega\Desktop\YoungKingZ-Cloud-Free-Deployment`.
 Git root confirmado; remote `https://github.com/xeyroxpagode/YoungKingzBarber.git`.
-Rama inicial: `feature/h09-global-reporting-implementation`; HEAD inicial: `85db6012eb250eab6f73325a80c7ac68d0832361`.
+Rama vigente: `cloud/free-deployment`; HEAD vigente al inicio de H010 V4: `08ffd8c9f098da3edcbec2205be81725964416e2`. El workspace H09 se conserva como referencia histórica.
 
 ## Actividad y actores
 

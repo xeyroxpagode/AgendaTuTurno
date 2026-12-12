@@ -43,3 +43,8 @@
 .reception-more details{margin-top:24px;font-size:13px;color:var(--muted)}
 .reception-more summary{min-height:44px;align-content:center;cursor:pointer}
 @media(min-width:1024px){.reception-more h1{font-size:32px}.reception-more nav a{min-height:82px}}
+.barber-more { max-width: 800px; }
+.barber-more .staff-more-groups a { min-height: 64px; }
+.barber-more .staff-more-groups a > span { display: grid; gap: 4px; }
+.barber-more small { color: var(--muted); }
+.barber-more summary { min-height: 44px; align-content: center; cursor: pointer; }

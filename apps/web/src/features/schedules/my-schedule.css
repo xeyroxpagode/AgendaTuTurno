@@ -1,0 +1,4 @@
+.my-schedule-day{display:grid;grid-template-columns:minmax(76px,1fr) minmax(0,3fr)}
+.my-schedule-day>strong{color:var(--accent-text);font-size:13px}
+.my-schedule-day>ul{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0;padding:0;list-style:none;font-variant-numeric:tabular-nums}
+.my-schedule .personal-workspace-link{margin-top:14px}

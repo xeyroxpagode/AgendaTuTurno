@@ -112,6 +112,10 @@ test.describe.serial("G01 browser journeys", () => {
     await page.getByRole("button", { name: "Iniciar preparación" }).click();
     await expect(page.getByText("Operación registrada.")).toBeVisible({ timeout: 15000 });
     await page.getByRole("button", { name: "Marcar listo para retiro" }).click();
+    const preparation = page.getByRole("dialog", { name: "Verificar preparación" });
+    await expect(preparation.getByRole("button", { name: "Confirmar preparación" })).toBeDisabled();
+    for (const line of await preparation.getByRole("checkbox").all()) await line.check();
+    await preparation.getByRole("button", { name: "Confirmar preparación" }).click();
     await expect(page.getByText("Operación registrada.")).toBeVisible({ timeout: 15000 });
 
     const current = await g01Scalar<{ id: string }>(
@@ -122,11 +126,14 @@ test.describe.serial("G01 browser journeys", () => {
     expect(await g01Count("select status='READY' n from orders.product_orders where business_id=$1 and id=$2", [reception.businessId, orderId])).toBe(1);
     expect(await g01Count("select count(*)::int n from inventory.movements where source_reference=$1", [`order:${orderId}`])).toBe(0);
 
-    let dialogIndex = 0;
-    page.on("dialog", async (dialog) => {
-      await dialog.accept(dialogIndex++ === 0 ? "Retiro QA G01" : cashSessionId);
-    });
     await page.getByRole("button", { name: "Registrar retiro" }).click();
+    const pickup = page.getByRole("dialog", { name: "Registrar retiro" });
+    await pickup.getByLabel("Nombre de quien retira").fill("Retiro QA G01");
+    await pickup.getByLabel("Cómo verificaste el retiro").selectOption("STAFF_VERIFIED");
+    await pickup.getByLabel("Caja abierta").selectOption(cashSessionId);
+    await expect(pickup.getByRole("button", {name:"Confirmar retiro"})).toBeDisabled();
+    await pickup.getByRole("checkbox", {name:/Recibí/}).check();
+    await pickup.getByRole("button", {name:"Confirmar retiro"}).click();
     await expect(page.getByText("Operación registrada.")).toBeVisible({ timeout: 25000 });
     await expect(page.locator(".ord-detail .ord-badge").filter({ hasText: "Entregado" })).toBeVisible();
     await page.reload();
