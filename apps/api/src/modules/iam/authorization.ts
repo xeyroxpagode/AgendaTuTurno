@@ -115,7 +115,7 @@ export class AuthorizationService {
     const identity = await resolveMembership(request, memberships, providerSessionId);
 
     if (identity.account_status !== "ACTIVE" || identity.access_status !== "ACTIVE" || identity.employment_status !== "ACTIVE") throw new DomainError("ACCESS_RESTRICTED", "Staff access is not active", 403);
-    const assignments = await rows<RoleRow>(sql`select id, role::text role from iam.role_assignments where business_id = ${identity.business_id} and staff_member_id = ${identity.staff_member_id} and revoked_at is null and effective_at is not null order by created_at`);
+    let assignments = await rows<RoleRow>(sql`select id, role::text role from iam.role_assignments where business_id = ${identity.business_id} and staff_member_id = ${identity.staff_member_id} and revoked_at is null and effective_at is not null order by created_at,id`);
     if (!assignments.length) throw new DomainError("FORBIDDEN", "No active responsibility is assigned", 403);
     if (!providerSessionId) throw new DomainError("UNAUTHENTICATED", "The provider session identifier is missing", 401);
     const session = await database.client.begin(async (tx) => {
@@ -143,12 +143,22 @@ export class AuthorizationService {
         select id,active_role_assignment_id,context_revision from iam.access_sessions
         where account_id=${identity.account_id} and business_id=${identity.business_id}
           and auth_session_id=${providerSessionId} and revoked_at is null
-        order by created_at desc limit 1` as unknown as { id: string; active_role_assignment_id: string | null; context_revision: number }[];
+        order by created_at desc limit 1 for update` as unknown as { id: string; active_role_assignment_id: string | null; context_revision: number }[];
       if (existing[0]) {
+        if (!assignments.some(item => item.id === existing[0]!.active_role_assignment_id)) {
+          assignments = await tx<RoleRow[]>`select id,role::text role from iam.role_assignments
+            where business_id=${identity.business_id} and staff_member_id=${identity.staff_member_id}
+              and revoked_at is null and effective_at is not null order by created_at,id`;
+          if (!assignments.length) throw new DomainError("FORBIDDEN", "No active responsibility is assigned", 403);
+        }
+        const active = assignments.find(item => item.id === existing[0]!.active_role_assignment_id) ?? assignments[0]!;
         const [refreshed] = await tx`
-          update iam.access_sessions set expires_at=greatest(expires_at,to_timestamp(${claims.exp ?? Math.floor(Date.now()/1000)+3600})),last_seen_at=now()
-          where id=${existing[0].id} returning id,active_role_assignment_id,context_revision` as unknown as { id: string; active_role_assignment_id: string | null; context_revision: number }[];
-        return refreshed!;
+          update iam.access_sessions set expires_at=greatest(expires_at,to_timestamp(${claims.exp ?? Math.floor(Date.now()/1000)+3600})),last_seen_at=now(),
+            context_revision=context_revision+case when active_role_assignment_id is distinct from ${active.id}::uuid then 1 else 0 end,
+            active_role_assignment_id=${active.id}
+          where id=${existing[0].id} and revoked_at is null returning id,active_role_assignment_id,context_revision` as unknown as { id: string; active_role_assignment_id: string | null; context_revision: number }[];
+        if (!refreshed) throw new DomainError("SESSION_REVOKED", "Operational session has been revoked", 401);
+        return refreshed;
       }
       const revoked = await tx`select id from iam.access_sessions where account_id=${identity.account_id} and business_id=${identity.business_id} and auth_session_id=${providerSessionId} and revoked_at is not null limit 1`;
       if (revoked.length) throw new DomainError("SESSION_REVOKED", "Operational session has been revoked", 401);
@@ -180,7 +190,6 @@ export class AuthorizationService {
       else if (previous.staffMemberId === scope.staffMemberId) continue;
       else grantScopes.set(grant.capability, { staffMemberId: "__CONFLICT__" }); // denegar ambigüedad
     }
-    await databaseTouch(session.id);
     return {
       accountId: identity.account_id, personId: identity.person_id, businessId: identity.business_id,
       staffMemberId: identity.staff_member_id, accessSessionId: session.id, roleAssignmentId: selected.id,
@@ -205,7 +214,5 @@ export class AuthorizationService {
     }
   }
 }
-
-async function databaseTouch(id: string) { await rows(sql`update iam.access_sessions set last_seen_at = now() where id = ${id} and revoked_at is null returning id`); }
 
 export const authorizationService = new AuthorizationService();

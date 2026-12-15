@@ -154,7 +154,7 @@ export function TeamWorkspace({ embedded = false }: { embedded?: boolean }) {
     </section>
     {showFilters && <StaffFilterSheet filter={filter} role={roleFilter} sort={sort} onDismiss={() => setShowFilters(false)}
       onApply={(next, role, order) => { setFilter(next); setRoleFilter(role); setSort(order); setShowFilters(false); }} />}
-    {showCreate && <CreateMember canAssignRoles={capabilities.includes("iam.roles.assign")} onClose={()=>setShowCreate(false)} onCreated={async()=>{setShowCreate(false);await load();}} />}
+    {showCreate && <CreateMember canAssignRoles={capabilities.includes("iam.roles.assign")} canInvite={capabilities.includes("iam.invitations.issue")} onClose={()=>setShowCreate(false)} onCreated={async()=>{setShowCreate(false);await load();}} />}
   </div>;
 }
 
@@ -190,8 +190,8 @@ function StaffFilterSheet({ filter, role, sort, onDismiss, onApply }: {
   </ModalSurface>;
 }
 
-function CreateMember({canAssignRoles,onClose,onCreated}:{canAssignRoles:boolean;onClose:()=>void;onCreated:()=>void}){
-  const [form,setForm]=useState({firstName:"",lastName:"",email:"",phone:"",inviteNow:true,roles:[] as RoleCode[]});const [step,setStep]=useState<"EDIT"|"REVIEW"|"RESULT">("EDIT");const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [result,setResult]=useState("");
+function CreateMember({canAssignRoles,canInvite,onClose,onCreated}:{canAssignRoles:boolean;canInvite:boolean;onClose:()=>void;onCreated:()=>void}){
+  const [form,setForm]=useState({firstName:"",lastName:"",email:"",phone:"",inviteNow:canInvite,roles:[] as RoleCode[]});const [step,setStep]=useState<"EDIT"|"REVIEW"|"RESULT">("EDIT");const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [result,setResult]=useState("");
   const titleRef = useRef<HTMLHeadingElement>(null);
   const attempt = useRef<{ body: string; operationId: string } | null>(null);
   useEffect(() => { titleRef.current?.focus(); }, [step]);
@@ -201,7 +201,7 @@ function CreateMember({canAssignRoles,onClose,onCreated}:{canAssignRoles:boolean
     if (busy) return;
     setBusy(true);
     setError("");
-    const body=JSON.stringify({...form,email:form.email||undefined,phone:form.phone||undefined,lastName:form.lastName||undefined,roles:canAssignRoles?form.roles:[]});
+    const body=JSON.stringify({...form,inviteNow:canInvite && form.inviteNow,email:form.email||undefined,phone:form.phone||undefined,lastName:form.lastName||undefined,roles:canAssignRoles?form.roles:[]});
     if (attempt.current?.body !== body) attempt.current = { body, operationId: crypto.randomUUID() };
     try {
       const { data } = await api<{data:{id:string;invitationId?:string}}>("/v1/staff",{method:"POST",operationId:attempt.current.operationId,body});
@@ -230,7 +230,7 @@ function CreateMember({canAssignRoles,onClose,onCreated}:{canAssignRoles:boolean
     {error&&<ErrorState title="Error de incorporación" message={error} />}
     {step==="EDIT"&&<form className="stack" onSubmit={review}>
       <div className="form-grid"><Field label="Nombre" autoComplete="given-name" required value={form.firstName} onChange={event=>setForm({...form,firstName:event.target.value})}/><Field label="Apellido" autoComplete="family-name" value={form.lastName} onChange={event=>setForm({...form,lastName:event.target.value})}/><Field label="Correo" type="email" autoComplete="email" required={form.inviteNow} value={form.email} onChange={event=>setForm({...form,email:event.target.value})}/><Field label="Teléfono" type="tel" autoComplete="tel" value={form.phone} onChange={event=>setForm({...form,phone:event.target.value})}/></div>
-      <label className="check-row"><input type="checkbox" checked={form.inviteNow} onChange={event=>setForm({...form,inviteNow:event.target.checked})}/> Enviar invitación ahora</label>
+      {canInvite && <label className="check-row"><input type="checkbox" checked={form.inviteNow} onChange={event=>setForm({...form,inviteNow:event.target.checked})}/> Enviar invitación ahora</label>}
       {canAssignRoles&&<div><span className="field-caption">Responsabilidades propuestas</span><div className="role-grid">{roles.map(role=><button type="button" className={`role-toggle ${form.roles.includes(role)?"active":""}`} aria-pressed={form.roles.includes(role)} key={role} onClick={()=>toggle(role)}>{roleName(role)}</button>)}</div></div>}
       <div className="modal-actions"><Button type="button" variant="ghost" onClick={onClose}>Cancelar</Button><Button type="submit">Revisar</Button></div>
     </form>}

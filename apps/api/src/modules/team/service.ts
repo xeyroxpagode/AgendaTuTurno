@@ -1,6 +1,7 @@
 import { createStaffSchema, delegableCapabilities, DomainError, grantSchema, isGrantCompatibleWithRole, lifecycleSchema, roles, updateRolesSchema, updateStaffSchema, type RoleCode } from "@youngkingz/contracts";
 import type { Actor } from "../iam/authorization.js";
-import { audit, executeOperation } from "../system/operations.js";
+import { assertActorStillAuthorized } from "../iam/staff-authority.js";
+import { audit, executeOperation, type Tx } from "../system/operations.js";
 import { createOpaqueToken } from "../../lib/crypto.js";
 import { database, runtime, supabaseAdmin } from "../../lib/runtime.js";
 import { rows, sql } from "../../lib/sql.js";
@@ -39,7 +40,13 @@ export async function getStaff(actor: Actor, id: string) {
 
 export async function createStaff(actor: Actor, raw: unknown, id: string) {
   const input = createStaffSchema.parse(raw);
-  const result = await executeOperation({ operationId:id, command:"staff.create", actor, payload:input }, async (tx) => {
+  const authorize = async (tx: Tx) => {
+    await assertActorStillAuthorized(tx, actor, "iam.staff.create");
+    if (input.roles.length) await assertActorStillAuthorized(tx, actor, "iam.roles.assign");
+    if (input.inviteNow) await assertActorStillAuthorized(tx, actor, "iam.invitations.issue");
+  };
+  const result = await executeOperation({ operationId:id, command:"staff.create", actor, payload:input, authorizeReplay: authorize }, async (tx) => {
+    await authorize(tx);
     const [person] = await tx`insert into iam.persons(first_name,last_name,phone) values (${input.firstName},${input.lastName ?? null},${input.phone ?? null}) returning id`;
     const [staff] = await tx`insert into team.staff_members(business_id,person_id) values (${actor.businessId},${person!.id}) returning id,revision`;
     await tx`insert into team.staff_relationship_periods(business_id,staff_member_id) values (${actor.businessId},${staff!.id})`;
@@ -61,36 +68,45 @@ export async function createStaff(actor: Actor, raw: unknown, id: string) {
   return result;
 }
 
-export async function updateStaff(actor: Actor, staffId: string, raw: unknown, operation: string) {
+export async function updateStaff(actor: Actor, staffId: string, raw: unknown, operation: string, capability: "iam.staff.update" | "iam.self.update" = "iam.staff.update") {
   const input = updateStaffSchema.parse(raw);
-  return executeOperation({operationId:operation,command:"staff.update",actor,payload:{staffId,...input}},async(tx)=>{
+  if (capability === "iam.self.update" && staffId !== actor.staffMemberId) throw new DomainError("FORBIDDEN", "Self update is limited to your own profile", 403);
+  const authorize = (tx: Tx) => assertActorStillAuthorized(tx, actor, capability, { staffMemberId: staffId });
+  return executeOperation({operationId:operation,command:"staff.update",actor,payload:{staffId,...input},authorizeReplay:authorize},async(tx)=>{
     const [staff]=await tx`select id,person_id,revision from team.staff_members where id=${staffId} and business_id=${actor.businessId} for update`;
     if(!staff) throw new DomainError("NOT_FOUND","Staff member not found",404);
+    await authorize(tx);
     if(Number(staff.revision)!==input.revision) throw new DomainError("STALE_REVISION","Staff revision is stale",409);
     await tx`update iam.persons set first_name=coalesce(${input.firstName ?? null},first_name),last_name=case when ${input.lastName === undefined} then last_name else ${input.lastName ?? null} end,phone=case when ${input.phone === undefined} then phone else ${input.phone ?? null} end,updated_at=now() where id=${staff.person_id}`;
     const [member]=await tx`update team.staff_members set revision=revision+1,updated_at=now() where id=${staffId} returning id,revision`;
-    await audit(tx,{actor,operationId:operation,action:"staff.updated",capability:"iam.staff.update",resourceType:"STAFF_MEMBER",resourceId:staffId,changes:{fields:Object.keys(input).filter(k=>k!=="revision")}});
+    await audit(tx,{actor,operationId:operation,action:"staff.updated",capability,resourceType:"STAFF_MEMBER",resourceId:staffId,changes:{fields:Object.keys(input).filter(k=>k!=="revision")}});
     return member!;
   });
 }
 
-async function lockAndProtectOwner(tx: any, actor: Actor, staffId: string, removingOwner: boolean) {
+async function lockAndProtectOwner(tx: Tx, actor: Actor, staffId: string, removingOwner: boolean) {
   await tx`select pg_advisory_xact_lock(hashtext(${actor.businessId}))`;
   if (!removingOwner) return;
   const target = await tx`select 1 from iam.role_assignments where business_id=${actor.businessId} and staff_member_id=${staffId} and role='OWNER' and revoked_at is null and effective_at is not null`;
   if (target.length) {
-    const [{count}] = await tx`select iam.valid_owner_count(${actor.businessId}) count`;
-    if (Number(count) <= 1) throw new DomainError("LAST_OWNER_PROTECTED","The last valid Owner cannot be removed",409);
+    const [status] = await tx`select iam.valid_owner_count(${actor.businessId}) count`;
+    if (Number(status!.count) <= 1) throw new DomainError("LAST_OWNER_PROTECTED","The last valid Owner cannot be removed",409);
   }
 }
 
 export async function replaceRoles(actor: Actor, staffId: string, raw: unknown, operation: string) {
   const input=updateRolesSchema.parse(raw); const requested=new Set<RoleCode>(input.roles);
-  return executeOperation({operationId:operation,command:"roles.replace",actor,payload:{staffId,...input}},async(tx)=>{
-    const current=await tx`select id,role::text role from iam.role_assignments where business_id=${actor.businessId} and staff_member_id=${staffId} and revoked_at is null`;
-    const addingOwner=requested.has("OWNER")&&!current.some((r:any)=>r.role==="OWNER");if(addingOwner&&input.sensitiveConfirmation!=="ASSIGN OWNER")throw new DomainError("VALIDATION_ERROR","Sensitive confirmation is required",400);const removingOwner=current.some((r:any)=>r.role==="OWNER"&&!requested.has("OWNER")); await lockAndProtectOwner(tx,actor,staffId,removingOwner);
+  const authorize = (tx: Tx) => assertActorStillAuthorized(tx, actor, "iam.roles.assign", { staffMemberId: staffId });
+  return executeOperation({operationId:operation,command:"roles.replace",actor,payload:{staffId,...input},authorizeReplay:authorize},async(tx)=>{
+    await lockAndProtectOwner(tx, actor, staffId, !requested.has("OWNER"));
     const staff=await tx`select revision from team.staff_members where id=${staffId} and business_id=${actor.businessId} for update`;
-    if(!staff.length) throw new DomainError("NOT_FOUND","Staff member not found",404); if(Number(staff[0]!.revision)!==input.revision) throw new DomainError("STALE_REVISION","Staff revision is stale",409);
+    if(!staff.length) throw new DomainError("NOT_FOUND","Staff member not found",404);
+    await authorize(tx);
+    if(Number(staff[0]!.revision)!==input.revision) throw new DomainError("STALE_REVISION","Staff revision is stale",409);
+    const current=await tx`select id,role::text role from iam.role_assignments where business_id=${actor.businessId} and staff_member_id=${staffId} and revoked_at is null`;
+    if (requested.has("OWNER") && !current.some(row => row.role === "OWNER") && input.sensitiveConfirmation !== "ASSIGN OWNER") {
+      throw new DomainError("VALIDATION_ERROR", "Sensitive confirmation is required", 400);
+    }
     for(const assignment of current) if(!requested.has(assignment.role as RoleCode)) { await tx`update iam.role_assignments set revoked_at=now(),revoked_by_account_id=${actor.accountId},revision=revision+1 where id=${assignment.id}`; await tx`update iam.capability_grants set revoked_at=now(),revoked_by_account_id=${actor.accountId} where role_assignment_id=${assignment.id} and revoked_at is null`; }
     for(const role of roles) if(requested.has(role)&&!current.some((r:any)=>r.role===role)) await tx`insert into iam.role_assignments(business_id,staff_member_id,role,effective_at,assigned_by_account_id) values (${actor.businessId},${staffId},${role},now(),${actor.accountId})`;
     const [updated]=await tx`update team.staff_members set revision=revision+1,updated_at=now() where id=${staffId} returning revision`;
@@ -103,19 +119,47 @@ export async function roleHistory(actor:Actor,staffId:string){return rows(sql`se
 export async function activeRoles(actor:Actor,staffId:string){return rows(sql`select id,role::text role,effective_at "effectiveAt" from iam.role_assignments where business_id=${actor.businessId} and staff_member_id=${staffId} and revoked_at is null order by created_at`);}
 export async function grants(actor:Actor,staffId:string,history=false){return rows(sql`select id,role_assignment_id "roleAssignmentId",capability,scope,valid_from "validFrom",expires_at "expiresAt",revoked_at "revokedAt" from iam.capability_grants where business_id=${actor.businessId} and staff_member_id=${staffId} ${history?sql``:sql`and revoked_at is null`} order by created_at desc`);}
 
-export async function issueGrant(actor:Actor,staffId:string,raw:unknown,operation:string){const input=grantSchema.parse(raw);if(!delegableCapabilities.includes(input.capability))throw new DomainError("FORBIDDEN","Capability is not delegable",403);return executeOperation({operationId:operation,command:"grant.issue",actor,payload:{staffId,...input}},async tx=>{const role=await tx`select role::text role from iam.role_assignments where id=${input.roleAssignmentId} and business_id=${actor.businessId} and staff_member_id=${staffId} and revoked_at is null`;if(!role.length)throw new DomainError("CONFLICT","Grant must target an active role assignment",409);if(role[0]!.role!=='RECEPTIONIST')throw new DomainError("CONFLICT","Grant must target an active Receptionist assignment",409);
+export async function issueGrant(actor: Actor, staffId: string, raw: unknown, operation: string) {
+  const input = grantSchema.parse(raw);
+  if (!delegableCapabilities.includes(input.capability)) throw new DomainError("FORBIDDEN", "Capability is not delegable", 403);
+  const authorize = (tx: Tx) => assertActorStillAuthorized(tx, actor, "iam.grants.issue", { staffMemberId: staffId });
+  return executeOperation({ operationId: operation, command: "grant.issue", actor, payload: { staffId, ...input }, authorizeReplay: authorize }, async tx => {
+    const [role] = await tx`select role::text role from iam.role_assignments
+      where id=${input.roleAssignmentId} and business_id=${actor.businessId} and staff_member_id=${staffId} and revoked_at is null for share`;
+    await authorize(tx);
+    if (!role || role.role !== "RECEPTIONIST") throw new DomainError("CONFLICT", "Grant must target an active Receptionist assignment", 409);
 // H03.U06 · WP-05 · compatibilidad rol <-> capability: un grant nunca otorga
 // a un rol una capability fuera de su alcance aprobado (deny-by-default).
-if(!isGrantCompatibleWithRole(role[0]!.role as RoleCode,input.capability))throw new DomainError("FORBIDDEN","Capability is not compatible with the target role",403);
+if(!isGrantCompatibleWithRole(role.role as RoleCode,input.capability))throw new DomainError("FORBIDDEN","Capability is not compatible with the target role",403);
 // H08 · CL-13 · el scope se persiste y se evalúa después en AUTORIDAD, no en UI.
 // Un scope con staffMemberId de otro Business se rechaza aquí (FK compuesta).
 if(input.scope?.staffMemberId){const target=await tx`select id from team.staff_members where id=${input.scope.staffMemberId} and business_id=${actor.businessId}`;if(!target.length)throw new DomainError("NOT_FOUND","Scoped staff member not found in this business",404);}
 const scope=JSON.stringify(input.scope ?? {type:"BUSINESS"});
 const [grant]=await tx`insert into iam.capability_grants(business_id,staff_member_id,role_assignment_id,capability,granted_by_account_id,expires_at,scope) values (${actor.businessId},${staffId},${input.roleAssignmentId},${input.capability},${actor.accountId},${input.expiresAt??null},${scope}::jsonb) returning id`;await audit(tx,{actor,operationId:operation,action:"grant.issued",capability:"iam.grants.issue",resourceType:"CAPABILITY_GRANT",resourceId:grant!.id,changes:{capability:input.capability,scope}});return grant!;});}
-export async function revokeGrant(actor:Actor,grantId:string,operation:string){return executeOperation({operationId:operation,command:"grant.revoke",actor,payload:{grantId}},async tx=>{const [grant]=await tx`update iam.capability_grants set revoked_at=now(),revoked_by_account_id=${actor.accountId} where id=${grantId} and business_id=${actor.businessId} and revoked_at is null returning id`;if(!grant)throw new DomainError("NOT_FOUND","Active grant not found",404);await audit(tx,{actor,operationId:operation,action:"grant.revoked",capability:"iam.grants.revoke",resourceType:"CAPABILITY_GRANT",resourceId:grantId});return grant;});}
+export async function revokeGrant(actor: Actor, grantId: string, operation: string) {
+  const authorize = (tx: Tx) => assertActorStillAuthorized(tx, actor, "iam.grants.revoke");
+  return executeOperation({ operationId: operation, command: "grant.revoke", actor, payload: { grantId }, authorizeReplay: authorize }, async tx => {
+    const [grant] = await tx`select id from iam.capability_grants where id=${grantId} and business_id=${actor.businessId} and revoked_at is null for update`;
+    await authorize(tx);
+    if (!grant) throw new DomainError("NOT_FOUND", "Active grant not found", 404);
+    await tx`update iam.capability_grants set revoked_at=now(),revoked_by_account_id=${actor.accountId} where id=${grant.id} and business_id=${actor.businessId}`;
+    await audit(tx, { actor, operationId: operation, action: "grant.revoked", capability: "iam.grants.revoke", resourceType: "CAPABILITY_GRANT", resourceId: grantId });
+    return grant;
+  });
+}
 
 type LifecycleAction="suspend"|"reactivate"|"revoke"|"offboard"|"reonboard";
-export async function lifecycle(actor:Actor,staffId:string,action:LifecycleAction,raw:unknown,operation:string){const input=lifecycleSchema.parse(raw);return executeOperation({operationId:operation,command:`access.${action}`,actor,payload:{staffId,...input}},async tx=>{if(staffId===actor.staffMemberId)throw new DomainError("FORBIDDEN","Self-directed administrative lifecycle changes are not allowed",403);await lockAvailabilityGuard(tx,actor.businessId);await lockAndProtectOwner(tx,actor,staffId,action!=="reactivate"&&action!=="reonboard");const staff=await tx`select * from team.staff_members where id=${staffId} and business_id=${actor.businessId} for update`;if(!staff.length)throw new DomainError("NOT_FOUND","Staff member not found",404);if(Number(staff[0]!.revision)!==input.revision)throw new DomainError("STALE_REVISION","Staff revision is stale",409);
+export async function lifecycle(actor: Actor, staffId: string, action: LifecycleAction, raw: unknown, operation: string) {
+  const input = lifecycleSchema.parse(raw);
+  const authorize = (tx: Tx) => assertActorStillAuthorized(tx, actor, `iam.access.${action}`, { staffMemberId: staffId });
+  return executeOperation({ operationId: operation, command: `access.${action}`, actor, payload: { staffId, ...input }, authorizeReplay: authorize }, async tx => {
+    if (staffId === actor.staffMemberId) throw new DomainError("FORBIDDEN", "Self-directed administrative lifecycle changes are not allowed", 403);
+    await lockAvailabilityGuard(tx, actor.businessId);
+    await lockAndProtectOwner(tx, actor, staffId, action !== "reactivate" && action !== "reonboard");
+    const staff = await tx`select * from team.staff_members where id=${staffId} and business_id=${actor.businessId} for update`;
+    await authorize(tx);
+    if (!staff.length) throw new DomainError("NOT_FOUND", "Staff member not found", 404);
+    if (Number(staff[0]!.revision) !== input.revision) throw new DomainError("STALE_REVISION", "Staff revision is stale", 409);
     const futureAllocations=await tx`select id from availability.resource_allocations where business_id=${actor.businessId} and staff_member_id=${staffId} and status='ACTIVE' and occupied_end_at>now() order by occupied_start_at`;
     if(action==="offboard"&&futureAllocations.length)throw new DomainError("AVAILABILITY_IMPACT_CONFLICT","Offboarding would affect future commitments",409,{allocationIds:futureAllocations.map(item=>item.id)});
     if((action==="suspend"||action==="revoke")&&futureAllocations.length){for(const allocation of futureAllocations)await tx`insert into availability.commitment_conflicts(business_id,allocation_id,reason_code,source_operation_id) values (${actor.businessId},${allocation.id},${action==="suspend"?"STAFF_SECURITY_SUSPENSION":"STAFF_ACCESS_REVOKED"},${operation}) on conflict do nothing`;}

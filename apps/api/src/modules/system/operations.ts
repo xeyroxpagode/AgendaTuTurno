@@ -3,6 +3,7 @@ import { DomainError, grantableCapabilitiesByRole, roleCapabilities, type Capabi
 import { stableHash } from "../../lib/crypto.js";
 import { database } from "../../lib/runtime.js";
 import type { TransactionSql } from "postgres";
+import { assertActorStillAuthorized } from "../iam/staff-authority.js";
 
 export type Tx = TransactionSql<Record<string, never>>;
 
@@ -13,6 +14,10 @@ export type OperationPrincipal =
   | { kind: "GUEST_RESERVATION"; businessId: string; reservationId: string; credentialId: string };
 
 type PrincipalIdentity = { businessId: string; accountId: string | null; principalKind: string; principalRef: string | null };
+type OperationInput = {
+  operationId: string; command: string; payload: unknown;
+  authorizeReplay?: (tx: Tx) => Promise<void>;
+};
 
 function principalIdentity(principal: OperationPrincipal): PrincipalIdentity {
   switch (principal.kind) {
@@ -33,7 +38,7 @@ function principalIdentity(principal: OperationPrincipal): PrincipalIdentity {
  * Para invitados el resultado persistido debe estar sanitizado (el token viaja cifrado
  * en booking.guest_delivery_envelopes, nunca en operation_attempts.response_body).
  */
-export async function executePrincipalOperation<T>(input: { operationId: string; command: string; principal: OperationPrincipal; payload: unknown }, handler: (tx: Tx) => Promise<T>): Promise<{ data: T; replayed: boolean }> {
+export async function executePrincipalOperation<T>(input: OperationInput & { principal: OperationPrincipal }, handler: (tx: Tx) => Promise<T>): Promise<{ data: T; replayed: boolean }> {
   const requestHash = stableHash({ command: input.command, payload: input.payload });
   const identity = principalIdentity(input.principal);
   const result = await database.client.begin(async (tx) => {
@@ -48,7 +53,10 @@ export async function executePrincipalOperation<T>(input: { operationId: string;
         : row.principal_kind === identity.principalKind && row.principal_ref === identity.principalRef;
       if (!samePrincipal) throw new DomainError("IDEMPOTENCY_CONFLICT", "operation_id already used by another actor or business", 409);
       if (row.request_hash !== requestHash) throw new DomainError("IDEMPOTENCY_CONFLICT", "operation_id was already used with different content", 409);
-      if (row.status === "SUCCEEDED") return { ok: true as const, data: row.response_body as T, replayed: true };
+      if (row.status === "SUCCEEDED") {
+        await input.authorizeReplay?.(tx);
+        return { ok: true as const, data: row.response_body as T, replayed: true };
+      }
       throw new DomainError("CONFLICT", "The operation is already being reconciled", 409);
     }
     await tx`insert into system.operation_attempts(operation_id,business_id,actor_account_id,command_name,request_hash,principal_kind,principal_ref) values (${input.operationId},${identity.businessId},${identity.accountId},${input.command},${requestHash},${identity.principalKind},${identity.principalRef})`;
@@ -68,8 +76,9 @@ export async function executePrincipalOperation<T>(input: { operationId: string;
   return { data: result.data, replayed: result.replayed };
 }
 
-export async function executeOperation<T>(input: { operationId: string; command: string; actor: Actor; payload: unknown }, handler: (tx: Tx) => Promise<T>): Promise<{ data: T; replayed: boolean }> {
-  return executePrincipalOperation<T>({ operationId: input.operationId, command: input.command, principal: { kind: "STAFF", businessId: input.actor.businessId, accountId: input.actor.accountId }, payload: input.payload }, handler);
+export async function executeOperation<T>({ actor, ...input }: OperationInput & { actor: Actor }, handler: (tx: Tx) => Promise<T>): Promise<{ data: T; replayed: boolean }> {
+  const authorizeReplay = input.authorizeReplay ?? ((tx: Tx) => assertActorStillAuthorized(tx, actor));
+  return executePrincipalOperation<T>({ ...input, authorizeReplay, principal: { kind: "STAFF", businessId: actor.businessId, accountId: actor.accountId } }, handler);
 }
 
 /* ─────────────────────────────────────────────────────────────────────────
@@ -103,12 +112,12 @@ export type DurableAttemptState = "PREPARED" | "SUCCEEDED" | "FAILED" | "UNKNOWN
  * · misma `operation_id` + distinto contenido → `IDEMPOTENCY_CONFLICT`;
  * · el intento queda durable: un crash posterior lo deja en `STARTED`.
  */
-export async function prepareDurableOperation(input: { operationId: string; command: string; actor: Actor; payload: unknown; attemptStatus?: "STARTED" | "UNKNOWN" }): Promise<{ prepared: true; replayed: boolean }> {
+export async function prepareDurableOperation(input: { operationId: string; command: string; actor: Actor; payload: unknown; attemptStatus?: "STARTED" | "UNKNOWN"; authorize?: (tx: Tx) => Promise<void> }): Promise<{ prepared: true; replayed: boolean; completed?: { data: unknown } }> {
   const requestHash = stableHash({ command: input.command, payload: input.payload });
   const identity = principalIdentity({ kind: "STAFF", businessId: input.actor.businessId, accountId: input.actor.accountId });
   const outcome = await database.client.begin(async (tx) => {
     await tx`select pg_advisory_xact_lock(hashtextextended(${input.operationId}, 104))`;
-    const existing = await tx`select request_hash, status::text status, business_id, actor_account_id, principal_kind, principal_ref from system.operation_attempts where operation_id = ${input.operationId} for update`;
+    const existing = await tx`select request_hash, status::text status, response_body, business_id, actor_account_id, principal_kind, principal_ref from system.operation_attempts where operation_id = ${input.operationId} for update`;
     if (existing.length) {
       const row = existing[0]!;
       if (row.business_id !== identity.businessId) throw new DomainError("IDEMPOTENCY_CONFLICT", "operation_id already used by another actor or business", 409);
@@ -116,13 +125,15 @@ export async function prepareDurableOperation(input: { operationId: string; comm
         throw new DomainError("IDEMPOTENCY_CONFLICT", "operation_id already used by another actor or business", 409);
       }
       if (row.request_hash !== requestHash) throw new DomainError("IDEMPOTENCY_CONFLICT", "operation_id was already used with different content", 409);
-      return { replayed: true as const };
+      await input.authorize?.(tx);
+      return { replayed: true as const, completed: row.status === "SUCCEEDED" ? { data: row.response_body } : undefined };
     }
+    await input.authorize?.(tx);
     await tx`insert into system.operation_attempts(operation_id,business_id,actor_account_id,command_name,request_hash,principal_kind,principal_ref,status)
       values (${input.operationId},${identity.businessId},${identity.accountId},${input.command},${requestHash},${identity.principalKind},${identity.principalRef},${input.attemptStatus ?? "STARTED"})`;
     return { replayed: false as const };
   });
-  return { prepared: true, replayed: outcome.replayed };
+  return { prepared: true, ...outcome };
 }
 
 /**
@@ -134,7 +145,7 @@ export async function prepareDurableOperation(input: { operationId: string; comm
  *   resultado; si el handler falla, el intento queda `FAILED` con su código
  *   de error (fallo PROBADO, nunca por timeout).
  */
-export async function settleDurableOperation<T>(input: { operationId: string; command: string; actor: Actor; payload: unknown; handler: (tx: Tx) => Promise<T>; failedStatus?: "FAILED" | "UNKNOWN" }): Promise<{ data: T; replayed: boolean }> {
+export async function settleDurableOperation<T>(input: { operationId: string; command: string; actor: Actor; payload: unknown; handler: (tx: Tx) => Promise<T>; authorizeReplay?: (tx: Tx) => Promise<void>; failedStatus?: "FAILED" | "UNKNOWN" }): Promise<{ data: T; replayed: boolean }> {
   const requestHash = stableHash({ command: input.command, payload: input.payload });
   const identity = principalIdentity({ kind: "STAFF", businessId: input.actor.businessId, accountId: input.actor.accountId });
   const result = await database.client.begin(async (tx) => {
@@ -147,6 +158,7 @@ export async function settleDurableOperation<T>(input: { operationId: string; co
       throw new DomainError("IDEMPOTENCY_CONFLICT", "operation_id already used by another actor or business", 409);
     }
     if (row.request_hash !== requestHash) throw new DomainError("IDEMPOTENCY_CONFLICT", "operation_id was already used with different content", 409);
+    if (row.status === "SUCCEEDED" || row.status === "FAILED") await input.authorizeReplay?.(tx);
     if (row.status === "SUCCEEDED") return { ok: true as const, data: row.response_body as T, replayed: true as const };
     if (row.status === "FAILED") {
       const body = (row.response_body ?? {}) as { error?: { code?: string; message?: string; details?: unknown } };
@@ -187,6 +199,7 @@ export async function executeDurableAttempt<T>(input: {
   operationId: string; command: string; actor: Actor; payload: unknown;
   attemptStatus: "STARTED" | "UNKNOWN";
   handler: (tx: Tx) => Promise<T>;
+  authorizeReplay?: (tx: Tx) => Promise<void>;
 }): Promise<{ data: T; replayed: boolean }> {
   const requestHash = stableHash({ command: input.command, payload: input.payload });
   const identity = principalIdentity({ kind: "STAFF", businessId: input.actor.businessId, accountId: input.actor.accountId });
@@ -200,6 +213,7 @@ export async function executeDurableAttempt<T>(input: {
       throw new DomainError("IDEMPOTENCY_CONFLICT", "operation_id already used by another actor or business", 409);
     }
     if (row.request_hash !== requestHash) throw new DomainError("IDEMPOTENCY_CONFLICT", "operation_id was already used with different content", 409);
+    if (row.status === "SUCCEEDED" || row.status === "FAILED" || row.response_body != null) await input.authorizeReplay?.(tx);
     if (row.status === "SUCCEEDED") return { ok: true as const, data: row.response_body as T, replayed: true as const };
     if (row.status === "FAILED") {
       const body = (row.response_body ?? {}) as { error?: { code?: string; message?: string; details?: unknown } };
@@ -226,6 +240,42 @@ export async function executeDurableAttempt<T>(input: {
   if (!result.ok) throw result.error;
   return { data: result.data, replayed: result.replayed };
 }
+
+export async function staffOperationState(operationId: string, actor: Actor) {
+  const broad = actor.capabilities.has("iam.operations.read");
+  return database.client.begin(async (tx) => {
+    const [item] = await tx`
+      select operation_id "operationId", command_name "commandName", status::text status,
+        response_status "responseStatus", error_code "errorCode", completed_at "completedAt",
+        case when command_name like 'media.%' then null else response_body end "responseBody"
+      from system.operation_attempts
+      where operation_id=${operationId} and business_id=${actor.businessId} and principal_kind='STAFF'
+        and (${broad} or actor_account_id=${actor.accountId})`;
+    if (!item) throw new DomainError("NOT_FOUND", "Operation not found", 404);
+    const command = String(item.commandName);
+    const family = command.split(".")[0]!;
+    const capabilities = operationReadCapabilities[command] ?? operationReadCapabilities[family];
+    const capability = capabilities?.find((value) => actor.capabilities.has(value));
+    if (capabilities && !capability) throw new DomainError("NOT_FOUND", "Operation not found", 404);
+    await assertActorStillAuthorized(tx, actor, capability);
+    return item;
+  });
+}
+
+const operationReadCapabilities: Readonly<Record<string, readonly Capability[]>> = {
+  cash: ["cash.open", "cash.close"],
+  checkout: ["checkout.create"],
+  clients: ["clients.read"],
+  "clients.note.create": ["clients.notes.read"],
+  "booking.staff.create": ["bookings.create"],
+  "booking.guest_access.recover": ["bookings.guest_access.recover"],
+  correction: ["corrections.create"],
+  "invitation.issue": ["iam.staff.read"],
+  money: ["money.create"],
+  obligation: ["obligations.manage", "obligations.pay"],
+  order: ["orders.read"],
+  sale: ["sales.create"],
+};
 
 /**
  * Estado durable de un intento, expuesto para S33 (cobro incierto) y para la
