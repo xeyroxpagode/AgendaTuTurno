@@ -74,7 +74,7 @@ export type RouteKind = "PUBLIC" | "CLIENT" | "STAFF_ROOT" | "STAFF_DETAIL" | "U
 
 const PUBLIC_ROOTS = [
   "/login", "/recover", "/reset-password", "/activate", "/auth", "/health",
-  "/mis-reservas", "/reservar", "/productos", "/pedidos", "/catalogo",
+  "/barberias", "/mis-reservas", "/reservar", "/productos", "/pedidos", "/catalogo",
   "/cursos/publicos", "/",
 ] as const;
 

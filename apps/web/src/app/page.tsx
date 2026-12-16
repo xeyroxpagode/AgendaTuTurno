@@ -1,96 +1,54 @@
-import Link from "next/link";
-import { redirect } from "next/navigation";
+import type { Metadata } from "next";
+import { cache } from "react";
 import { Storefront } from "@/features/public-store/Storefront";
-import { createClient } from "@/lib/supabase/server";
+import { publicStore } from "@/features/public-store/api";
+import { clientSignedIn } from "@/features/public-store/session";
 
-const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:4100";
-async function check(path: string, token: string) {
-  try {
-    return await fetch(`${apiUrl}${path}`, { headers: { authorization: `Bearer ${token}` }, cache: "no-store" });
-  } catch {
-    return null;
-  }
+const loadDirectory = cache(() => publicStore.businesses().catch(() => null));
+type HomeParams = { businessId?: string; elegir?: string };
+
+// La raíz nunca elige barbería por su cuenta: sin elección explícita es la
+// landing general con directorio, aunque exista una sola barbería pública.
+function storefrontId(params: HomeParams) {
+  if (params.elegir === "1") return "";
+  return typeof params.businessId === "string" ? params.businessId : "";
 }
 
-export default async function Home({ searchParams }: { searchParams: Promise<{ businessId?: string; tienda?: string }> }) {
-  const { businessId, tienda } = await searchParams;
-  const storefrontId = typeof businessId === "string" ? businessId : "";
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+/**
+ * CL24 · Metadata comercial real de la portada: título/descripción del
+ * negocio, canonical y robots por entorno. Las superficies privadas
+ * (/cliente, Staff) declaran noindex en sus propios layouts.
+ */
+export async function generateMetadata({ searchParams }: { searchParams: Promise<HomeParams> }): Promise<Metadata> {
+  const [params, directory] = await Promise.all([searchParams, loadDirectory()]);
+  const id = storefrontId(params);
+  const business = directory?.businesses.find((entry) => entry.id === id);
+  const title = business ? `${business.name} · Turnos y productos` : "AgendaTuTurno · Turnos y productos";
+  const description = business?.tagline ?? "Reservá tu turno y prepará tu pedido en la barbería.";
+  const indexable = process.env.NEXT_PUBLIC_ROBOTS_INDEX !== "0";
+  return {
+    title, description,
+    alternates: { canonical: "/" },
+    robots: { index: indexable, follow: indexable },
+    openGraph: { title, description, type: "website", ...(business?.coverUrl ? { images: [business.coverUrl] } : {}) },
+  };
+}
 
-  if (!user) return <Storefront businessId={storefrontId} />;
+/**
+ * REV-S07.02 · La raíz es SIEMPRE la tienda comercial, con sesión o sin ella.
+ *
+ * No se consulta IAM Staff, no hay chooser de contexto y no existe redirect
+ * automático hacia superficies Staff: el acceso del equipo es una URL directa
+ * e independiente (`/login`). Una identidad dual conserva sus roles; sólo ve
+ * la tienda aquí. La autorización real de superficies privadas vive en el
+ * servidor/API, nunca en esta página.
+ */
+export default async function Home({ searchParams }: { searchParams: Promise<HomeParams> }) {
+  const [params, directory] = await Promise.all([searchParams, loadDirectory()]);
+  const businessId = storefrontId(params);
 
-  const { data: { session } } = await supabase.auth.getSession();
-  if (!session) {
-    if (tienda === "1") return <Storefront businessId={storefrontId} />;
-    redirect("/cliente/ingresar");
-  }
+  // Estado sólo para presentación ("Mis turnos" vs "Ingresar"): nunca redirige.
+  const signedIn = await clientSignedIn();
 
-  const [clientResponse, staffResponse] = await Promise.all([
-    check("/v1/client-auth/status", session.access_token),
-    check("/v1/iam/me", session.access_token),
-  ]);
-  const clientStatus = clientResponse?.ok ? await clientResponse.json() as { status: string } : null;
-  const isClient = clientStatus?.status === "ACTIVE";
-  const isStaff = staffResponse?.ok === true;
-  if (tienda === "1") return <Storefront businessId={storefrontId} signedIn={isClient} />;
-
-  // Fallo de red: no redirect silencioso a un contexto que no corresponde.
-  if (!clientResponse && !staffResponse) {
-    return (
-      <main className="prime-entry">
-        <header className="prime-entry-head">
-          <span className="prime-mark" aria-hidden="true" />
-          <span className="prime-quiet">Turnos</span>
-        </header>
-        <div className="prime-entry-main">
-          <section>
-            <p className="prime-eyebrow">Conexión</p>
-            <h1 className="prime-title">No pudimos verificar tu acceso.</h1>
-            <p className="prime-lede">Tu sesión sigue activa. Volvé a intentar: ningún permiso fue modificado.</p>
-          </section>
-          <nav className="prime-entry-actions" aria-label="Recuperación">
-            <Link className="primary" href="/">
-              <span>Volver a intentar<small>Desde el inicio</small></span>
-            </Link>
-          </nav>
-        </div>
-      </main>
-    );
-  }
-
-  if (isClient && !isStaff) return <Storefront businessId={storefrontId} signedIn />;
-  if (isStaff && !isClient) redirect("/inicio-equipo");
-  if (!isClient && !isStaff) {
-    if (clientStatus?.status === "MFA_SETUP_REQUIRED" || clientStatus?.status === "RECOVERY_REQUIRED") redirect("/cliente/seguridad/autenticador");
-    if (clientStatus?.status === "RECOVERY_CODES_REQUIRED") redirect("/cliente/seguridad/codigos");
-    redirect("/cliente/ingresar");
-  }
-
-  return (
-    <main className="prime-entry">
-      <header className="prime-entry-head">
-        <span className="prime-mark" aria-hidden="true" />
-        <span className="prime-quiet">Tu cuenta</span>
-      </header>
-      <div className="prime-entry-main">
-        <section>
-          <p className="prime-eyebrow">Tu cuenta</p>
-          <h1 className="prime-title">¿Dónde querés trabajar?</h1>
-          <p className="prime-lede">Elegir un contexto no transfiere permisos al otro.</p>
-        </section>
-        <nav className="prime-entry-actions" aria-label="Contextos">
-          <Link className="primary" href="/cliente/mis-cosas">
-            <span>Contexto Cliente<small>Reservas, datos y vínculos acreditados</small></span>
-          </Link>
-          <Link href="/inicio-equipo">
-            <span>Contexto Staff<small>Acceso del negocio y rol activo</small></span>
-          </Link>
-          <Link href="/reservar">
-            <span>Reservar un turno<small>En la barbería que elijas</small></span>
-          </Link>
-        </nav>
-      </div>
-    </main>
-  );
+  return <Storefront businessId={businessId} signedIn={signedIn} />;
 }

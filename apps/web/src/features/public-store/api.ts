@@ -17,6 +17,8 @@ export type PublicProfessional = {
 };
 export type PublicBusiness = {
   id: string;
+  /** Identificador público estable para /barberias/[slug]. */
+  slug?: string;
   name: string;
   tagline?: string | null;
   coverUrl?: string | null;

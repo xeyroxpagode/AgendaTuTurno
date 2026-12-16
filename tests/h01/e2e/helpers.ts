@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import postgres, { type Sql } from "postgres";
+import { mirrorLocalProviderToken, readLocalBrowserAccessToken, requireLocalAuthFixture } from "../../support/local-auth-fixture";
 
 export interface H01Ctx {
   admin: SupabaseClient;
@@ -31,6 +32,17 @@ export async function createOwnerContext(): Promise<H01Ctx> {
   const created = await admin.auth.admin.createUser({ email, password, email_confirm: true });
   if (created.error) throw created.error;
   const authUserId = created.data.user.id;
+  // GoTrue vive en la base principal; una base QA aislada necesita la MISMA
+  // fila de identidad del proveedor para satisfacer la FK real al sembrar.
+  // Sólo se siembra el espejo si auth.users NO existe: en la base principal ya
+  // existe y el rol de pruebas no es dueño del schema auth, por lo que incluso
+  // CREATE TABLE IF NOT EXISTS / INSERT ON CONFLICT exigirían permisos que no tiene.
+  const [authUsers] = await db`select 1 from information_schema.tables where table_schema='auth' and table_name='users'`;
+  if (!authUsers) {
+    await db`create schema if not exists auth`;
+    await db`create table auth.users (id uuid primary key, email text, phone text)`;
+    await db`insert into auth.users(id,email) values (${authUserId},${email})`;
+  }
   const [biz] = await db`insert into business.businesses(provisioning_key,display_name,timezone,status) values (${`e2e-${suffix}`},'Young Kingz E2E','America/Argentina/Buenos_Aires','ACTIVE') returning id`;
   const [person] = await db`insert into iam.persons(first_name,last_name) values ('Owner','H01 Test') returning id`;
   const [staff] = await db`insert into team.staff_members(business_id,person_id,employment_status,access_status) values (${biz.id},${person.id},'ACTIVE','ACTIVE') returning id`;
@@ -78,16 +90,39 @@ export async function cleanupContext(ctx: H01Ctx) {
 }
 
 export async function signIn(email: string, password: string): Promise<string> {
-  const client = createClient(process.env.SUPABASE_URL ?? "http://127.0.0.1:55321", process.env.SUPABASE_ANON_KEY ?? "", { auth: { persistSession: false } });
+  const databaseUrl = process.env.DATABASE_URL!;
+  const supabaseUrl = process.env.SUPABASE_URL ?? "http://127.0.0.1:55321";
+  requireLocalAuthFixture(databaseUrl, supabaseUrl);
+  const client = createClient(supabaseUrl, process.env.SUPABASE_ANON_KEY ?? "", { auth: { persistSession: false } });
   const { data, error } = await client.auth.signInWithPassword({ email, password });
   if (error) throw error;
-  return data.session!.access_token;
+  if (!data.session) throw new Error("GoTrue did not return an authenticated session");
+  const sql = postgres(databaseUrl, { max: 1 });
+  try {
+    await mirrorLocalProviderToken(sql, databaseUrl, data.session.access_token);
+  } finally {
+    await sql.end();
+  }
+  return data.session.access_token;
+}
+
+export async function mirrorBrowserSession(page: import("@playwright/test").Page): Promise<void> {
+  const databaseUrl = process.env.DATABASE_URL!;
+  requireLocalAuthFixture(databaseUrl, process.env.SUPABASE_URL ?? "http://127.0.0.1:55321");
+  if (new URL(databaseUrl).pathname === "/postgres") return;
+  const token = await readLocalBrowserAccessToken(page);
+  const sql = postgres(databaseUrl, { max: 1 });
+  try {
+    await mirrorLocalProviderToken(sql, databaseUrl, token);
+  } finally {
+    await sql.end();
+  }
 }
 
 export async function apiRequest(token: string, method: string, url: string, payload?: unknown, operation?: string) {
   const headers: Record<string, string> = { authorization: `Bearer ${token}`, "x-operation-id": operation ?? randomUUID() };
   if (payload !== undefined) headers["content-type"] = "application/json";
-  const res = await fetch(`http://127.0.0.1:4100${url}`, { method, headers, body: payload !== undefined ? JSON.stringify(payload) : undefined });
+  const res = await fetch(`http://127.0.0.1:${Number(process.env.E2E_API_PORT ?? 4100)}${url}`, { method, headers, body: payload !== undefined ? JSON.stringify(payload) : undefined });
   const text = await res.text();
   let json: any = null;
   try { json = text ? JSON.parse(text) : null; } catch { json = text; }

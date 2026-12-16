@@ -1,28 +1,26 @@
 import Link from "next/link";
 import { ArrowRight, MapPin, Phone } from "lucide-react";
-import { coursesApi } from "@/features/courses/api";
 import { ordersApi } from "@/features/orders/api";
 import { BusinessDirectory } from "./BusinessDirectory";
 import { businessHref, formatPrice, publicStore, type PublicProfessional, type PublicService } from "./api";
 import { Media } from "@youngkingz/ui";
-import { CommercialHero, CoursePreview, ProductPreview, ProfessionalPreview, ServicePreview } from "./CommercialComponents";
+import { CommercialHero, ProductPreview, ProfessionalPreview, ServicePreview } from "./CommercialComponents";
 import "./client-store.css";
 import "./commercial-components.css";
 
 export async function Storefront({ businessId, signedIn = false }: { businessId: string; signedIn?: boolean }) {
   const directory = await publicStore.businesses().catch(() => null);
-  const business = directory?.businesses.find((entry) => entry.id === businessId)
-    ?? (!businessId && directory?.businesses.length === 1 ? directory.businesses[0] : undefined);
+  // La raíz nunca auto-selecciona una barbería: sin businessId explícito se
+  // muestra la landing con directorio, aunque exista una sola barbería pública.
+  const business = directory?.businesses.find((entry) => entry.id === businessId);
   const id = business?.id ?? "";
-  const [catalog, team, products, courses] = business
+  const [catalog, team, products] = business
     ? await Promise.all([
       publicStore.services(id).catch(() => null),
       publicStore.professionals(id).catch(() => null),
       ordersApi.publicCatalog(id).then((response) => response.data.items).catch(() => null),
-      coursesApi.publicList(id).catch(() => null),
     ])
-    : [null, null, null, null];
-  const course = courses?.courses[0];
+    : [null, null, null];
   const works = team?.professionals.filter((professional) => Boolean(professional.workUrl)) ?? [];
   const bookingOpen = Boolean(catalog?.services.length) && catalog?.bookingWindow !== null;
   const accountPath = signedIn ? "/cliente/mis-cosas" : "/cliente/ingresar";
@@ -34,9 +32,7 @@ export async function Storefront({ businessId, signedIn = false }: { businessId:
         <Link href={businessHref("/", id, { tienda: "1" })} className="store-wordmark">
           <span className="prime-mark" aria-hidden="true" />{business?.tagline ? business.name : "AgendaTuTurno"}
         </Link>
-        {localInfo
-          ? <a className="store-icon" href="#store-location" aria-label="Ver información del local"><MapPin size={20} aria-hidden="true" /></a>
-          : <Link href="/login" className="store-staff">Acceso del equipo</Link>}
+        {localInfo && <a className="store-icon" href="#store-location" aria-label="Ver información del local"><MapPin size={20} aria-hidden="true" /></a>}
       </header>
 
       {business ? (
@@ -105,15 +101,6 @@ export async function Storefront({ businessId, signedIn = false }: { businessId:
               </ul>}
             </section>
 
-            <section className="store-section" aria-labelledby="store-courses">
-              <div className="store-section-heading">
-                <h2 id="store-courses">Cursos</h2>
-                <Link href={businessHref("/cursos/publicos", id)}>Ver cursos <ArrowRight size={16} aria-hidden="true" /></Link>
-              </div>
-              {course
-                ? <CoursePreview course={course} businessId={id} />
-                : <p className="muted">{courses ? "Esta barbería aún no publicó cursos." : "No pudimos cargar la vista previa de los cursos."}</p>}
-            </section>
             {(business.location || business.phone) && <section className="store-section store-location" aria-labelledby="store-location">
               <h2 id="store-location">El local</h2>
               {business.location && <p><MapPin size={16} aria-hidden="true" />{business.location}</p>}
@@ -129,6 +116,20 @@ export async function Storefront({ businessId, signedIn = false }: { businessId:
               <p>{businessId && directory && "La barbería de este enlace no está disponible. "}Elegí una barbería para ver sus servicios y horarios.</p>
             </div>
           </section>
+          {directory && directory.businesses.some((entry) => entry.slug) && (
+            <nav className="store-section" aria-label="Barberías disponibles">
+              <ul className="store-business-list">
+                {directory.businesses.filter((entry) => entry.slug).map((entry) => (
+                  <li key={entry.id}>
+                    <Link href={`/barberias/${entry.slug}`}>
+                      <strong>{entry.name}</strong>
+                      {entry.location && <span>{entry.location}</span>}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
           <BusinessDirectory action="/" directory={directory} />
         </>
       )}

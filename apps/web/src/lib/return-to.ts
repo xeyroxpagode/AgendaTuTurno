@@ -15,7 +15,7 @@ export type ReturnAudience = "STAFF" | "CLIENT";
 
 /** Raíces navegables de la audiencia Client (comercio público + cuenta propia). */
 const CLIENT_ROOTS = [
-  "/cliente", "/mis-reservas", "/reservar", "/productos", "/pedidos",
+  "/cliente", "/barberias", "/mis-reservas", "/reservar", "/productos", "/pedidos",
   "/catalogo", "/cursos/publicos", "/",
 ] as const;
 
