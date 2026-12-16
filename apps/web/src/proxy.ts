@@ -1,23 +1,76 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { isStaffRoute, matchesRoute } from "@/lib/staff-routes";
+import { isStaffRoute } from "@/lib/staff-routes";
+import { clientAccountReturnTo, isClientPrivateRoute } from "@/lib/return-to";
+import { legacyImageOrigins } from "@/lib/image-origins";
 
 /**
  * H03.U02 + U03/U04 · Proxy de rutas.
  *
- * STAFF protegido: /team, /account, /context, /availability → /login.
+ * STAFF protegido: rutas del manifest `staff-routes.ts` → /login.
  * CLIENT privado: /cliente/mis-cosas, /cliente/cuenta, /cliente/mis-reservas → /cliente/ingresar.
  * CLIENT público: /cliente/registro, /cliente/ingresar, /cliente/verificar,
  *                 /cliente/recuperar, /cliente/recuperar/codigo.
  *
- * El proxy no reemplaza la autorización real del backend: sólo evita renderizar
- * superficies privadas sin sesión y distingue el destino del redirect según rol.
+ * REV-S07.02 · La raíz pública (`/`) NUNCA redirige a Staff: es comercial
+ * siempre. El proxy sólo evita renderizar superficies privadas sin sesión;
+ * la autorización efectiva (principal/tenant/capability) se revalida en el
+ * layout de servidor de Staff y en la API. Este proxy sella `x-pathname`
+ * para que el guard de servidor aplique la política deny-by-default.
+ *
+ * CL11/PRO-10 · CSP estricta con nonce por request (script-src). Las páginas
+ * deben renderizarse dinámicamente para recibir el nonce; las rutas que antes
+ * eran estáticas lo declaran con `connection()`.
  */
 
-/** Rutas CLIENT que exigen sesión y destino de redirect propio. */
-const CLIENT_PRIVATE_PREFIXES = ["/cliente/mis-cosas", "/cliente/cuenta", "/cliente/mis-reservas"];
+function contentSecurityPolicy(nonce: string): string {
+  const isDev = process.env.NODE_ENV === "development";
+  const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://127.0.0.1:55321";
+  const api = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:4100";
+  const imageSources = ["'self'", "data:", "blob:", supabase, ...legacyImageOrigins(process.env.PUBLIC_LEGACY_IMAGE_ORIGINS)];
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}`,
+    // React aplica estilos inline por atributo; los <style> de Next llevan nonce.
+    `style-src 'self' 'nonce-${nonce}'`,
+    "style-src-attr 'unsafe-inline'",
+    `img-src ${imageSources.join(" ")}`,
+    "font-src 'self'",
+    `connect-src 'self' ${supabase} ${api}${isDev ? " ws://localhost:3100 ws://127.0.0.1:3100" : ""}`,
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    ...(process.env.YKZ_HTTPS === "1" ? ["upgrade-insecure-requests"] : []),
+  ].join("; ");
+}
+
+function withSecurity(next: NextResponse, nonce: string): NextResponse {
+  next.headers.set("Content-Security-Policy", contentSecurityPolicy(nonce));
+  return next;
+}
+
+function protectPrivateResponse(response: NextResponse, nonce: string): NextResponse {
+  response.headers.set("Cache-Control", "private, no-store");
+  return withSecurity(response, nonce);
+}
+
 export async function proxy(request: NextRequest) {
-  let response = NextResponse.next({ request });
+  const pathname = request.nextUrl.pathname;
+  const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-pathname", pathname);
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("Content-Security-Policy", contentSecurityPolicy(nonce));
+
+  const isClientPrivate = isClientPrivateRoute(pathname);
+  // PF01 · la identidad Staff/Client sólo se resuelve donde una superficie
+  // privada la exige; el storefront público no paga una llamada de auth.
+  if (!isStaffRoute(pathname) && !isClientPrivate) {
+    return withSecurity(NextResponse.next({ request: { headers: requestHeaders } }), nonce);
+  }
+
+  let response = NextResponse.next({ request: { headers: requestHeaders } });
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://127.0.0.1:55321",
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "local-anon-key-required",
@@ -26,26 +79,33 @@ export async function proxy(request: NextRequest) {
         getAll: () => request.cookies.getAll(),
         setAll(values) {
           values.forEach(({ name, value }) => request.cookies.set(name, value));
-          response = NextResponse.next({ request });
+          requestHeaders.set("x-pathname", pathname);
+          response = NextResponse.next({ request: { headers: requestHeaders } });
           values.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
         },
       },
     },
   );
   const { data: { user } } = await supabase.auth.getUser();
-  const pathname = request.nextUrl.pathname;
 
-  const isClientPrivate = CLIENT_PRIVATE_PREFIXES.some((prefix) => matchesRoute(pathname, prefix));
-  if (!user && (isStaffRoute(pathname) || isClientPrivate)) {
+  if (!user) {
     const url = request.nextUrl.clone();
     url.pathname = isClientPrivate ? "/cliente/ingresar" : "/login";
     url.search = "";
     url.searchParams.set("reason", "expired");
+    const returnTo = isClientPrivate ? clientAccountReturnTo(pathname + request.nextUrl.search) : pathname;
+    if (returnTo) {
+      url.searchParams.set("returnTo", returnTo);
+      if (isClientPrivate) {
+        const businessId = new URL(returnTo, request.url).searchParams.get("businessId");
+        if (businessId) url.searchParams.set("businessId", businessId);
+      }
+    }
     const redirect = NextResponse.redirect(url);
     response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
-    return redirect;
+    return protectPrivateResponse(redirect, nonce);
   }
-  return response;
+  return protectPrivateResponse(response, nonce);
 }
 // `/health` queda fuera del proxy: Render lo consulta sin sesión de Supabase.
 export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico|health).*)"] };
