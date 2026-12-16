@@ -256,15 +256,29 @@ export async function registerBookingRoutes(app: FastifyInstance) {
     return result;
   });
 
+  // Una sola proyección pública para directorio y enlace individual: si se
+  // agrega un campo comercial, ambos endpoints lo heredan sin divergir.
+  const publicBusinessColumns = sql`
+    b.id, b.display_name name, b.tagline, b.cover_url "coverUrl", b.location_label "location",
+    b.public_phone "phone", b.public_whatsapp "whatsapp", b.public_instagram "instagram", b.public_slug "slug"`;
+  const publicBusinessFrom = sql`
+    from business.businesses b
+    join business.booking_policy_states ps on ps.business_id=b.id
+    join business.booking_policy_versions v on v.business_id=b.id and v.id=ps.current_version_id
+    where b.status='ACTIVE' and v.public_booking_enabled`;
+
   app.get("/v1/public/booking-businesses", async () => ({
-    businesses: await rows<{ id: string; name: string }>(sql`
-      select b.id, b.display_name name, b.tagline, b.cover_url "coverUrl", b.location_label "location", b.public_phone "phone", b.public_whatsapp "whatsapp", b.public_instagram "instagram"
-      from business.businesses b
-      join business.booking_policy_states ps on ps.business_id=b.id
-      join business.booking_policy_versions v on v.business_id=b.id and v.id=ps.current_version_id
-      where b.status='ACTIVE' and v.public_booking_enabled
-      order by b.display_name,b.id`)
+    businesses: await rows<{ id: string; name: string }>(sql`select ${publicBusinessColumns} ${publicBusinessFrom} order by b.display_name,b.id`)
   }));
+
+  // Enlace público individual. Mismo DTO y misma visibilidad que el directorio;
+  // inexistente, malformado o no publicado responden el mismo 404 neutro.
+  app.get("/v1/public/businesses/by-slug/:slug", async request => {
+    const { slug } = z.object({ slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(60) }).parse(request.params);
+    const [business] = await rows<{ id: string; name: string }>(sql`select ${publicBusinessColumns} ${publicBusinessFrom} and b.public_slug=${slug}`);
+    if (!business) throw new DomainError("BUSINESS_NOT_FOUND", "Business not found", 404);
+    return { business };
+  });
 
   /* ─── PUBLIC: catálogo de servicios publicados por nombre (sin UUID manual) ─── */
   app.get("/v1/public/businesses/:businessId/catalog/services", async request => {
