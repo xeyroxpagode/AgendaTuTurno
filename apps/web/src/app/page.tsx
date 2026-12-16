@@ -44,7 +44,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
  * servidor/API, nunca en esta página.
  */
 export default async function Home({ searchParams }: { searchParams: Promise<HomeParams> }) {
-  const [params, directory] = await Promise.all([searchParams, loadDirectory()]);
+  const params = await searchParams;
   const businessId = storefrontId(params);
 
   // Estado sólo para presentación ("Mis turnos" vs "Ingresar"): nunca redirige.
