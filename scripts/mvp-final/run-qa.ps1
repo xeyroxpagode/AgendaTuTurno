@@ -49,6 +49,7 @@ $core = @(
 )
 $e2e = @(
   @{ id = 'e2e-boundary';     cmd = { pnpm playwright test tests/h01/e2e/boundary.spec.ts --project=desktop-1440 } },
+  @{ id = 'e2e-rc1'; cmd = { pnpm playwright test tests/h01/e2e/rc1.spec.ts --project=desktop-1440 } },
   @{ id = 'e2e-public-entry'; cmd = { pnpm playwright test tests/h01/e2e/public-entry.spec.ts --project=desktop-1440 } }
 )
 $integration = @(

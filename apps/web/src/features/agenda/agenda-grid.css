@@ -1,0 +1,24 @@
+/* TP21 · Grilla horaria: scroll LOCAL, columnas por profesional, sin drag & drop. */
+.agenda-grid { min-width: 0; }
+.agenda-grid-scroll { overflow: auto; max-height: 70dvh; overscroll-behavior: contain; border: 1px solid var(--line-subtle); border-radius: var(--radius-md); background: var(--panel); }
+.agenda-grid-body { position: relative; display: grid; grid-auto-rows: auto; min-width: 100%; }
+.agenda-grid-corner { position: sticky; top: 0; left: 0; z-index: 4; background: var(--panel); border-bottom: 1px solid var(--line-subtle); }
+.agenda-grid-head { position: sticky; top: 0; z-index: 3; background: var(--panel); border-bottom: 1px solid var(--line-subtle); padding: 10px 8px; font-size: .78rem; font-weight: 700; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+.agenda-grid-axis { position: relative; border-right: 1px solid var(--line-subtle); }
+.agenda-grid-axis span { position: absolute; right: 8px; transform: translateY(-50%); font-size: .68rem; color: var(--ink-tertiary); font-variant-numeric: tabular-nums; }
+.agenda-grid-column { position: relative; border-right: 1px solid var(--line-subtle); min-width: 0; }
+.agenda-grid-slot { position: absolute; inset-inline: 0; display: flex; align-items: center; justify-content: flex-end; padding-inline-end: 6px; border: 0; border-top: 1px dashed var(--line-subtle); background: transparent; color: var(--ink-tertiary); opacity: 0; }
+.agenda-grid-slot:hover, .agenda-grid-slot:focus-visible { opacity: 1; background: var(--raised); }
+.agenda-grid-block-wrap { position: absolute; inset-inline: 4px; }
+.agenda-grid-buffer { position: absolute; inset-inline: 0; z-index: 0; border-radius: var(--radius-sm); background: repeating-linear-gradient(45deg, var(--raised) 0 4px, transparent 4px 8px); pointer-events: none; }
+.agenda-grid-block { position: absolute; inset-inline: 0; z-index: 1; display: grid; align-content: start; gap: 1px; overflow: hidden; border-radius: var(--radius-sm); padding: 3px 6px; font-size: .72rem; text-align: left; }
+.agenda-grid-reservation { border: 1px solid var(--control-line); background: var(--surface-selected); color: var(--text); cursor: pointer; }
+.agenda-grid-reservation strong { font-size: .72rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.agenda-grid-reservation small { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.agenda-grid-reservation.is-danger { border-color: var(--danger); }
+.agenda-grid-reservation.is-warning { border-color: var(--warning); }
+.agenda-grid-reservation:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.agenda-grid-course { border: 1px solid var(--line); background: color-mix(in srgb, var(--brand) 12%, transparent); color: var(--muted); }
+.agenda-grid-absence { border: 1px dashed var(--warning); background: repeating-linear-gradient(45deg, transparent 0 6px, color-mix(in srgb, var(--warning) 10%, transparent) 6px 12px); color: var(--muted); }
+@media (min-width: 1024px) { .agenda-grid-scroll { max-height: 74dvh; } }
+@media (prefers-reduced-motion: reduce) { .agenda-grid-slot { transition: none; } }

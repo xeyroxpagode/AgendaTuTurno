@@ -2,6 +2,7 @@
 
 import { CalendarDays, House, ShoppingBag, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
+import { internalPath } from "@/lib/commercial-routes";
 import { usePathname, useSearchParams } from "next/navigation";
 import { BottomNavigation } from "@/components/BottomNavigation";
 import { clientApi } from "@/features/client-auth/api";
@@ -9,7 +10,7 @@ import { createClient } from "@/lib/supabase/client";
 import { businessHref } from "./api";
 
 export function ClientNavigation() {
-  const route = usePathname();
+  const route = internalPath(usePathname());
   const businessId = useSearchParams().get("businessId") ?? "";
   const products = route.startsWith("/productos") || route.startsWith("/pedidos");
   const privateAccount = ["/cliente/mis-cosas", "/cliente/mis-reservas", "/cliente/cuenta"].includes(route);

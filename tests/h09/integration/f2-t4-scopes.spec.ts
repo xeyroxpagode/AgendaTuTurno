@@ -12,8 +12,8 @@ import { createMovement, setMinimum } from "../../../apps/api/src/modules/invent
 import { commercial, operational } from "../../../apps/api/src/modules/reporting/blocks.js";
 import { readUncertain } from "../../../apps/api/src/modules/reporting/queries.js";
 import {
-  ACCOUNT_BARBER, ACCOUNT_OWNER, ACCOUNT_RECEPTION, B1, B2, QA_EMAILS, STAFF_BARBER,
-  authenticateQaActor, qaSql, seedAttempt
+  ACCOUNT_BARBER, ACCOUNT_OWNER, ACCOUNT_RECEPTION, B1, B2, QA_EMAILS, STAFF_BARBER, STAFF_D01,
+  authenticateQaActor, qaSql, seedAttempt, seedScopeStaff
 } from "../support/f2.js";
 
 const ORACLE_DIR = "C:/Users/thega/Desktop/YKZ-H09-GLOBAL-EXECUTION/11_FINAL_RECOVERY/02_CONTRACT_RESOLUTION/oracles";
@@ -26,7 +26,6 @@ const T = "2031-01-01T12:00:00.000Z";
 const FROM = "2031-01-01";
 const TO = "2031-01-02";
 const OWNER_B2 = "66666666-6666-4666-8666-666666666666";
-const STAFF_OTHER = "dddddd01-0000-4000-8000-000000000001";
 const STAFF_B2 = "bbbbbbb4-4444-4444-8444-444444444444";
 
 const L_OWN = "f2400000-0000-4000-8000-000000000101";
@@ -71,6 +70,7 @@ describe("F2/T4 · oráculos M09/M11/M13 con scopes", () => {
 
   beforeAll(async () => {
     sql = await qaSql();
+    await seedScopeStaff(sql);
     owner = await authenticateQaActor(QA_EMAILS.owner);
     ownerB2 = await authenticateQaActor(QA_EMAILS.ownerB2);
     reception = await authenticateQaActor(QA_EMAILS.reception);
@@ -79,7 +79,7 @@ describe("F2/T4 · oráculos M09/M11/M13 con scopes", () => {
     // Inventario: dos Business, el MISMO sku/cantidad en B1 y B2.
     await sql`insert into inventory.locations (id,business_id,name,staff_member_id,revision) values
       (${L_OWN},${B1},'F2 own barber',${STAFF_BARBER},1),
-      (${L_OTHER},${B1},'F2 other professional',${STAFF_OTHER},1),
+      (${L_OTHER},${B1},'F2 other professional',${STAFF_D01},1),
       (${L_B2},${B2},'F2 B2 same quantities',${STAFF_B2},1)
       on conflict (id) do nothing`;
     await sql`insert into inventory.location_access (business_id,location_id,staff_member_id) values

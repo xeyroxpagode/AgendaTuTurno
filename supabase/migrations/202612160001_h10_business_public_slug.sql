@@ -20,13 +20,13 @@ $$;
 create or replace function business.unique_public_slug(base text) returns text
 language plpgsql as $$
 declare
-  root text := left(base, 60);
+  root text := rtrim(left(base, 60), '-');
   candidate text := root;
   n int := 1;
 begin
   while exists (select 1 from business.businesses b where b.public_slug = candidate) loop
     n := n + 1;
-    candidate := left(root, 60 - length('-' || n)) || '-' || n;
+    candidate := rtrim(left(root, 60 - length('-' || n)), '-') || '-' || n;
   end loop;
   return candidate;
 end $$;

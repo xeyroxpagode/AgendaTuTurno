@@ -7,6 +7,9 @@ export type AgendaItem = {
   staffMemberId: string;
   startsAt: string;
   endsAt: string;
+  /** Rango ocupado real (incluye buffers); puede diferir de startsAt/endsAt. */
+  occupiedStartsAt?: string | null;
+  occupiedEndsAt?: string | null;
   localDate: string;
   /** El backend ya publica este snapshot (queries.ts); el frontend debe usarlo
    *  para que lista y detalle muestren la misma hora civil del negocio. */
@@ -23,6 +26,8 @@ export type AgendaItem = {
   attendanceStatus?: string | null;
 };
 export type AgendaCourse = { id: string; staffMemberId: string; startsAt: string; endsAt: string; localDate: string; title: string };
+/** Bloqueo operativo real (ausencia aplicada) que ocupa la agenda. */
+export type AgendaOperationalBlock = { id: string; staffMemberId: string; startsAt: string; endsAt: string; localDate: string };
 export type AgendaDetail = {
   reservation: {
     id: string; status: string; revision: number; staffMemberId: string;
@@ -57,7 +62,7 @@ export async function listAgenda(query: AgendaQuery = {}, signal?: AbortSignal) 
   if (query.cursor) params.set("cursor", query.cursor);
   if (query.limit) params.set("limit", String(query.limit));
   const suffix = params.toString();
-  return api<{ items: AgendaItem[]; courseOccupancy?: AgendaCourse[]; nextCursor: string | null }>(`/v1/staff/bookings${suffix ? `?${suffix}` : ""}`, { signal });
+  return api<{ items: AgendaItem[]; courseOccupancy?: AgendaCourse[]; operationalBlocks?: AgendaOperationalBlock[]; nextCursor: string | null }>(`/v1/staff/bookings${suffix ? `?${suffix}` : ""}`, { signal });
 }
 
 export const getAgendaReservation = (id: string) => api<AgendaDetail>(`/v1/staff/bookings/${id}`);

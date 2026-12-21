@@ -14,7 +14,7 @@ test.describe("4 QA Accounts - Login & Navigation", () => {
         // Client uses /cliente/ingresar with phone
         await page.goto("/cliente/ingresar");
         await page.getByLabel("Teléfono").fill(account.phone);
-        await page.getByLabel("Contraseña").fill(account.password);
+        await page.getByLabel("Contraseña", { exact: true }).fill(account.password);
         await page.getByRole("button", { name: "Ingresar" }).click();
         await expect(page).toHaveURL(/\/cliente\/verificar/);
         await page.screenshot({ path: `docs/evidence/client-${account.role}-login.png`, fullPage: true });
@@ -22,7 +22,7 @@ test.describe("4 QA Accounts - Login & Navigation", () => {
         // Staff uses /login with email
         await page.goto("/login");
         await page.getByLabel("Correo").fill(account.email);
-        await page.getByLabel("Contraseña").fill(account.password);
+        await page.getByLabel("Contraseña", { exact: true }).fill(account.password);
         await page.getByRole("button", { name: "Ingresar" }).click();
         
         if (account.role === "Owner") {
@@ -38,7 +38,9 @@ test.describe("4 QA Accounts - Login & Navigation", () => {
         
         // Test navigation (skip Reception - uses bottom nav)
         if (account.role !== "Reception") {
-          await page.getByRole("link", { name: "Mi cuenta" }).first().click();
+          // IA ratificada: cuenta y perfil viven en "Más".
+          await page.getByRole("link", { name: "Más" }).first().click();
+          await page.getByRole("link", { name: /Mi (cuenta|perfil)/ }).first().click();
           await expect(page.getByRole("heading", { name: "Mi cuenta" })).toBeVisible();
           await page.screenshot({ path: `docs/evidence/staff-${account.role}-account.png`, fullPage: true });
         }

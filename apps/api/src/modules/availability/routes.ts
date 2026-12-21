@@ -10,6 +10,7 @@ import {
 } from "./configuration.js";
 import { getOwnAvailability, searchAvailability } from "./queries.js";
 import { evaluateImpact, listCommitmentConflicts } from "./impact.js";
+import { enforceRateLimit } from "../../lib/rate-limit.js";
 
 const businessParam=z.object({businessId:z.string().uuid()});
 const staffParam=z.object({staffId:z.string().uuid()});
@@ -36,7 +37,12 @@ export async function registerAvailabilityRoutes(app:FastifyInstance){
   app.put("/v1/staff/:staffId/date-exceptions/:date",{preHandler:authenticate,schema:{tags:["availability"],summary:"Replace a Staff date exception"}},async request=>{const params=staffDateParam.parse(request.params);return replaceStaffDateException(requireCapability(request,"availability.manage"),params.staffId,params.date,request.body,operationId(request.headers));});
   app.delete("/v1/staff/:staffId/date-exceptions/:date",{preHandler:authenticate,schema:{tags:["availability"],summary:"Remove a Staff date exception"}},async request=>{const params=staffDateParam.parse(request.params);return removeStaffDateException(requireCapability(request,"availability.manage"),params.staffId,params.date,request.body,operationId(request.headers));});
 
-  app.post("/v1/public/businesses/:businessId/availability/search",{schema:{tags:["availability"],summary:"Search public availability"}},async request=>searchAvailability(businessParam.parse(request.params).businessId,request.body));
+  app.post("/v1/public/businesses/:businessId/availability/search",{schema:{tags:["availability"],summary:"Search public availability"}},async request=>{
+    const {businessId}=businessParam.parse(request.params);
+    // TP08 · CL12 · búsqueda pública acotada por IP+negocio (sin carga agresiva).
+    enforceRateLimit(`availability:${request.ip}:${businessId}`,120,60_000);
+    return searchAvailability(businessId,request.body);
+  });
   // Misma autoridad y reglas que booking.staff.create; tenant desde la sesión,
   // nunca desde el body. El endpoint público mantiene requirePublic=true.
   app.post("/v1/staff/availability/search",{preHandler:authenticate,schema:{tags:["availability"],summary:"Search availability for assisted booking"}},async request=>{const a=requireCapability(request,"bookings.create");return searchAvailability(a.businessId,request.body,new Date(),false);});

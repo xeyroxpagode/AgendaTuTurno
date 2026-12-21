@@ -1,15 +1,16 @@
+import { businessOrigin } from "../../lib/commercial.js";
 import type { FastifyRequest } from "fastify";
 import { DomainError, issueInvitationSchema } from "@youngkingz/contracts";
 import type { Actor } from "./authorization.js";
 import { audit, executeOperation, type Tx } from "../system/operations.js";
 import { assertActorStillAuthorized } from "./staff-authority.js";
 import { createOpaqueToken, stableHash } from "../../lib/crypto.js";
-import { database, runtime, supabaseAdmin } from "../../lib/runtime.js";
+import { database, supabaseAdmin } from "../../lib/runtime.js";
 import { rows, sql } from "../../lib/sql.js";
 
 export async function listInvitations(actor:Actor,staffId:string){return rows(sql`select id,email::text,status::text status,delivery_status::text "deliveryStatus",expires_at "expiresAt",created_at "createdAt" from iam.account_invitations where business_id=${actor.businessId} and staff_member_id=${staffId} order by created_at desc`);}
 
-async function deliver(email:string,id:string){const redirectTo=`${runtime.webOrigin}/activate?invitation=${id}`;let {error}=await supabaseAdmin.auth.admin.inviteUserByEmail(email,{redirectTo});if(error&&["email_exists","user_already_exists"].includes(error.code??"")||error?.message.toLowerCase().includes("already")){const fallback=await supabaseAdmin.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:redirectTo}});error=fallback.error;}await database.client`update iam.account_invitations set delivery_status=${error?"FAILED":"SENT"},delivery_error_code=${error?.code??null},updated_at=now() where id=${id}`;if(error)throw new DomainError("EXTERNAL_OUTCOME_UNKNOWN","Invitation was recorded but email delivery failed",502,{invitationId:id});}
+async function deliver(email:string,id:string,businessId:string){const redirectTo=`${await businessOrigin(businessId)}/activate?invitation=${id}`;let {error}=await supabaseAdmin.auth.admin.inviteUserByEmail(email,{redirectTo});if(error&&["email_exists","user_already_exists"].includes(error.code??"")||error?.message.toLowerCase().includes("already")){const fallback=await supabaseAdmin.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:redirectTo}});error=fallback.error;}await database.client`update iam.account_invitations set delivery_status=${error?"FAILED":"SENT"},delivery_error_code=${error?.code??null},updated_at=now() where id=${id}`;if(error)throw new DomainError("EXTERNAL_OUTCOME_UNKNOWN","Invitation was recorded but email delivery failed",502,{invitationId:id});}
 
 export async function issueInvitation(actor: Actor, staffId: string, raw: unknown, operation: string, capability: "iam.invitations.issue" | "iam.invitations.reissue" = "iam.invitations.issue") {
   const input = issueInvitationSchema.parse(raw);
@@ -26,7 +27,7 @@ export async function issueInvitation(actor: Actor, staffId: string, raw: unknow
     await audit(tx, { actor, operationId: operation, action: "invitation.issued", capability, resourceType: "INVITATION", resourceId: invitation!.id, changes: { email: input.email } });
     return invitation!;
   });
-  if (!result.replayed) await deliver(result.data.email, result.data.id);
+  if (!result.replayed) await deliver(result.data.email, result.data.id, actor.businessId);
   return result;
 }
 

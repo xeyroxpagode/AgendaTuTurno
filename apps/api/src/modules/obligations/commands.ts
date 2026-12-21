@@ -3,7 +3,7 @@ import {
 } from "@youngkingz/contracts";
 import type { Actor } from "../iam/authorization.js";
 import { audit, executeOperation, revalidateAuthority } from "../system/operations.js";
-import { checkRevision, conflict, lockBusiness, missing, requireCapability } from "../h05/domain.js";
+import { checkRevision, conflict, executeFinancialCommand, lockBusiness, missing, requireCapability } from "../h05/domain.js";
 import { loadObligation, obligationPaymentScope, obligationSnapshot, settledMinor } from "./domain.js";
 import { refreshObligationStatus } from "../money/commands.js";
 
@@ -23,8 +23,7 @@ export async function createObligation(actor: Actor, body: unknown, operationId:
   requireCapability(actor, "obligations.manage");
   const input = createObligationSchema.parse(body);
 
-  return executeOperation({ actor, operationId, command: "obligation.create", payload: input }, async (tx) => {
-    await lockBusiness(tx, actor.businessId);
+  return executeFinancialCommand({ actor, operationId, command: "obligation.create", payload: input }, ["obligations.manage"], async (tx) => {
     const amountMinor = input.amountMinor ?? null;
     const amountState = amountMinor === null ? "UNKNOWN_AMOUNT" : "KNOWN";
     const [row] = await tx`
@@ -45,8 +44,7 @@ export async function updateObligation(actor: Actor, obligationId: string, body:
   requireCapability(actor, "obligations.manage");
   const input = updateObligationSchema.parse(body);
 
-  return executeOperation({ actor, operationId, command: "obligation.update", payload: { obligationId, ...input } }, async (tx) => {
-    await lockBusiness(tx, actor.businessId);
+  return executeFinancialCommand({ actor, operationId, command: "obligation.update", payload: { obligationId, ...input } }, ["obligations.manage"], async (tx) => {
     const obligation = await loadObligation(tx, actor.businessId, obligationId, true);
     if (obligation.status === "CANCELLED") throw conflict("La obligación está cancelada");
     checkRevision(obligation.revision, input.expectedRevision);
@@ -88,7 +86,12 @@ export async function payObligation(actor: Actor, obligationId: string, body: un
   requireCapability(actor, "obligations.pay");
   const input = payObligationSchema.parse(body);
 
-  return executeOperation({ actor, operationId, command: "obligation.pay", payload: { obligationId, ...input } }, async (tx) => {
+  return executeOperation({ actor, operationId, command: "obligation.pay", payload: { obligationId, ...input },
+    authorizeReplay: async (tx) => {
+      const scope = await obligationPaymentScope(tx, actor.businessId, obligationId);
+      await revalidateAuthority(tx, actor, "obligations.pay", scope);
+    },
+  }, async (tx) => {
     await lockBusiness(tx, actor.businessId);
     // EGM R1.2: obligations.pay es sensible; revalidar autoridad DENTRO de la
     // transacción para detectar revocación en vuelo antes de escribir dinero.
@@ -143,8 +146,7 @@ export async function settleObligation(actor: Actor, obligationId: string, body:
   requireCapability(actor, "obligations.settle");
   const input = settleObligationSchema.parse(body);
 
-  return executeOperation({ actor, operationId, command: "obligation.settle", payload: { obligationId, ...input } }, async (tx) => {
-    await lockBusiness(tx, actor.businessId);
+  return executeFinancialCommand({ actor, operationId, command: "obligation.settle", payload: { obligationId, ...input } }, ["obligations.settle"], async (tx) => {
     const obligation = await loadObligation(tx, actor.businessId, obligationId, true);
     if (obligation.status === "CANCELLED") throw conflict("La obligación está cancelada");
     if (obligation.status === "SETTLED") throw new DomainError("OBLIGATION_ALREADY_SETTLED", "La obligación ya está saldada", 409);

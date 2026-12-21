@@ -8,9 +8,16 @@ import { createClient } from "@supabase/supabase-js";
 import postgres from "postgres";
 import { roleCapabilities, type RoleCode } from "@youngkingz/contracts";
 import type { Actor } from "../../../apps/api/src/modules/iam/authorization.js";
+import { mirrorLocalProviderToken, readLocalBrowserAccessToken } from "../../support/local-auth-fixture";
+
+export async function mirrorBrowserSession(page: import("@playwright/test").Page, db: ReturnType<typeof postgres>): Promise<void> {
+  const token = await readLocalBrowserAccessToken(page);
+  await mirrorLocalProviderToken(db, DB_URL, token);
+}
 
 const DB_URL = process.env.DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:55322/youngkingz_h06_g01_20261122";
 const AUTH_URL = process.env.SUPABASE_URL ?? "http://127.0.0.1:55321";
+export const g01Api = `http://127.0.0.1:${Number(process.env.E2E_API_PORT ?? 4100)}`;
 
 export interface G01Context {
   suffix: string;

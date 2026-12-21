@@ -1,3 +1,4 @@
+import { tenantOrigin } from "../../lib/commercial.js";
 import type { FastifyRequest } from "fastify";
 import { DomainError, roleCapabilities, grantableCapabilitiesByRole, type Capability, type DomainErrorCode, type GrantScope, type RoleCode } from "@youngkingz/contracts";
 import { rows, sql } from "../../lib/sql.js";
@@ -106,11 +107,13 @@ export class AuthorizationService {
     const providerSessionId = claims.session_id;
 
     // Todas las membresías de la identidad verificada. Nunca `limit 1`.
+    const slug = tenantOrigin(request.headers.origin) || request.headers["x-commercial-slug"];
     const memberships = await rows<IdentityRow>(sql`
       select ua.id account_id, ua.person_id, sm.id staff_member_id, sm.business_id,
              ua.status account_status, sm.access_status, sm.employment_status, ua.verified_email
       from iam.user_accounts ua join team.staff_members sm on sm.person_id = ua.person_id
-      where ua.auth_user_id = ${data.user.id}`);
+      join business.businesses b on b.id=sm.business_id
+      where ua.auth_user_id = ${data.user.id} and (${slug ?? null}::text is null or b.public_slug=${slug ?? null})`);
     if (!memberships.length) throw new DomainError("FORBIDDEN", "The authenticated identity is not Staff", 403);
     const identity = await resolveMembership(request, memberships, providerSessionId);
 

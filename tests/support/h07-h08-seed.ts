@@ -80,6 +80,46 @@ export async function seedH07H08Qa() {
       select ${ids.b1},${ids.staffBarber},'Barbero QA','ACTIVE'
       where not exists (select 1 from team.professional_profiles where business_id=${ids.b1} and staff_member_id=${ids.staffBarber})`;
 
+    // Horarios de negocio y disponibilidad base del staff: sin ellos la
+    // validación real de sesiones de curso (horario negocio + instructor) no
+    // puede ejercitarse. Lunes a sábado 08:00–20:00, idempotente.
+    const weekdays = [1, 2, 3, 4, 5, 6];
+    for (const businessId of [ids.b1, ids.b2]) {
+      const [createdConfig] = await sql`insert into business.business_hours_configs(business_id)
+        select ${businessId} where not exists (select 1 from business.business_hours_configs where business_id=${businessId})
+        returning id`;
+      const configId = createdConfig?.id ?? (await sql`select id from business.business_hours_configs where business_id=${businessId} limit 1`)[0]!.id;
+      for (const weekday of weekdays) {
+        await sql`insert into business.business_hours_intervals(business_id,config_id,weekday,start_minute,end_minute)
+          select ${businessId},${configId},${weekday},480,1200
+          where not exists (select 1 from business.business_hours_intervals where business_id=${businessId} and config_id=${configId} and weekday=${weekday})`;
+      }
+    }
+    const staffBusinessPairs = [[ids.staffOwner, ids.b1], [ids.staffReception, ids.b1], [ids.staffBarber, ids.b1], [ids.staffOwnerB2, ids.b2]] as const;
+    for (const [staffId, businessId] of staffBusinessPairs) {
+      const [createdSchedule] = await sql`insert into team.staff_weekly_schedules(business_id,staff_member_id)
+        select ${businessId},${staffId} where not exists (select 1 from team.staff_weekly_schedules where business_id=${businessId} and staff_member_id=${staffId})
+        returning id`;
+      const scheduleId = createdSchedule?.id ?? (await sql`select id from team.staff_weekly_schedules where business_id=${businessId} and staff_member_id=${staffId} limit 1`)[0]!.id;
+      for (const weekday of weekdays) {
+        await sql`insert into team.staff_schedule_intervals(business_id,weekly_schedule_id,weekday,start_minute,end_minute)
+          select ${businessId},${scheduleId},${weekday},480,1200
+          where not exists (select 1 from team.staff_schedule_intervals where business_id=${businessId} and weekly_schedule_id=${scheduleId} and weekday=${weekday})`;
+      }
+    }
+
+    // Booking Policy vigente: prerequisito real de ausencias y horizonte de
+    // reserva. Público deshabilitado para no alterar la postura pública.
+    for (const businessId of [ids.b1, ids.b2]) {
+      const [createdPolicy] = await sql`insert into business.booking_policy_versions(business_id,version_number,public_booking_enabled,horizon_calendar_dates,min_lead_minutes,start_step_minutes,cancel_cutoff_minutes,reschedule_cutoff_minutes,created_by)
+        select ${businessId},1,false,60,0,15,0,0,${ids.owner}
+        where not exists (select 1 from business.booking_policy_versions where business_id=${businessId})
+        returning id`;
+      const policyId = createdPolicy?.id ?? (await sql`select id from business.booking_policy_versions where business_id=${businessId} order by version_number desc limit 1`)[0]!.id;
+      await sql`insert into business.booking_policy_states(business_id,current_version_id) values (${businessId},${policyId})
+        on conflict (business_id) do nothing`;
+    }
+
     return { ids, emails, authIds, businessIds: { b1: ids.b1, b2: ids.b2 }, staffIds: { owner: ids.staffOwner, reception: ids.staffReception, barber: ids.staffBarber } };
   } finally {
     await sql.end();

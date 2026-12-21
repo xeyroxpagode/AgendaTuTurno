@@ -1,6 +1,7 @@
-import { DomainError } from "@youngkingz/contracts";
+import { DomainError, type Capability } from "@youngkingz/contracts";
 import { z } from "zod";
 import type { Actor } from "../iam/authorization.js";
+import { assertActorStillAuthorized } from "../iam/staff-authority.js";
 import { audit, executeOperation, type Tx } from "../system/operations.js";
 import { canonicalizeContacts, normalizeContactValue, validateUuid, type ContactCanonical, type ContactRow } from "./domain.js";
 
@@ -17,9 +18,10 @@ import { canonicalizeContacts, normalizeContactValue, validateUuid, type Contact
  *  · Sin auto-merge: teléfonos compartidos son fichas distintas.
  */
 
-async function lockProfile(tx: Tx, actor: Actor, clientProfileId: string) {
+async function lockProfile(tx: Tx, actor: Actor, clientProfileId: string, capability: Capability = "clients.manage") {
   const [row] = await tx`select id, revision from clients.client_profiles where business_id=${actor.businessId} and id=${clientProfileId} and lifecycle_state='active' for update` as unknown as { id: string; revision: number | string }[];
   if (!row) throw new DomainError("NOT_FOUND", "La ficha de cliente no existe", 404);
+  await assertActorStillAuthorized(tx, actor, capability);
   return { id: row.id, revision: Number(row.revision) };
 }
 
@@ -48,8 +50,11 @@ export async function createClientProfile(actor: Actor, raw: unknown, operationI
   const contacts = canonicalizeContacts(input.contacts ?? []);
 
   return executeOperation(
-    { operationId, command: "clients.profile.create", actor, payload: { name: input.name, firstName: input.firstName, lastName: input.lastName, contacts } },
+    { operationId, command: "clients.profile.create", actor, payload: { name: input.name, firstName: input.firstName, lastName: input.lastName, contacts },
+      authorizeReplay: (tx) => assertActorStillAuthorized(tx, actor, "clients.manage"),
+    },
     async (tx) => {
+      await assertActorStillAuthorized(tx, actor, "clients.manage");
       const [created] = await tx`insert into clients.client_profiles(id, business_id, name, first_name, last_name, lifecycle_state, revision, idempotency_key, created_at, updated_at)
         values (gen_random_uuid(), ${actor.businessId}, ${input.name}, ${input.firstName ?? null}, ${input.lastName ?? null}, 'active', 1, ${operationId}, now(), now())
         returning id, revision` as unknown as { id: string; revision: number | string }[];
@@ -84,7 +89,9 @@ export async function updateClientProfile(actor: Actor, clientProfileId: string,
   validateUuid(clientProfileId);
 
   return executeOperation(
-    { operationId, command: "clients.profile.update", actor, payload: { clientProfileId, expectedRevision: input.expectedRevision, name: input.name, firstName: input.firstName, lastName: input.lastName } },
+    { operationId, command: "clients.profile.update", actor, payload: { clientProfileId, expectedRevision: input.expectedRevision, name: input.name, firstName: input.firstName, lastName: input.lastName },
+      authorizeReplay: (tx) => assertActorStillAuthorized(tx, actor, "clients.manage"),
+    },
     async (tx) => {
       const profile = await lockProfile(tx, actor, clientProfileId);
       if (input.expectedRevision !== profile.revision) {
@@ -126,9 +133,11 @@ export async function addClientContact(actor: Actor, clientProfileId: string, ra
   if (normalizedValue === "") throw new DomainError("VALIDATION_ERROR", "El valor del contacto no es válido.", 400);
 
   return executeOperation(
-    { operationId, command: "clients.contact.add", actor, payload: { clientProfileId, type: input.type, value: input.value, label: input.label, isPrimary: input.isPrimary } },
+    { operationId, command: "clients.contact.add", actor, payload: { clientProfileId, type: input.type, value: input.value, label: input.label, isPrimary: input.isPrimary },
+      authorizeReplay: (tx) => assertActorStillAuthorized(tx, actor, "clients.manage"),
+    },
     async (tx) => {
-      await lockProfile(tx, actor, clientProfileId);
+      const profile = await lockProfile(tx, actor, clientProfileId);
       const currentContacts = await readContacts(tx, actor, clientProfileId);
 
       const dup = currentContacts.find((c) => c.type === input.type && c.normalizedValue === normalizedValue);
@@ -141,7 +150,6 @@ export async function addClientContact(actor: Actor, clientProfileId: string, ra
 
       await insertContact(tx, actor, clientProfileId, { type: input.type, value: input.value.trim(), normalizedValue, label: input.label ?? null, isPrimary });
 
-      const profile = await lockProfile(tx, actor, clientProfileId);
       const nextRevision = await incrementRevision(tx, actor, clientProfileId, profile.revision);
 
       await audit(tx, {
@@ -161,9 +169,11 @@ export async function updateClientContact(actor: Actor, clientProfileId: string,
   validateUuid(contactId, "contactId");
 
   return executeOperation(
-    { operationId, command: "clients.contact.update", actor, payload: { clientProfileId, contactId, type: input.type, value: input.value, label: input.label, isPrimary: input.isPrimary } },
+    { operationId, command: "clients.contact.update", actor, payload: { clientProfileId, contactId, type: input.type, value: input.value, label: input.label, isPrimary: input.isPrimary },
+      authorizeReplay: (tx) => assertActorStillAuthorized(tx, actor, "clients.manage"),
+    },
     async (tx) => {
-      await lockProfile(tx, actor, clientProfileId);
+      const profile = await lockProfile(tx, actor, clientProfileId);
 
       const [contact] = await tx`select id, type, value, normalized_value "normalizedValue", label, is_primary "isPrimary" from clients.client_contacts where id=${contactId} and business_id=${actor.businessId} and client_profile_id=${clientProfileId} for update` as unknown as ContactRow[];
       if (!contact) throw new DomainError("NOT_FOUND", "El contacto no existe.", 404);
@@ -184,10 +194,9 @@ export async function updateClientContact(actor: Actor, clientProfileId: string,
         nextIsPrimary !== contact.isPrimary || nextLabel !== contact.label;
 
       if (!changed) {
-        return { clientProfileId, revision: (await lockProfile(tx, actor, clientProfileId)).revision, changed: false, contactId };
+        return { clientProfileId, revision: profile.revision, changed: false, contactId };
       }
 
-      const profile = await lockProfile(tx, actor, clientProfileId);
       const nextRevision = await incrementRevision(tx, actor, clientProfileId, profile.revision);
 
       if (nextIsPrimary) {
@@ -214,9 +223,11 @@ export async function createClientNote(actor: Actor, clientProfileId: string, ra
   if (text === "") throw new DomainError("VALIDATION_ERROR", "El texto de la nota es obligatorio.", 400);
 
   return executeOperation(
-    { operationId, command: "clients.note.create", actor, payload: { clientProfileId, text, replacesNoteId: input.replacesNoteId } },
+    { operationId, command: "clients.note.create", actor, payload: { clientProfileId, text, replacesNoteId: input.replacesNoteId },
+      authorizeReplay: (tx) => assertActorStillAuthorized(tx, actor, "clients.notes.manage"),
+    },
     async (tx) => {
-      await lockProfile(tx, actor, clientProfileId);
+      await lockProfile(tx, actor, clientProfileId, "clients.notes.manage");
 
       if (input.replacesNoteId) {
         const [replaced] = await tx`select id from clients.client_notes where id=${input.replacesNoteId} and business_id=${actor.businessId} and client_profile_id=${clientProfileId} for update` as unknown as { id: string }[];

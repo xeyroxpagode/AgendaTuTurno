@@ -7,6 +7,7 @@ import { requireCapability } from "../h05/domain.js";
 
 export const checkoutQuerySchema = z.object({
   status: z.enum(["PENDING", "MONEY_CONFIRMED", "DELIVERED", "DELIVERY_PENDING", "RESOLVED", "FAILED", "UNKNOWN", "ALL"]).default("ALL"),
+  queue: z.literal("FOLLOW_UP").optional(),
   saleId: z.string().uuid().optional(),
   before: z.string().datetime().optional(),
   beforeId: z.string().uuid().optional(),
@@ -24,6 +25,7 @@ export async function listCheckouts(actor: Actor, query: z.infer<typeof checkout
       from checkout.checkouts c
      where c.business_id = ${actor.businessId}
         ${query.status !== "ALL" ? sql`and c.status = ${query.status}` : sql``}
+        ${query.queue === "FOLLOW_UP" ? sql`and c.status in ('PENDING','UNKNOWN','DELIVERY_PENDING')` : sql``}
         ${query.saleId ? sql`and c.sale_id=${query.saleId}` : sql``}
         ${query.before ? query.beforeId ? sql`and (c.created_at,c.id)<(${query.before}::timestamptz,${query.beforeId}::uuid)` : sql`and c.created_at<${query.before}::timestamptz` : sql``}
      order by c.created_at desc, c.id desc

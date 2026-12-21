@@ -1,10 +1,11 @@
 import { DomainError, terminateSessionsSchema } from "@youngkingz/contracts";
+import { tenantOrigin } from "../../lib/commercial.js";
 import { runtime, supabaseAdmin } from "../../lib/runtime.js";
 import { rows, sql } from "../../lib/sql.js";
 import type { Actor } from "./authorization.js";
 
-export async function requestStaffPasswordRecovery(email: string) {
-  const redirectTo = new URL("/auth/callback", runtime.webOrigin).href;
+export async function requestStaffPasswordRecovery(email: string, origin?: string) {
+  const redirectTo = new URL("/auth/callback", tenantOrigin(origin) ? origin : runtime.webOrigin).href;
   await supabaseAdmin.auth.resetPasswordForEmail(email, { redirectTo });
   return { accepted: true, message: "If the account exists, recovery instructions will be sent." };
 }

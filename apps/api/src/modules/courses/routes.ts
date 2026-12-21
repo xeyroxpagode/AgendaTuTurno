@@ -120,13 +120,21 @@ export function registerCourseRoutes(app: FastifyInstance, authenticate: PreHand
     const result = await completeSession(actor, { sessionId: id }, op(request)); return { data: result.data, replayed: result.replayed };
   });
 
-  /** CAP-07-05 · Discovery público. Sólo PUBLICADOS; sin CTA académico. */
+  /**
+   * TP27 · REV-C08.02 · Discovery pública de cursos APAGADA por defecto en el
+   * MVP (flag server-side reversible). No se borra ningún dato: el ciclo de
+   * vida Staff y las ocupaciones de agenda siguen intactos.
+   */
+  const publicCoursesEnabled = () => process.env.PUBLIC_COURSES_ENABLED === "true";
+
   app.get("/v1/public/businesses/:businessId/courses", async (request) => {
     const parsed = publicCourseListSchema.safeParse(request.params);
     if (!parsed.success) throw new DomainError("NOT_FOUND", "Este enlace no corresponde a una barbería activa", 404);
+    // Respuesta neutra "no disponible": no filtra cursos ni existencia del negocio.
+    if (!publicCoursesEnabled()) throw new DomainError("NOT_FOUND", "Cursos no disponibles", 404);
     return { data: await publicCourses(parsed.data.businessId) };
   });
 
-  app.get("/v1/public/course-businesses", async () => ({ data: await publicCourseBusinesses() }));
+  app.get("/v1/public/course-businesses", async () => ({ data: publicCoursesEnabled() ? await publicCourseBusinesses() : [] }));
 }
 

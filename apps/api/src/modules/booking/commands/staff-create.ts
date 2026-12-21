@@ -32,6 +32,7 @@ export type StaffCreateInput = {
   clientProfileId?: string;
   reason?: string;
   operationId: string;
+  authorize?: (tx: Tx) => Promise<void>;
   now?: Date;
 };
 
@@ -63,8 +64,19 @@ export async function createStaffReservation(input: StaffCreateInput): Promise<S
       reason: input.reason ?? null,
       ...(input.clientProfileId ? { clientProfileId: input.clientProfileId, contact: input.contact } : {}),
     },
+    authorizeReplay: async (tx) => {
+      await input.authorize?.(tx);
+      if (input.clientProfileId) return;
+      const [reservation] = await tx`select contact_snapshot->>'name' name, contact_snapshot->>'phone' phone,
+        contact_snapshot->>'email' email from booking.reservations
+        where business_id=${input.businessId} and created_operation_id=${input.operationId}`;
+      if (!reservation || reservation.name !== input.contact.name || reservation.phone !== input.contact.phone || reservation.email !== (input.contact.email ?? null)) {
+        throw new DomainError("IDEMPOTENCY_CONFLICT", "The operation was already used with different contact information", 409);
+      }
+    },
   }, async (tx) => {
     await lockAvailabilityGuard(tx, input.businessId);
+    await input.authorize?.(tx);
 
     const [business] = await tx`select id,timezone from business.businesses where id=${input.businessId}`;
     if (!business) throw new DomainError("BOOKING_NOT_FOUND", "Business not found", 404);

@@ -59,7 +59,7 @@ test.describe.configure({ mode: "serial" });
 async function login(page: Page) {
   await page.goto("/login");
   await page.getByLabel("Correo").fill(ctx.email);
-  await page.getByLabel("Contraseña").fill(ctx.password);
+  await page.getByLabel("Contraseña", { exact: true }).fill(ctx.password);
   await page.getByRole("button", { name: "Ingresar", exact: true }).click();
   await expect(page).not.toHaveURL(/\/login/);
 }
@@ -114,6 +114,7 @@ test.afterAll(async () => {
 
 test("Owner navega las superficies H05 con permisos reales", async ({ page }, info) => {
   await login(page);
+  await page.getByRole("link", { name: "Más" }).first().click();
   await expect(page.getByRole("link", { name: "Caja", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Ventas", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Cobro", exact: true })).toBeVisible();
@@ -121,11 +122,16 @@ test("Owner navega las superficies H05 con permisos reales", async ({ page }, in
 
   for (const [path, testid] of [
     ["/caja", "cash-panel"], ["/ventas", "sales-panel"], ["/cobro", "checkout-panel"],
-    ["/finanzas", "obligations-panel"], ["/correcciones", "corrections-panel"], ["/cobro-incierto", "unknown-panel"]
+    ["/correcciones", "corrections-panel"], ["/cobro-incierto", "unknown-panel"]
   ] as const) {
     await page.goto(path);
     await expect(page.getByTestId(testid)).toBeVisible();
   }
+
+  // Obligaciones: la capacidad vive en su pestaña explícita de Finanzas.
+  await page.goto("/finanzas");
+  await page.getByRole("tab", { name: "Pendientes" }).click();
+  await expect(page.getByTestId("obligations-panel")).toBeVisible();
 
   await page.goto("/caja");
   await expect(page.getByTestId("cash-session")).toBeVisible();

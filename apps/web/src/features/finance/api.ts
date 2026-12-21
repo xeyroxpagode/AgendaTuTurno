@@ -22,6 +22,7 @@ export type CashSnapshot = {
 export type SaleView = {
   id: string; status: string; source: string; totalMinor: number; settledMinor: number;
   attendanceId?: string | null;
+  attendanceName?: string | null;
   balance: "PENDING" | "PARTIAL" | "SETTLED"; revision: number;
   createdAt: string; lines: Array<{ name: string; kind: string; quantity: number; unitPriceMinor: number; lineTotalMinor: number }>;
 };
@@ -76,7 +77,7 @@ export async function readFinancePages<T>(load: (cursor: FinanceCursor) => Promi
 }
 
 export const financeApi = {
-  cashSessions: (query: FinanceCursor & { status?: "OPEN" | "CLOSED" | "ALL"; limit?: number } = {}) => api<Array<Omit<CashSnapshot, "movements" | "reason"> & { cashboxName: string; currentExpectedMinor: number }>>(`/v1/cash/sessions${queryString(query)}`),
+  cashSessions: (query: FinanceCursor & { status?: "OPEN" | "CLOSED" | "ALL"; limit?: number } = {}, signal?: AbortSignal) => api<Array<Omit<CashSnapshot, "movements" | "reason"> & { cashboxName: string; currentExpectedMinor: number }>>(`/v1/cash/sessions${queryString(query)}`, signal ? { signal } : undefined),
   cashSnapshot: (id: string) => api<CashSnapshot>(`/v1/cash/sessions/${id}/snapshot`),
   openCash: (body: unknown, operationId: string) =>
     api<H05Result<CashSnapshot>>("/v1/cash/sessions", { method: "POST", body: JSON.stringify(body), operationId }),
@@ -85,7 +86,7 @@ export const financeApi = {
   cashMovement: (body: unknown, operationId: string) =>
     api<H05Result<CashSnapshot>>("/v1/cash/movements", { method: "POST", body: JSON.stringify(body), operationId }),
 
-  sales: (query: FinanceCursor & { status?: string; balance?: string; attendanceId?: string } = {}) => api<Array<SaleView & { settledMinor: number }>>(`/v1/sales${queryString({ limit: 100, ...query })}`),
+  sales: (query: FinanceCursor & { status?: string; balance?: string; attendanceId?: string; queue?: "COLLECTION" } = {}, signal?: AbortSignal) => api<Array<SaleView & { settledMinor: number }>>(`/v1/sales${queryString({ limit: 100, ...query })}`, signal ? { signal } : undefined),
   sale: (id: string) => api<SaleView>(`/v1/sales/${id}`),
   createSale: (body: unknown, operationId: string) =>
     api<H05Result<SaleView>>("/v1/sales", { method: "POST", body: JSON.stringify(body), operationId }),
@@ -94,7 +95,7 @@ export const financeApi = {
   cancelSale: (id: string, body: unknown, operationId: string) =>
     api<H05Result<SaleView>>(`/v1/sales/${id}/cancel`, { method: "POST", body: JSON.stringify(body), operationId }),
 
-  checkouts: (query: FinanceCursor & { status?: string; saleId?: string } = {}) => api<CheckoutView[]>(`/v1/checkout${queryString({ limit: 100, ...query })}`),
+  checkouts: (query: FinanceCursor & { status?: string; saleId?: string; queue?: "FOLLOW_UP" } = {}, signal?: AbortSignal) => api<CheckoutView[]>(`/v1/checkout${queryString({ limit: 100, ...query })}`, signal ? { signal } : undefined),
   checkout: (body: CreateCheckoutInput, operationId: string) =>
     api<H05Result<CheckoutSnapshot>>("/v1/checkout", { method: "POST", body: JSON.stringify(body), operationId }),
   resumeCheckout: (id: string, body: unknown, operationId: string) =>

@@ -1,5 +1,6 @@
 import { DomainError, replaceWeeklyScheduleSchema, weekdayNumber, weekdays } from "@youngkingz/contracts";
 import type { Actor } from "../iam/authorization.js";
+import { assertActorStillAuthorized } from "../iam/staff-authority.js";
 import { audit, executeOperation, type Tx } from "../system/operations.js";
 import { canonicalizeWeek, emptyWeek, weekIsEmpty, weeklySchedulesEqual, type CanonicalInterval, type CanonicalWeek } from "./domain.js";
 import { intervalsToCanonicalWeek, toStaffScheduleResponse, type IntervalRow } from "./mapper.js";
@@ -26,11 +27,13 @@ async function insertIntervals(tx: Tx, scheduleId: string, businessId: string, w
 export async function replaceWeeklySchedule(actor: Actor, staffMemberId: string, raw: unknown, operationId: string) {
   const input = replaceWeeklyScheduleSchema.parse(raw);
   const canonical = canonicalizeWeek(input.week);
+  const authorize = (tx: Tx) => assertActorStillAuthorized(tx, actor, "schedules.manage", { staffMemberId });
   return executeOperation(
-    { operationId, command: "schedules.weekly.replace", actor, payload: { staffMemberId, expectedRevision: input.expectedRevision, week: canonical } },
+    { operationId, command: "schedules.weekly.replace", actor, authorizeReplay: authorize, payload: { staffMemberId, expectedRevision: input.expectedRevision, week: canonical } },
     async (tx) => {
       // H03.U03 lock order: Business guard precedes every Staff/H02 aggregate lock.
       await lockAvailabilityGuard(tx, actor.businessId);
+      await authorize(tx);
       // 4. lock StaffMember (serialize concurrent writes and offboard) / 5. tenant
       const staff = await tx`select id, employment_status::text "employmentStatus" from team.staff_members where business_id = ${actor.businessId} and id = ${staffMemberId} for update`;
       if (!staff.length) throw new DomainError("NOT_FOUND", "Staff member not found", 404);

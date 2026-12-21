@@ -55,7 +55,7 @@ export const orderContactInput = z.object({
 
 export const orderRequestInput = z.object({
   businessId: z.string().uuid(),
-  lines: z.array(orderLineInput).min(1).max(MAX_ORDER_LINES),
+  lines: z.array(orderLineInput.extend({ expectedUnitPriceMinor: z.number().int().positive().max(2_147_483_647).optional() })).min(1).max(MAX_ORDER_LINES),
   contact: orderContactInput.optional(),
   clientProfileId: z.string().uuid().optional(),
 }).strict().refine(

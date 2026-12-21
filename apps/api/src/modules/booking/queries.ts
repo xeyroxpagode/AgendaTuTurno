@@ -50,6 +50,9 @@ export type AgendaRow = {
   staffMemberId: string;
   startsAt: string;
   endsAt: string;
+  /** Rango ocupado real (incluye buffers); distinto de la duración visible. */
+  occupiedStartsAt: string | null;
+  occupiedEndsAt: string | null;
   localDate: string;
   commercialTotalMinor: number;
   currency: string;
@@ -87,7 +90,9 @@ export async function listStaffAgenda(actor: Actor, query: AgendaQuery) {
 
   const items = await rows<AgendaRow>(sql`
     select r.id, r.status, r.revision::int "revision", r.staff_member_id "staffMemberId",
-           r.starts_at "startsAt", r.ends_at "endsAt", r.business_local_date "localDate", r.business_timezone_snapshot "businessTimezone",
+           r.starts_at "startsAt", r.ends_at "endsAt",
+           alloc.occupied_start_at "occupiedStartsAt", alloc.occupied_end_at "occupiedEndsAt",
+           r.business_local_date "localDate", r.business_timezone_snapshot "businessTimezone",
            r.commercial_total_minor::int "commercialTotalMinor", r.currency, r.owner_type "ownerType",
            r.contact_snapshot->>'name' "customerName",
            coalesce((select array_agg(i.service_name_snapshot order by i.position)
@@ -100,6 +105,8 @@ export async function listStaffAgenda(actor: Actor, query: AgendaQuery) {
             performed.id "attendanceId", performed.status::text "attendanceStatus"
        from booking.reservations r
        ${attendanceJoin(actor)}
+       left join availability.resource_allocations alloc
+         on alloc.business_id=r.business_id and alloc.source_type='RESERVATION' and alloc.source_id=r.id and alloc.status='ACTIVE'
      where r.business_id = ${actor.businessId}
        ${statusFilter} ${staffFilter} ${clientFilter} ${fromFilter} ${toFilter} ${cursorFilter}
      order by r.starts_at asc, r.id asc
@@ -116,11 +123,23 @@ export async function listStaffAgenda(actor: Actor, query: AgendaQuery) {
       ${query.fromDate ? sql`and a.local_date>=${query.fromDate}` : sql``}
       ${query.toDate ? sql`and a.local_date<=${query.toDate}` : sql``}
     order by a.visible_start_at,a.id limit ${query.limit}`) : [];
+  // Bloqueos operativos reales (ausencias aplicadas) del rango: la grilla no
+  // debe inferir "libre" cuando el profesional está ausente.
+  const operationalBlocks = await rows(sql`
+    select a.id, a.staff_member_id "staffMemberId", a.local_date "localDate",
+           a.visible_start_at "startsAt", a.visible_end_at "endsAt"
+    from availability.resource_allocations a
+    where a.business_id=${actor.businessId} and a.source_type='OPERATIONAL_BLOCK' and a.status='ACTIVE'
+      ${effectiveStaff ? sql`and a.staff_member_id=${effectiveStaff}` : sql``}
+      ${query.fromDate ? sql`and a.local_date>=${query.fromDate}` : sql``}
+      ${query.toDate ? sql`and a.local_date<=${query.toDate}` : sql``}
+    order by a.visible_start_at,a.id limit ${query.limit}`);
   const page = items.slice(0, query.limit);
   const last = page.at(-1);
   return {
     items: page,
     courseOccupancy,
+    operationalBlocks,
     nextCursor: items.length > query.limit && last ? encodeCursor(last.startsAt, last.id) : null,
   };
 }

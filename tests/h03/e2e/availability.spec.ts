@@ -29,15 +29,16 @@ test.afterAll(async()=>{await db.end();});
 async function login(page:import("@playwright/test").Page){
   await page.goto("/login");
   await page.getByLabel("Correo").fill("owner@youngkingz.local");
-  await page.getByLabel("Contraseña").fill("YoungKingZ-Owner-2026!");
+  await page.getByLabel("Contraseña", { exact: true }).fill("YoungKingZ-Owner-2026!");
   await page.getByRole("button",{name:"Ingresar"}).click();
-  await expect(page).toHaveURL(/\/team/);
+  await expect(page).toHaveURL(/\/resumen/);
 }
 
 test("H03.U03 Owner manages policy and queries real availability",async({page})=>{
   await page.goto("/availability");
   await expect(page).toHaveURL(/\/login\?reason=expired/);
   await login(page);
+  await page.getByRole("link", { name: "Más" }).first().click();
   await page.getByRole("link",{name:"Disponibilidad"}).click();
   await expect(page.getByRole("heading",{name:"Motor de disponibilidad"})).toBeVisible();
 
@@ -52,11 +53,17 @@ test("H03.U03 Owner manages policy and queries real availability",async({page})=
   await expect(page.getByText(/Versión 2|Versión 3|Versión 4/).first()).toBeVisible();
 
   await page.getByRole("tab",{name:"Consulta"}).click();
-  await page.getByLabel("Fecha").fill(queryDate);
+  const searchSection = page.locator("section").filter({ has: page.getByRole("heading", { name: "Consulta pública real" }) });
+  await searchSection.locator(".yk-date-input").fill(queryDate);
   await page.getByLabel("Corte clásico").check();
+  const allocationsBefore=(await db`select count(*)::int count from availability.resource_allocations where business_id=${businessId}`)[0]!.count;
   await page.getByRole("button",{name:"Consultar disponibilidad"}).click();
   await expect(page.locator(".availability-slot").first()).toBeVisible();
-  expect(await db`select count(*)::int count from availability.resource_allocations where business_id=${businessId}`).toEqual([{count:0}]);
+  // La consulta no debe bloquear ni crear ocupaciones (invariante, sin depender de residuos de otras suites).
+  const afterSearch = (await db`select count(*)::int count from availability.resource_allocations where business_id=${businessId}`)[0]!.count;
+  expect(afterSearch).toBe(allocationsBefore);
+  // Además: ninguna allocation NUEVA creada desde el inicio de la consulta.
+  expect((await db`select count(*)::int count from availability.resource_allocations where business_id=${businessId} and created_at >= now() - interval '2 minutes'`)[0]!.count).toBe(0);
   expect((await db`select id from catalog.services where id=${serviceId}`).length).toBe(1);
 });
 

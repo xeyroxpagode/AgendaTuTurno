@@ -1,7 +1,7 @@
 import { DomainError, createCorrectionSchema } from "@youngkingz/contracts";
 import type { Actor } from "../iam/authorization.js";
-import { audit, executeOperation, type Tx } from "../system/operations.js";
-import { conflict, lockBusiness, missing, requireCapability } from "../h05/domain.js";
+import { audit, type Tx } from "../system/operations.js";
+import { conflict, executeFinancialCommand, missing, requireCapability } from "../h05/domain.js";
 import { performMovementCorrection } from "../inventory/commands.js";
 import { correctSale } from "../sales/commands.js";
 import { loadMoneyOperation } from "../money/domain.js";
@@ -36,17 +36,16 @@ export async function createCorrection(actor: Actor, body: unknown, operationId:
     // registra el before/after en `corrections.corrections`).
     return correctSale(actor, input.targetId, {
       reason: input.reason,
-      expectedRevision: (await currentSaleRevision(actor, input.targetId)),
+      expectedRevision: await originalSaleRevision(actor, input.targetId, operationId),
       lines: input.lines
-    }, operationId);
+    }, operationId, true);
   }
 
   if (input.type === "PHYSICAL") {
     requireCapability(actor, "inventory.adjust");
-    return executeOperation({
+    return executeFinancialCommand({
       actor, operationId, command: "correction.physical", payload: input
-    }, async (tx) => {
-      await lockBusiness(tx, actor.businessId);
+    }, ["corrections.create", "inventory.adjust"], async (tx) => {
       const [movement] = await tx`select id, kind::text kind, business_id "businessId" from inventory.movements where business_id = ${actor.businessId} and id = ${input.targetId}`;
       if (!movement) throw missing("ese movimiento de inventario");
       if (String(movement.kind) === "DELIVERY") {
@@ -73,10 +72,9 @@ export async function createCorrection(actor: Actor, body: unknown, operationId:
 
   if (input.type === "CASH") {
     requireCapability(actor, "cash.adjust");
-    return executeOperation({
+    return executeFinancialCommand({
       actor, operationId, command: "correction.cash", payload: input
-    }, async (tx) => {
-      await lockBusiness(tx, actor.businessId);
+    }, ["corrections.create", "cash.adjust"], async (tx) => {
       const [session] = await tx`select id, status::text status, revision::int revision from cash.cash_sessions where business_id = ${actor.businessId} and id = ${input.targetId} for update`;
       if (!session) throw missing("esa sesión de caja");
       if (session.status !== "OPEN") throw new DomainError("CASH_SESSION_CLOSED", "La sesión de caja está cerrada", 409);
@@ -104,10 +102,9 @@ export async function createCorrection(actor: Actor, body: unknown, operationId:
   // MONETARY: rectifica METADATOS y evidencia del cobro. NO genera dinero
   // nuevo, NO muta importes y NO devuelve stock.
   requireCapability(actor, "money.refund");
-  return executeOperation({
+  return executeFinancialCommand({
     actor, operationId, command: "correction.monetary", payload: input
-  }, async (tx) => {
-    await lockBusiness(tx, actor.businessId);
+  }, ["corrections.create", "money.refund"], async (tx) => {
     const operation = await loadMoneyOperation(tx, actor.businessId, input.targetId, true);
     const before = await moneyMetadataSnapshot(tx, actor.businessId, input.targetId);
     const [correction] = await tx`
@@ -131,9 +128,13 @@ export async function createCorrection(actor: Actor, body: unknown, operationId:
   });
 }
 
-async function currentSaleRevision(actor: Actor, saleId: string): Promise<number> {
+async function originalSaleRevision(actor: Actor, saleId: string, operationId: string): Promise<number> {
   const { database } = await import("../../lib/runtime.js");
-  const rows = await database.client`select revision::int revision from sales.sales where business_id = ${actor.businessId} and id = ${saleId}`;
+  const rows = await database.client`select coalesce(
+    (select (o.response_body->>'revision')::int - 1 from system.operation_attempts o
+     where o.business_id=s.business_id and o.actor_account_id=${actor.accountId} and o.operation_id=${operationId}
+       and o.command_name='sale.correct' and o.status='SUCCEEDED' and o.response_body->>'saleId'=s.id::text), s.revision)::int revision
+    from sales.sales s where s.business_id=${actor.businessId} and s.id=${saleId}`;
   const row = rows[0];
   if (!row) throw missing("esa venta");
   return Number(row.revision);

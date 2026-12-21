@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Actor } from "../../../apps/api/src/modules/iam/authorization.js";
 import { createSale, confirmSale, cancelSale } from "../../../apps/api/src/modules/sales/commands.js";
+import { listSales, saleQuerySchema } from "../../../apps/api/src/modules/sales/queries.js";
 import { database } from "../../../apps/api/src/lib/runtime.js";
 import {
   assertQaDatabase, createSellableItem, createTerminalAttendance, op, seedActor, seedBusiness
@@ -34,6 +35,15 @@ describe("H05 Sales (F01–F07, F39)", () => {
     await confirmSale(owner, String(result.data.saleId), { expectedRevision: result.data.revision, acceptPriceChanges: false }, op());
     const [row] = await database.client`select status::text status from sales.sales where id = ${result.data.saleId}`;
     expect(row!.status).toBe("CONFIRMED");
+    const query = saleQuerySchema.parse({ attendanceId, queue: "COLLECTION" });
+    const listed = await listSales(receptionist, query);
+    expect(listed).toHaveLength(1);
+    expect(listed[0]).toMatchObject({ id: result.data.saleId, status: "CONFIRMED", balance: "PENDING", attendanceName: "Cliente QA" });
+    expect(listed[0]).not.toHaveProperty("contactSnapshot");
+    const withoutAttendance = { ...receptionist, capabilities: new Set(receptionist.capabilities) };
+    withoutAttendance.capabilities.delete("attendance.read");
+    withoutAttendance.capabilities.delete("attendance.read.all");
+    expect((await listSales(withoutAttendance, query))[0]).not.toHaveProperty("attendanceName");
   });
 
   it("F02 · Attendance PARTIAL genera saldo PARTIAL only si hay cobro parcial", async () => {

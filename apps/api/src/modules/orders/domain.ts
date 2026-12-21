@@ -18,6 +18,7 @@ import type { Actor } from "../iam/authorization.js";
 import type { Tx } from "../system/operations.js";
 import { lockBusiness } from "../h05/domain.js";
 import { validateOrderCredentialInTx } from "../client-auth/order-credential.js";
+import { assertClientStillAuthorized, type AuthenticatedClientSession } from "../client-auth/session-authority.js";
 
 export { lockBusiness as lockOrderBusiness };
 
@@ -42,7 +43,7 @@ export function checkRevision(actual: number, expected: number): void {
 
 export type OrderPrincipal =
   | { kind: "STAFF"; actor: Actor }
-  | { kind: "CLIENT"; businessId: string; accountId: string }
+  | { kind: "CLIENT"; businessId: string; accountId: string; session?: AuthenticatedClientSession }
   | { kind: "GUEST"; businessId: string; orderId: string; credentialToken: string };
 
 export async function loadOrder(tx: Tx, businessId: string, id: string, forUpdate = false): Promise<ProductOrder> {
@@ -98,18 +99,24 @@ export interface ResolvedPublicLine {
 export async function resolvePublicLines(
   tx: Tx,
   businessId: string,
-  lines: ReadonlyArray<{ sku: string; quantity: number }>
+  lines: ReadonlyArray<{ sku: string; quantity: number; expectedUnitPriceMinor?: number }>
 ): Promise<ResolvedPublicLine[]> {
   if (!lines.length || lines.length > MAX_ORDER_LINES) throw new DomainError("VALIDATION_ERROR", "El pedido requiere entre 1 y 50 líneas", 400);
+  const items = await tx`
+    select sku, name, category, image_url "imageUrl", use::text use,
+           active, published, price_minor::int "priceMinor"
+      from inventory.items
+     where business_id = ${businessId} and sku = any(${lines.map(({ sku }) => sku)}::text[])
+     order by sku for share`;
+  const bySku = new Map(items.map((item) => [String(item.sku), item]));
   const result: ResolvedPublicLine[] = [];
   for (const line of lines) {
-    const [item] = await tx`
-      select sku, name, category, image_url "imageUrl", use::text use,
-             active, published, price_minor::int "priceMinor"
-        from inventory.items
-       where business_id = ${businessId} and sku = ${line.sku}`;
+    const item = bySku.get(line.sku);
     if (!item || !item.active || !item.published || item.use === "INTERNAL" || item.priceMinor === null) {
       throw new DomainError("ORDER_NOT_FOUND", `El producto ${line.sku} no está disponible para pedido`, 404);
+    }
+    if (line.expectedUnitPriceMinor !== undefined && line.expectedUnitPriceMinor !== Number(item.priceMinor)) {
+      throw new DomainError("STALE_REVISION", `El precio de ${line.sku} cambió. Revisá tu solicitud.`, 409);
     }
     result.push({
       sku: String(item.sku), name: String(item.name), category: String(item.category ?? ""),
@@ -253,6 +260,16 @@ export async function clientOrderView(tx: Tx, businessId: string, id: string): P
   };
 }
 
+export function guestOrderView(order: Pick<ClientOrderView, "id" | "status" | "revision" | "totalRequestedMinor" | "totalConfirmedMinor"> & {
+  lines: Array<Pick<ClientOrderView["lines"][number], "sku" | "name" | "quantity" | "confirmedQuantity">>;
+}) {
+  const { id, status, revision, totalRequestedMinor, totalConfirmedMinor, lines } = order;
+  return {
+    id, status, revision, totalRequestedMinor, totalConfirmedMinor,
+    lines: lines.map(({ sku, name, quantity, confirmedQuantity }) => ({ sku, name, quantity, confirmedQuantity })),
+  };
+}
+
 /**
  * Cliente registrado: vínculo `client_account_links` activo y verificado.
  * NUNCA se infiere por teléfono ni nombre (D08/Q28).
@@ -268,6 +285,17 @@ export async function verifiedClientProfile(tx: Tx, businessId: string, accountI
   return String(link.clientProfileId);
 }
 
+export async function authorizedOrderClientProfile(tx: Tx, principal: Extract<OrderPrincipal, { kind: "CLIENT" }>): Promise<string> {
+  const { session, accountId, businessId } = principal;
+  if (session) {
+    if (session.accountId !== accountId) {
+      throw new DomainError("SESSION_REVOKED", "La sesión Client ya no está autorizada", 401);
+    }
+    await assertClientStillAuthorized(tx, session);
+  }
+  return verifiedClientProfile(tx, businessId, accountId);
+}
+
 /** Autoridad de lectura/escritura sobre el recurso. Todo fallo ⇒ 404 (Q25/Q29). */
 export async function assertOrderAccess(tx: Tx, principal: OrderPrincipal, orderId: string, expectedBusinessId?: string): Promise<ProductOrder> {
   if (principal.kind === "STAFF") {
@@ -277,7 +305,7 @@ export async function assertOrderAccess(tx: Tx, principal: OrderPrincipal, order
   }
   const businessId = principal.businessId;
   if (principal.kind === "CLIENT") {
-    const clientProfileId = await verifiedClientProfile(tx, businessId, principal.accountId);
+    const clientProfileId = await authorizedOrderClientProfile(tx, principal);
     const order = await loadOrder(tx, businessId, orderId);
     if (order.customerKind !== "CLIENT" || order.clientProfileId !== clientProfileId
         || (order.customerAccountId !== null && order.customerAccountId !== principal.accountId)) throw notFound();

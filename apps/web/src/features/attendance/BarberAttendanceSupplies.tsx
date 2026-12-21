@@ -1,13 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, ErrorState, Field, LoadingState } from "@youngkingz/ui";
+import { Button, ErrorState, Field, LoadingState, StatusPill } from "@youngkingz/ui";
 import { QuantityStepper } from "@youngkingz/ui/interaction";
 import { useDurableOperation } from "@/features/finance/useDurableOperation";
 import { loadInventory, loadMovements, type InventorySnapshot, type StockItem, type StockMovement } from "@/features/inventory/api";
 import type { AttendanceSummary } from "./api";
-
-const suggestedNames = ["cuchilla", "banda de cuello"];
 
 async function linkedConsumptions(attendance: AttendanceSummary) {
   const moves: StockMovement[] = [];
@@ -42,36 +40,35 @@ export function BarberAttendanceSupplies({ attendance, scope }: { attendance: At
   const options = snapshot.items.filter((item) => item.active && item.use !== "SALE");
   const locations = snapshot.locations.filter((entry) => entry.active);
   if (!locations.length || !options.length) return <p className="muted">No hay insumos y ubicaciones disponibles para registrar consumos.</p>;
-  const suggested = suggestedNames.flatMap((name) => {
-    const matches = options.filter((item) => item.name.trim().toLocaleLowerCase("es-AR") === name);
-    return matches.length === 1 ? matches : [];
-  });
-  const extras = options.filter((item) => !suggested.includes(item));
-
-  function line(item: StockItem, suggestedQuantity: number) {
-    if (!snapshot) return null;
-    const used = previous.flatMap((move) => move.entries).filter((entry) => entry.sku === item.sku).reduce((sum, entry) => sum - entry.delta, 0);
-    return <SupplyLine key={item.id} attendance={attendance} inventory={snapshot} item={item} scope={scope} used={used} suggestedQuantity={suggestedQuantity} />;
-  }
-
-  return <>
-    {suggested.length > 0 && <ul className="attendance-supplies">{suggested.map((item) => line(item, 1))}</ul>}
-    {extras.length > 0 && <details open={suggested.length === 0 || undefined}>
-      <summary>Otros insumos</summary><ul className="attendance-supplies">{extras.map((item) => line(item, 0))}</ul>
-    </details>}
-  </>;
+  const usedEntries = previous.flatMap((move) => move.entries);
+  return <details open>
+    <summary>Insumos disponibles</summary>
+    <ul className="attendance-supplies">
+      {options.map((item) => {
+        const used = usedEntries.filter((entry) => entry.sku === item.sku).reduce((sum, entry) => sum - entry.delta, 0);
+        return <SupplyLine key={item.id} attendance={attendance} inventory={snapshot} item={item} scope={scope} used={used} />;
+      })}
+    </ul>
+  </details>;
 }
 
-function SupplyLine({ attendance, inventory, item, scope, used, suggestedQuantity }: {
-  attendance: AttendanceSummary; inventory: InventorySnapshot; item: StockItem; scope: string; used: number; suggestedQuantity: number;
+function SupplyLine({ attendance, inventory, item, scope, used }: {
+  attendance: AttendanceSummary; inventory: InventorySnapshot; item: StockItem; scope: string; used: number;
 }) {
   const locations = inventory.locations.filter((entry) => entry.active);
   const own = locations.find((entry) => entry.staffMemberId === attendance.attendedByStaffMemberId);
   const [locationId, setLocationId] = useState(own?.id ?? locations[0]?.id ?? "");
-  const [quantity, setQuantity] = useState(used > 0 ? 0 : suggestedQuantity);
+  const [quantity, setQuantity] = useState(0);
   const [registered, setRegistered] = useState<{ quantity: number; discrepancy: boolean }>();
   const operation = useDurableOperation<{ discrepancy: boolean }>(`${scope}:attendance-supply:${attendance.id}:${item.sku}`);
-  const physical = inventory.positions.find((entry) => entry.sku === item.sku && entry.locationId === locationId && entry.purpose === "INTERNAL")?.physical ?? 0;
+  const position = inventory.positions.find((entry) => entry.sku === item.sku && entry.locationId === locationId && entry.purpose === "INTERNAL");
+  const physical = position?.physical ?? 0;
+  const minimum = position?.minimum ?? null;
+  // REV-B03.01/02 · alerta semántica sólo cuando hay un criterio real:
+  // déficit (saldo negativo) o mínimo CONFIGURADO superado. Normal = sin píldora.
+  const attention = physical < 0 ? { tone: "danger" as const, label: `Falta conciliar ${Math.abs(physical)}` }
+    : minimum !== null && physical < minimum ? { tone: "warning" as const, label: `Bajo mínimo (${physical}/${minimum})` }
+    : null;
   const confirm = async (mode: "new" | "recover" | "replay") => {
     const original = operation.request?.body as { quantity?: number } | undefined;
     const result = mode === "recover" ? await operation.recover() : mode === "replay" ? await operation.replay() : await operation.run({
@@ -85,6 +82,7 @@ function SupplyLine({ attendance, inventory, item, scope, used, suggestedQuantit
 
   return <li className="attendance-supply-line">
     <strong>{item.name}</strong>
+    {attention && <StatusPill tone={attention.tone}>{attention.label}</StatusPill>}
     {registered || (used > 0 && !operation.request) ? <p role="status">{registered ? registered.quantity : used} {item.unit} · Consumo registrado{registered?.discrepancy ? " con discrepancia de stock" : ""}.</p> : <>
       <QuantityStepper label={item.name} value={quantity} disabled={operation.locked} onChange={setQuantity} />
       {quantity > 0 && locations.length > 1 && <Field label={`Ubicación de ${item.name}`}>

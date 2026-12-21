@@ -1,3 +1,4 @@
+import { commercialPath } from "@/lib/commercial-routes";
 import { ApiError } from "@/lib/api/client";
 
 const base = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:4100";
@@ -17,8 +18,6 @@ export type PublicProfessional = {
 };
 export type PublicBusiness = {
   id: string;
-  /** Identificador público estable para /barberias/[slug]. */
-  slug?: string;
   name: string;
   tagline?: string | null;
   coverUrl?: string | null;
@@ -35,9 +34,9 @@ export type GuestOperation = { id: string; intentId: string; proof: string };
 export type GuestResult = { reservationId: string };
 type Contact = { name: string; phone: string; email: string };
 
-export function businessHref(path: string, businessId: string, selection?: Record<string, string>) {
+export function businessHref(path: string, _businessId: string, selection?: Record<string, string>) {
   const query = new URLSearchParams(selection);
-  if (businessId) query.set("businessId", businessId);
+  path = commercialPath(path);
   return query.size ? `${path}?${query}` : path;
 }
 
@@ -94,4 +93,6 @@ export const publicStore = {
     }, { "x-operation-id": operation.id })),
   recoverGuest: (id: string, operation: GuestOperation) =>
     request<{ result?: GuestResult; guestToken?: string }>(path(id, `booking-operations/${operation.id}`), { headers: { "x-intent-proof": operation.proof } }),
+  recoverGuestAccess: (id: string, operationId: string, proof: string) =>
+    request<{ result: { reservationId: string }; guestToken: string }>(path(id, `booking-operations/${operationId}`), { headers: { "x-intent-proof": proof } }),
 };

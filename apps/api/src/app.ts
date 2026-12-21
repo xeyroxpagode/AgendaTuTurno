@@ -1,3 +1,4 @@
+import { tenantOrigin } from "./lib/commercial.js";
 import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
 import cors from "@fastify/cors";
 import swagger from "@fastify/swagger";
@@ -34,6 +35,7 @@ import { registerOrdersRoutes } from "./modules/orders/routes.js";
 import { registerCourseRoutes } from "./modules/courses/routes.js";
 import { registerEconomyRoutes } from "./modules/settlement/routes.js";
 import { registerReportingRoutes } from "./modules/reporting/routes.js";
+import { registerMediaRoutes } from "./modules/media/routes.js";
 import "./plugins/auth.js";
 
 const uuidParam = z.object({ id: z.string().uuid() });
@@ -57,7 +59,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
   await app.register(cors, {
     origin(origin, callback) {
-      if (!origin || runtime.corsAllowlist.includes(origin)) callback(null, true);
+      if (!origin || tenantOrigin(origin) || runtime.corsAllowlist.includes(origin)) callback(null, true);
       else callback(new DomainError("FORBIDDEN", "Origen no autorizado", 403), false);
     },
     credentials: true,
@@ -147,7 +149,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.post("/v1/iam/password-recovery", async request => {
     // TP08 · CL12 · límite por IP+operación; respuesta idéntica para exista o no la cuenta.
     enforceRateLimit(`password-recovery:${request.ip}`, 10, 60_000);
-    return requestStaffPasswordRecovery(z.object({email:z.string().trim().email()}).parse(request.body).email);
+    return requestStaffPasswordRecovery(z.object({email:z.string().trim().email()}).parse(request.body).email, request.headers.origin);
   });
 
   app.get("/v1/operations/:operationId", { preHandler: authenticate }, async (request, reply) => {
@@ -177,5 +179,6 @@ export async function buildApp(): Promise<FastifyInstance> {
   await registerCourseRoutes(app, authenticate);
   await registerEconomyRoutes(app, authenticate);
   await registerReportingRoutes(app, authenticate);
+  await registerMediaRoutes(app);
   return app;
 }

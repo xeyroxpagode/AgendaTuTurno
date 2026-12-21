@@ -100,6 +100,21 @@ async function candidatesForDate(client:SqlClient,business:Business,serviceIds:s
 
 export type ResolvedSlot={staffMemberId:string;localDate:string;visibleStartMinute:number;visibleEndMinute:number;occupiedStartMinute:number;occupiedEndMinute:number;visibleStartAt:Date;visibleEndAt:Date;occupiedStartAt:Date;occupiedEndAt:Date;occupiedMinutes:number;visibleMinutes:number;policy:Policy;services:ServiceRequirement[]};
 
+/**
+ * TP43 · PF: resolución pura sobre datos YA cargados (business/policy/services/
+ * candidates). Lista y búsqueda comparten EXACTAMENTE esta lógica para no
+ * duplicar reglas ni volver a consultar la base por cada minuto.
+ */
+function resolveFrom(input:{business:Business;policy:Policy;candidates:Candidate[];requirements:ServiceRequirement[];services:ServiceRequirement[];businessId:string;serviceIds:string[];localDate:string;visibleStartMinute:number;professionalPreference:ProfessionalPreference;now:Date;allowPastSlot?:boolean}):ResolvedSlot{
+  if(input.visibleStartMinute%input.policy.startStepMinutes!==0)throw new DomainError("NO_AVAILABILITY","The requested start is outside the booking cadence",409);
+  const sequence=composeServiceSequence(input.visibleStartMinute,input.requirements);if(sequence.occupiedStartMinute<0||sequence.occupiedEndMinute>1440)throw new DomainError("NO_AVAILABILITY","The service sequence crosses the operational date",409);
+  const available=input.candidates.filter(candidate=>intervalContains(candidate.available,sequence.occupiedStartMinute,sequence.occupiedEndMinute));if(!available.length)throw new DomainError("SLOT_CONFLICT","The requested slot is no longer available",409);
+  const visibleStartAt=localDateTimeToInstant(input.localDate,sequence.visibleStartMinute,input.business.timezone);const occupiedStartAt=localDateTimeToInstant(input.localDate,sequence.occupiedStartMinute,input.business.timezone);const visibleEndAt=localDateTimeToInstant(input.localDate,sequence.visibleEndMinute,input.business.timezone);const occupiedEndAt=localDateTimeToInstant(input.localDate,sequence.occupiedEndMinute,input.business.timezone);
+  if(!input.allowPastSlot&&(occupiedStartAt.getTime()<input.now.getTime()||visibleStartAt.getTime()<input.now.getTime()+input.policy.minLeadMinutes*60000))throw new DomainError("PAST_START_TIME","Start or required preparation is already in the past",409);
+  let selected=available[0]!;if(input.professionalPreference.type==="ANY"){const seed=`${input.businessId}:${input.localDate}:${input.visibleStartMinute}:${input.serviceIds.join(",")}`;const tieOrder=deterministicCandidateOrder(seed,available.map(item=>item.id));selected=[...available].sort((a,b)=>compareRelativeLoad(a,b)||tieOrder.indexOf(a.id)-tieOrder.indexOf(b.id))[0]!;}
+  return{staffMemberId:selected.id,localDate:input.localDate,visibleStartMinute:sequence.visibleStartMinute,visibleEndMinute:sequence.visibleEndMinute,occupiedStartMinute:sequence.occupiedStartMinute,occupiedEndMinute:sequence.occupiedEndMinute,visibleStartAt,visibleEndAt,occupiedStartAt,occupiedEndAt,occupiedMinutes:sequence.occupiedMinutes,visibleMinutes:sequence.visibleMinutes,policy:input.policy,services:input.services};
+}
+
 export async function resolveSlot(client:SqlClient,input:{businessId:string;serviceIds:string[];localDate:string;visibleStartMinute:number;professionalPreference:ProfessionalPreference;requirePublic:boolean;now:Date;termsOverride?:ServiceRequirement[];allowPastSlot?:boolean}):Promise<ResolvedSlot>{
   if (new Set(input.serviceIds).size !== input.serviceIds.length) throw new DomainError("VALIDATION_ERROR", "Service IDs must be distinct", 400);
   const business=await loadBusiness(client,input.businessId);const policy=await loadPolicy(client,input.businessId,input.requirePublic);const today=businessLocalDate(input.now,business.timezone);
@@ -107,19 +122,25 @@ export async function resolveSlot(client:SqlClient,input:{businessId:string;serv
   // existente (reasignación de profesional): no crean un compromiso comercial
   // nuevo, por lo que el horizonte de reserva y la anticipación no aplican.
   if(!input.allowPastSlot)assertWithinHorizon(input.localDate,today,policy.horizonCalendarDates);
-  if(input.visibleStartMinute%policy.startStepMinutes!==0)throw new DomainError("NO_AVAILABILITY","The requested start is outside the booking cadence",409);
-  const services=await loadServices(client,input.businessId,input.serviceIds,input.requirePublic);const requirements= input.termsOverride && input.termsOverride.length === input.serviceIds.length ? input.termsOverride : services;const sequence=composeServiceSequence(input.visibleStartMinute,requirements);if(sequence.occupiedStartMinute<0||sequence.occupiedEndMinute>1440)throw new DomainError("NO_AVAILABILITY","The service sequence crosses the operational date",409);
-  const candidates=await candidatesForDate(client,business,input.serviceIds,input.localDate,input.professionalPreference);const available=candidates.filter(candidate=>intervalContains(candidate.available,sequence.occupiedStartMinute,sequence.occupiedEndMinute));if(!available.length)throw new DomainError("SLOT_CONFLICT","The requested slot is no longer available",409);
-  const visibleStartAt=localDateTimeToInstant(input.localDate,sequence.visibleStartMinute,business.timezone);const occupiedStartAt=localDateTimeToInstant(input.localDate,sequence.occupiedStartMinute,business.timezone);const visibleEndAt=localDateTimeToInstant(input.localDate,sequence.visibleEndMinute,business.timezone);const occupiedEndAt=localDateTimeToInstant(input.localDate,sequence.occupiedEndMinute,business.timezone);
-  if(!input.allowPastSlot&&(occupiedStartAt.getTime()<input.now.getTime()||visibleStartAt.getTime()<input.now.getTime()+policy.minLeadMinutes*60000))throw new DomainError("PAST_START_TIME","Start or required preparation is already in the past",409);
-  let selected=available[0]!;if(input.professionalPreference.type==="ANY"){const seed=`${input.businessId}:${input.localDate}:${input.visibleStartMinute}:${input.serviceIds.join(",")}`;const tieOrder=deterministicCandidateOrder(seed,available.map(item=>item.id));selected=[...available].sort((a,b)=>compareRelativeLoad(a,b)||tieOrder.indexOf(a.id)-tieOrder.indexOf(b.id))[0]!;}
-  return{staffMemberId:selected.id,localDate:input.localDate,visibleStartMinute:sequence.visibleStartMinute,visibleEndMinute:sequence.visibleEndMinute,occupiedStartMinute:sequence.occupiedStartMinute,occupiedEndMinute:sequence.occupiedEndMinute,visibleStartAt,visibleEndAt,occupiedStartAt,occupiedEndAt,occupiedMinutes:sequence.occupiedMinutes,visibleMinutes:sequence.visibleMinutes,policy,services};
+  const services=await loadServices(client,input.businessId,input.serviceIds,input.requirePublic);const requirements= input.termsOverride && input.termsOverride.length === input.serviceIds.length ? input.termsOverride : services;
+  const candidates=await candidatesForDate(client,business,input.serviceIds,input.localDate,input.professionalPreference);
+  return resolveFrom({business,policy,candidates,requirements,services,businessId:input.businessId,serviceIds:input.serviceIds,localDate:input.localDate,visibleStartMinute:input.visibleStartMinute,professionalPreference:input.professionalPreference,now:input.now,allowPastSlot:input.allowPastSlot});
 }
 
 export async function searchAvailability(businessId:string,raw:unknown,now:Date=new Date(),requirePublic=true){
   const input:AvailabilitySearchInput=availabilitySearchSchema.parse(raw);if(input.fromDate>input.throughDate)throw new DomainError("VALIDATION_ERROR","fromDate must be on or before throughDate",400);
-  const business=await loadBusiness(database.client,businessId);const policy=await loadPolicy(database.client,businessId,requirePublic);const today=businessLocalDate(now,business.timezone);assertWithinHorizon(input.fromDate,today,policy.horizonCalendarDates);assertWithinHorizon(input.throughDate,today,policy.horizonCalendarDates);await loadServices(database.client,businessId,input.serviceIds,requirePublic);
-  const days=[];for(let date=input.fromDate;date<=input.throughDate;date=addLocalDays(date,1)){const candidates=await candidatesForDate(database.client,business,input.serviceIds,date,input.professionalPreference);const starts=new Map<number,ResolvedSlot>();for(let minute=0;minute<1440;minute+=policy.startStepMinutes){try{const resolved=await resolveSlot(database.client,{businessId,serviceIds:input.serviceIds,localDate:date,visibleStartMinute:minute,professionalPreference:input.professionalPreference,requirePublic,now});starts.set(minute,resolved);}catch(error){if(error instanceof DomainError&&["SLOT_CONFLICT","NO_AVAILABILITY","PAST_START_TIME","TIMEZONE_AMBIGUOUS"].includes(error.code))continue;throw error;}}days.push({date,slots:[...starts.values()].map(slot=>({start:slot.visibleStartAt.toISOString(),end:slot.visibleEndAt.toISOString(),occupiedMinutes:slot.occupiedMinutes,visibleMinutes:slot.visibleMinutes,...(input.professionalPreference.type==="SPECIFIC"?{staffMemberId:slot.staffMemberId}:{})}))});if(!candidates.length&&input.professionalPreference.type==="SPECIFIC"){} }
+  const business=await loadBusiness(database.client,businessId);const policy=await loadPolicy(database.client,businessId,requirePublic);const today=businessLocalDate(now,business.timezone);assertWithinHorizon(input.fromDate,today,policy.horizonCalendarDates);assertWithinHorizon(input.throughDate,today,policy.horizonCalendarDates);const services=await loadServices(database.client,businessId,input.serviceIds,requirePublic);
+  const days=[];
+  for(let date=input.fromDate;date<=input.throughDate;date=addLocalDays(date,1)){
+    // TP43 · una sola carga de candidatos por fecha; la iteración por minuto es pura.
+    const candidates=await candidatesForDate(database.client,business,input.serviceIds,date,input.professionalPreference);
+    const starts=new Map<number,ResolvedSlot>();
+    for(let minute=0;minute<1440;minute+=policy.startStepMinutes){
+      try{const resolved=resolveFrom({business,policy,candidates,requirements:services,services,businessId,serviceIds:input.serviceIds,localDate:date,visibleStartMinute:minute,professionalPreference:input.professionalPreference,now});starts.set(minute,resolved);}
+      catch(error){if(error instanceof DomainError&&["SLOT_CONFLICT","NO_AVAILABILITY","PAST_START_TIME","TIMEZONE_AMBIGUOUS"].includes(error.code))continue;throw error;}
+    }
+    days.push({date,slots:[...starts.values()].map(slot=>({start:slot.visibleStartAt.toISOString(),end:slot.visibleEndAt.toISOString(),occupiedMinutes:slot.occupiedMinutes,visibleMinutes:slot.visibleMinutes,...(input.professionalPreference.type==="SPECIFIC"?{staffMemberId:slot.staffMemberId}:{})}))});
+  }
   return{business:{id:business.id,timezone:business.timezone},policy:{id:policy.id,revision:policy.revision,versionNumber:policy.versionNumber,horizonCalendarDates:policy.horizonCalendarDates,startStepMinutes:policy.startStepMinutes,minLeadMinutes:policy.minLeadMinutes,cancelCutoffMinutes:policy.cancelCutoffMinutes,rescheduleCutoffMinutes:policy.rescheduleCutoffMinutes},serviceIds:input.serviceIds,days};
 }
 

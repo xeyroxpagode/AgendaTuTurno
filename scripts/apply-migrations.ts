@@ -61,8 +61,8 @@ async function assertIsolatedTarget(root: string, database: string): Promise<voi
   if (!config.includes(EXPECTED_PROJECT) || !config.includes(EXPECTED_PORT)) {
     throw new Error("Target no verificado: la configuración local de Supabase no declara el proyecto aislado.");
   }
-  if (!/^youngkingz_h0[1-8]_/.test(database)) {
-    throw new Error(`Refusing operation: la base '${database}' no es una base QA H01..H08 aislada.`);
+  if (!/^youngkingz_h\d{2}_/.test(database)) {
+    throw new Error(`Refusing operation: la base '${database}' no es una base QA H01..H10 aislada.`);
   }
   const url = new URL(ADMIN_URL);
   if (!LOOPBACK.test(url.hostname)) {
@@ -117,6 +117,13 @@ async function ensurePlatformShim(sql: postgres.Sql): Promise<void> {
       id uuid primary key,
       email text,
       phone text
+    );
+    -- GoTrue mantiene las sesiones del proveedor; el shim reproduce la forma
+    -- mínima que la API consulta (reconciliación de sesiones Staff) sin datos reales.
+    create table if not exists auth.sessions (
+      id uuid primary key,
+      user_id uuid,
+      created_at timestamptz not null default now()
     );
   `);
 }

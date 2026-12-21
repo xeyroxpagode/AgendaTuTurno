@@ -80,8 +80,8 @@ test("H01-H03/H09-H10 registro completo mobile, TOTP, códigos y cuenta privada"
   await page.getByLabel("Los guardé en un lugar seguro").check();
   await page.getByRole("button", { name: "Activar mi cuenta" }).click();
   await expect(page).toHaveURL(/\/cliente\/mis-cosas/);
-  await expect(page.getByRole("heading", { name: "Mis cosas" })).toBeVisible();
-  await expect(page.getByText("E2E Cliente")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Mis turnos y solicitudes" })).toBeVisible();
+  await expect(page.getByText("Hola, E2E")).toBeVisible();
 
   const account = await db`select id,person_id from iam.user_accounts where auth_user_id=(select id from auth.users where phone=${phone.replace(/^\+/, "")})`;
   accountId = account[0]!.id; personId = account[0]!.person_id;
@@ -93,7 +93,7 @@ test("H02 login habitual no solicita SMS y rutas privadas redirigen sin sesión"
   const context = await browser.newContext(); const page = await context.newPage();
   await page.goto(`${origin}/cliente/ingresar`);
   await expect(page.getByLabel("Teléfono")).toBeVisible();
-  await expect(page.getByLabel("Contraseña")).toBeVisible();
+  await expect(page.getByLabel("Contraseña", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Código SMS")).toHaveCount(0);
   await page.goto(`${origin}/cliente/mis-cosas`);
   await expect(page).toHaveURL(/\/cliente\/ingresar/);

@@ -27,7 +27,7 @@ export function CommercialHero({ business, booking, canSwitch }: {
         </Link>}
         {booking === "closed" && <p>Por el momento, la barbería tiene cerradas las reservas en línea.</p>}
       </div>
-      {canSwitch && <Link className="store-cover-switch" href="/?tienda=1">Cambiar barbería</Link>}
+      {canSwitch && <Link className="store-cover-switch" href="/?elegir=1">Cambiar barbería</Link>}
     </section>
   );
 }

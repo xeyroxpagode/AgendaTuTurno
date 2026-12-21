@@ -20,6 +20,7 @@ import type { AttendanceStatus, PerformedService, TerminalAttendanceStatus } fro
 import { executePrincipalOperation, type Tx } from "../system/operations.js";
 import { lockAvailabilityGuard } from "../availability/guard.js";
 import type { Actor } from "../iam/authorization.js";
+import { assertActorStillAuthorized } from "../iam/staff-authority.js";
 import { assertAttendanceShape, assertAttendanceTransition } from "./domain.js";
 
 const REGISTER_COMMAND = "attendance.register";
@@ -174,10 +175,21 @@ export async function registerAttendance(input: RegisterAttendanceInput): Promis
     operationId: input.operationId,
     command: REGISTER_COMMAND,
     principal: { kind: "STAFF", businessId: input.actor.businessId, accountId: input.actor.accountId },
-    payload
+    payload,
+    authorizeReplay: async (tx) => {
+      await assertActorStillAuthorized(tx, input.actor, "attendance.register");
+      if (!walkIn && input.actor.role === "BARBER") {
+        const [reservation] = await tx`select staff_member_id "staffMemberId" from booking.reservations
+          where business_id=${input.actor.businessId} and id=${input.reservationId!} for share`;
+        if (reservation?.staffMemberId !== input.actor.staffMemberId) {
+          throw new DomainError("FORBIDDEN", "Reservation is outside the professional's scope", 403);
+        }
+      }
+    },
   }, async (tx) => {
     const businessId = input.actor.businessId;
     await lockAvailabilityGuard(tx, businessId);
+    await assertActorStillAuthorized(tx, input.actor, "attendance.register");
 
     // Los profesionales deben pertenecer al Business.
     const staff = await tx`
@@ -196,12 +208,15 @@ export async function registerAttendance(input: RegisterAttendanceInput): Promis
     if (!walkIn) {
       const reservationId = input.reservationId!;
       const [reservation] = await tx`
-        select id, status::text status, client_profile_id "clientProfileId",
+        select id, status::text status, client_profile_id "clientProfileId", staff_member_id "staffMemberId",
                contact_snapshot "contactSnapshot", starts_at "startsAt"
           from booking.reservations
          where business_id=${businessId} and id=${reservationId}
          for update`;
       if (!reservation) throw new DomainError("BOOKING_NOT_FOUND", "Reservation not found", 404);
+      if (input.actor.role === "BARBER" && reservation.staffMemberId !== input.actor.staffMemberId) {
+        throw new DomainError("FORBIDDEN", "Reservation is outside the professional's scope", 403);
+      }
       if (reservation.status !== "CONFIRMED") {
         // CN-10: una reserva cancelada o con no-show NO admite atención.
         throw new DomainError("CONFLICT", `Attendance requires a CONFIRMED reservation (current: ${reservation.status})`, 409, { status: reservation.status });
@@ -213,6 +228,30 @@ export async function registerAttendance(input: RegisterAttendanceInput): Promis
       if (existing) {
         // CN-11: una reserva admite como mucho una atención terminal.
         throw new DomainError("CONFLICT", "The reservation already has a terminal attendance", 409, { attendanceId: existing.id });
+      }
+      // TP18 · REV-B02.02: si ya hay una atención EN CURSO se retoma esa misma,
+      // nunca se crea una segunda. La llegada no es requisito.
+      const [inProgress] = await tx`
+        select id, status::text status, revision::int revision, started_at "startedAt",
+               attended_by_staff_member_id "attendedBy"
+          from attendance.attendances
+         where business_id=${businessId} and reservation_id=${reservationId} and status='IN_PROGRESS'
+         order by started_at limit 1
+         for update`;
+      if (inProgress) {
+        if (input.actor.role === "BARBER" && inProgress.attendedBy !== input.actor.staffMemberId) {
+          throw new DomainError("CONFLICT", "The reservation has an attendance in progress by another professional", 409);
+        }
+        return {
+          attendanceId: inProgress.id as string,
+          status: inProgress.status as AttendanceStatus,
+          revision: Number(inProgress.revision),
+          reservationId,
+          attendedByStaffMemberId: inProgress.attendedBy as string,
+          walkIn: false,
+          startedAt: new Date(inProgress.startedAt as Date).toISOString(),
+          finishedAt: null
+        };
       }
       clientProfileId = (reservation.clientProfileId as string | null) ?? null;
       contactSnapshot = reservation.contactSnapshot;
@@ -304,12 +343,18 @@ export async function setAttendanceState(input: {
     operationId: input.operationId,
     command: STATE_COMMAND,
     principal: { kind: "STAFF", businessId: input.actor.businessId, accountId: input.actor.accountId },
-    payload: { attendanceId: input.attendanceId, status: input.status, servicesPerformedSnapshot: input.servicesPerformedSnapshot, finishedAt: input.finishedAt ?? null, notes: input.notes ?? null, expectedRevision: input.expectedRevision }
+    payload: { attendanceId: input.attendanceId, status: input.status, servicesPerformedSnapshot: input.servicesPerformedSnapshot, finishedAt: input.finishedAt ?? null, notes: input.notes ?? null, expectedRevision: input.expectedRevision },
+    authorizeReplay: async (tx) => {
+      const attendance = await loadAttendance(tx, input.actor.businessId, input.attendanceId);
+      await assertActorStillAuthorized(tx, input.actor, "attendance.register");
+      assertAttendanceWriteScope(input.actor, attendance.staffMemberId, attendance.attendedByStaffMemberId);
+    },
   }, async (tx) => {
     const businessId = input.actor.businessId;
     await lockAvailabilityGuard(tx, businessId);
 
     const attendance = await loadAttendance(tx, businessId, input.attendanceId);
+    await assertActorStillAuthorized(tx, input.actor, "attendance.register");
     assertAttendanceWriteScope(input.actor, attendance.staffMemberId, attendance.attendedByStaffMemberId);
     assertAttendanceTransition(attendance.status, input.status);
     if (attendance.revision !== input.expectedRevision) {
@@ -390,12 +435,18 @@ export async function correctAttendance(input: {
       contactSnapshot: input.contactSnapshot ?? null,
       servicesPerformedSnapshot: input.servicesPerformedSnapshot ?? null,
       notes: input.notes ?? null, reason: input.reason, expectedRevision: input.expectedRevision
-    }
+    },
+    authorizeReplay: async (tx) => {
+      const attendance = await loadAttendance(tx, input.actor.businessId, input.attendanceId);
+      await assertActorStillAuthorized(tx, input.actor, "attendance.correct");
+      assertAttendanceWriteScope(input.actor, attendance.staffMemberId, attendance.attendedByStaffMemberId);
+    },
   }, async (tx) => {
     const businessId = input.actor.businessId;
     await lockAvailabilityGuard(tx, businessId);
 
     const attendance = await loadAttendance(tx, businessId, input.attendanceId);
+    await assertActorStillAuthorized(tx, input.actor, "attendance.correct");
     assertAttendanceWriteScope(input.actor, attendance.staffMemberId, attendance.attendedByStaffMemberId);
     if (attendance.revision !== input.expectedRevision) {
       throw new DomainError("STALE_REVISION", "The attendance was modified concurrently", 409, { currentRevision: attendance.revision });

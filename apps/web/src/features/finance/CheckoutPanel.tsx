@@ -1,6 +1,9 @@
 "use client";
 
+import { internalPath } from "@/lib/commercial-routes";
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
 import { createCheckoutSchema, type CheckoutSnapshot, type CreateCheckoutInput } from "@youngkingz/contracts/checkout";
 import { sumConfirmedAmounts } from "@youngkingz/contracts/money";
 import { Button, DisabledState, ErrorState, Field, LoadingState, PaymentMethodSelector, PaymentSummary, StatusPill, Summary, ValidationState } from "@youngkingz/ui";
@@ -53,6 +56,10 @@ function RequiredEvidence({ label, reference, evidence, onReference, onEvidence 
 
 export function CheckoutPanel({ can, onChange, onError, onUnconfirmed, onConsult, dirty, token, initialSaleId, focused = false }: CheckoutPanelProps) {
   const context = useStaffAccess()?.context;
+  const pathname = internalPath(usePathname());
+  const searchParams = useSearchParams();
+  // Retorno allowlist al origen con el intento preservado en la URL.
+  const selfHref = `${pathname}${searchParams.toString() ? `?${searchParams.toString()}` : ""}`;
   const hasCheckout = can("checkout.create");
   const canReadCash = can("cash.open") || can("cash.close");
   const [sales, setSales] = useState<SaleView[]>([]);
@@ -309,6 +316,12 @@ export function CheckoutPanel({ can, onChange, onError, onUnconfirmed, onConsult
             <option value="">{cashReadFailed ? "No pudimos consultar la caja" : "Elegí una caja abierta"}</option>
             {cashSessions.map((session) => <option key={session.cashSessionId} value={session.cashSessionId}>{session.cashboxName}</option>)}
           </select></Field>)}
+          {/* TP32 · REV-R02.04: sin caja abierta no se cobra; se ofrece abrir Caja y volver
+              al mismo origen sin ejecutar el cobro por visitar la pantalla. */}
+          {!!cashMinor && !cashReadFailed && cashSessions.length === 0 && <div className="finance-full notice">
+            <p>No hay una caja abierta. Abrila y volvé: el cobro no se ejecuta al abrir la caja.</p>
+            <Link className="button secondary" href={`/caja?returnTo=${encodeURIComponent(selfHref)}`}>Abrir caja y volver</Link>
+          </div>}
           {!!transferMinor && <fieldset className="finance-payment-method finance-full"><legend>Transferencia</legend>
             <label className="check"><input type="checkbox" checked={transferAccredited} onChange={(event) => { setTransferAccredited(event.target.checked); dirty(true); }} /> Verifiqué la acreditación</label>
             {transferAccredited && <RequiredEvidence label="la transferencia" reference={transferReference} evidence={transferEvidence} onReference={(value) => edit(setTransferReference, value)} onEvidence={(value) => edit(setTransferEvidence, value)} />}

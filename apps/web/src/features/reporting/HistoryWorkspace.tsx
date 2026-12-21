@@ -1,5 +1,6 @@
 "use client";
 
+import { internalPath } from "@/lib/commercial-routes";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Search, SlidersHorizontal, X } from "lucide-react";
@@ -29,7 +30,7 @@ const FINANCE_TYPES = [
 
 /** J5 · Historial con filtros en la URL y cursor estable. */
 export function HistoryWorkspace({ finance = false }: { finance?: boolean }) {
-  const pathname = usePathname();
+  const pathname = internalPath(usePathname());
   const router = useRouter();
   const searchParams = useSearchParams();
 

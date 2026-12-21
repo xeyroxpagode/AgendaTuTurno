@@ -1,7 +1,9 @@
-import { DomainError, roleCapabilities, grantableCapabilitiesByRole, type Capability, type RoleCode } from "@youngkingz/contracts";
+import { DomainError, type Capability } from "@youngkingz/contracts";
 import type { Actor } from "../iam/authorization.js";
-import type { Tx } from "../system/operations.js";
+import { executeOperation, type Tx } from "../system/operations.js";
 import { lockInventory } from "../inventory/domain.js";
+import { assertActorStillAuthorized } from "../iam/staff-authority.js";
+export { assertActorStillAuthorized };
 
 /**
  * H05 · primitivas compartidas por los dominios financieros.
@@ -58,6 +60,21 @@ export async function lockBusiness(tx: Tx, businessId: string): Promise<void> {
   await lockInventory(tx, businessId);
 }
 
+export function executeFinancialCommand<T>(
+  input: { actor: Actor; operationId: string; command: string; payload: unknown },
+  capabilities: readonly Capability[],
+  handler: (tx: Tx) => Promise<T>,
+) {
+  const authorize = async (tx: Tx) => {
+    for (const capability of capabilities) await assertActorStillAuthorized(tx, input.actor, capability);
+  };
+  return executeOperation({ ...input, authorizeReplay: authorize }, async (tx) => {
+    await lockBusiness(tx, input.actor.businessId);
+    await authorize(tx);
+    return handler(tx);
+  });
+}
+
 /* ─────────────────────────── dinero: aritmética exacta ─────────────────── */
 
 /** Suma entera exacta. Nunca usa punto flotante. */
@@ -92,60 +109,5 @@ export function assertMinorRange(value: number, label: string): void {
   }
   if (value < 0 || value > 1_000_000_000) {
     throw new DomainError("VALIDATION_ERROR", `${label} fuera de rango`, 400);
-  }
-}
-
-/**
- * Verifica que un Actor sigue siendo una autoridad vigente DENTRO de la
- * transacción (F34: revocación de IAM antes del commit).
- *
- * No basta con la capability que el Actor traía al abrir el request: se
- * revalida contra PostgreSQL que la sesión sigue activa, que el
- * `role_assignment` sigue vigente y que la capability sigue en el conjunto
- * efectivo del rol.
- */
-export async function assertActorStillAuthorized(tx: Tx, actor: Actor, capability: Capability): Promise<void> {
-  // Un Actor sintético (fixture de prueba sin sesión real) no tiene sesión
-  // que revalidar: la autoridad se resolvió en memoria al construirlo.
-  if (!actor.accessSessionId && !actor.roleAssignmentId) return;
-  const [session] = await tx`
-    select s.id, s.revoked_at "revokedAt", s.expires_at "expiresAt", s.active_role_assignment_id "activeRoleAssignmentId"
-      from iam.access_sessions s
-     where s.id = ${actor.accessSessionId}
-       and s.business_id = ${actor.businessId}
-       and s.account_id = ${actor.accountId}
-     for share`;
-  if (!session) throw new DomainError("SESSION_REVOKED", "La sesión operativa ya no existe", 401);
-  if (session.revokedAt) throw new DomainError("SESSION_REVOKED", "La sesión operativa fue revocada", 401);
-  if (new Date(session.expiresAt as Date).getTime() <= Date.now()) {
-    throw new DomainError("SESSION_REVOKED", "La sesión operativa expiró", 401);
-  }
-  const [assignment] = await tx`
-    select id, role::text role, revoked_at "revokedAt"
-      from iam.role_assignments
-     where id = ${actor.roleAssignmentId}
-       and business_id = ${actor.businessId}
-       and staff_member_id = ${actor.staffMemberId}
-     for share`;
-  if (!assignment) throw new DomainError("FORBIDDEN", "La responsabilidad asignada ya no existe", 403);
-  if (assignment.revokedAt) throw new DomainError("FORBIDDEN", "La responsabilidad asignada fue revocada", 403);
-  if (assignment.id !== session.activeRoleAssignmentId) {
-    throw new DomainError("FORBIDDEN", "El contexto de rol activo cambió durante la operación", 403);
-  }
-  const role = assignment.role as RoleCode;
-  const baseline = roleCapabilities[role] ?? [];
-  const grantable = grantableCapabilitiesByRole[role] ?? [];
-  if (!baseline.includes(capability) && !grantable.includes(capability)) {
-    throw new DomainError("FORBIDDEN", `Missing capability: ${capability}`, 403);
-  }
-  const grants = await tx`
-    select capability from iam.capability_grants
-     where role_assignment_id = ${actor.roleAssignmentId}
-       and capability = ${capability}
-       and revoked_at is null
-       and valid_from <= now()
-       and (expires_at is null or expires_at > now())`;
-  if (!baseline.includes(capability) && !grants.length) {
-    throw new DomainError("FORBIDDEN", `Missing capability: ${capability}`, 403);
   }
 }

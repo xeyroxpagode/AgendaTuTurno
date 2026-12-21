@@ -1,6 +1,7 @@
 import { catalogLifecycleSchema, createCategorySchema, DomainError, renameCategorySchema } from "@youngkingz/contracts";
 import type { Actor } from "../iam/authorization.js";
 import { audit, executeOperation, type Tx } from "../system/operations.js";
+import { assertActorStillAuthorized } from "../iam/staff-authority.js";
 import { categoryNameNormalization } from "./domain.js";
 
 type CategoryRow = { id: string; name: string; lifecycle: "ACTIVE" | "ARCHIVED"; revision: number | string };
@@ -24,7 +25,9 @@ async function lockedCategory(tx: Tx, actor: Actor, categoryId: string): Promise
 
 export async function createCategory(actor: Actor, raw: unknown, operationId: string) {
   const input = createCategorySchema.parse(raw);
-  return executeOperation({ operationId, command: "catalog.category.create", actor, payload: input }, async (tx) => {
+  const authorize = (tx: Tx) => assertActorStillAuthorized(tx, actor, "catalog.categories.manage");
+  return executeOperation({ operationId, command: "catalog.category.create", actor, payload: input, authorizeReplay: authorize }, async (tx) => {
+    await authorize(tx);
     let category: CategoryRow;
     try {
       [category] = await tx`insert into catalog.service_categories(business_id,name) values (${actor.businessId},${input.name}) returning id,name,lifecycle::text lifecycle,revision` as unknown as CategoryRow[];
@@ -36,8 +39,10 @@ export async function createCategory(actor: Actor, raw: unknown, operationId: st
 
 export async function renameCategory(actor: Actor, categoryId: string, raw: unknown, operationId: string) {
   const input = renameCategorySchema.parse(raw);
-  return executeOperation({ operationId, command: "catalog.category.rename", actor, payload: { categoryId, ...input } }, async (tx) => {
+  const authorize = (tx: Tx) => assertActorStillAuthorized(tx, actor, "catalog.categories.manage");
+  return executeOperation({ operationId, command: "catalog.category.rename", actor, payload: { categoryId, ...input }, authorizeReplay: authorize }, async (tx) => {
     const category = await lockedCategory(tx, actor, categoryId);
+    await authorize(tx);
     stale(category, input.expectedRevision);
     if (category.lifecycle === "ARCHIVED") throw new DomainError("CATEGORY_ARCHIVED", "Archived Categories cannot be renamed", 409);
     if (categoryNameNormalization(category.name) === categoryNameNormalization(input.name)) return { id: category.id, revision: Number(category.revision), changed: false };
@@ -52,8 +57,10 @@ export async function renameCategory(actor: Actor, categoryId: string, raw: unkn
 
 export async function archiveCategory(actor: Actor, categoryId: string, raw: unknown, operationId: string) {
   const input = catalogLifecycleSchema.parse(raw);
-  return executeOperation({ operationId, command: "catalog.category.archive", actor, payload: { categoryId, ...input } }, async (tx) => {
+  const authorize = (tx: Tx) => assertActorStillAuthorized(tx, actor, "catalog.categories.manage");
+  return executeOperation({ operationId, command: "catalog.category.archive", actor, payload: { categoryId, ...input }, authorizeReplay: authorize }, async (tx) => {
     const category = await lockedCategory(tx, actor, categoryId);
+    await authorize(tx);
     stale(category, input.expectedRevision);
     if (category.lifecycle === "ARCHIVED") return { id: category.id, revision: Number(category.revision), lifecycle: category.lifecycle, changed: false };
     const [{ count }] = await tx`select count(*)::int count from catalog.services where business_id=${actor.businessId} and category_id=${categoryId} and publication='PUBLISHED'` as unknown as { count: number }[];
@@ -66,8 +73,10 @@ export async function archiveCategory(actor: Actor, categoryId: string, raw: unk
 
 export async function reactivateCategory(actor: Actor, categoryId: string, raw: unknown, operationId: string) {
   const input = catalogLifecycleSchema.parse(raw);
-  return executeOperation({ operationId, command: "catalog.category.reactivate", actor, payload: { categoryId, ...input } }, async (tx) => {
+  const authorize = (tx: Tx) => assertActorStillAuthorized(tx, actor, "catalog.categories.manage");
+  return executeOperation({ operationId, command: "catalog.category.reactivate", actor, payload: { categoryId, ...input }, authorizeReplay: authorize }, async (tx) => {
     const category = await lockedCategory(tx, actor, categoryId);
+    await authorize(tx);
     stale(category, input.expectedRevision);
     if (category.lifecycle === "ACTIVE") return { id: category.id, revision: Number(category.revision), lifecycle: category.lifecycle, changed: false };
     let updated: CategoryRow;

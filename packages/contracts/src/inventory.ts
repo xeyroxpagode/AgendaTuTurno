@@ -22,6 +22,8 @@ export const inventoryItemUpdateSchema = z.object({
   category: z.string().trim().max(80), use: inventoryUse,
   priceMinor: z.number().int().positive().max(MAX_STOCK).nullable(), costMinor: stockQuantity.nullable(),
   imageUrl: z.string().url().max(2000).nullable(),
+  /** Referencia al asset SKU READY de H10 (foto de venta); no altera stock ni costos. */
+  imageAssetId: z.string().uuid().nullable().optional(),
 }).strict().refine(v => v.use === "INTERNAL" || v.priceMinor !== null, { path: ["priceMinor"], message: "Ingresá el precio de venta" });
 export const inventoryLifecycleSchema = z.object({ expectedRevision: revision, active: z.boolean(), reason }).strict();
 export const inventoryPublishSchema = z.object({ expectedRevision: revision, published: z.boolean() }).strict();

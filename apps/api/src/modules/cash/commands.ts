@@ -1,7 +1,7 @@
 import { cashMovementInputSchema, closeCashSessionSchema, openCashSessionSchema, DomainError } from "@youngkingz/contracts";
 import type { Actor } from "../iam/authorization.js";
-import { audit, executeOperation } from "../system/operations.js";
-import { checkRevision, conflict, lockBusiness, requireCapability } from "../h05/domain.js";
+import { audit } from "../system/operations.js";
+import { checkRevision, conflict, executeFinancialCommand, requireCapability } from "../h05/domain.js";
 import { cashSnapshot, expectedCash, loadCashSession, resolveCashbox, unresolvedCashOperations } from "./domain.js";
 
 /**
@@ -17,8 +17,7 @@ export async function openCashSession(actor: Actor, body: unknown, operationId: 
   requireCapability(actor, "cash.open");
   const input = openCashSessionSchema.parse(body);
 
-  return executeOperation({ actor, operationId, command: "cash.session.open", payload: input }, async (tx) => {
-    await lockBusiness(tx, actor.businessId);
+  return executeFinancialCommand({ actor, operationId, command: "cash.session.open", payload: input }, ["cash.open"], async (tx) => {
     const cashbox = await resolveCashbox(tx, actor, input.cashboxId, input.cashboxName);
     const [open] = await tx`
       select id from cash.cash_sessions
@@ -44,8 +43,7 @@ export async function createCashMovement(actor: Actor, body: unknown, operationI
   requireCapability(actor, "cash.movement.create");
   const input = cashMovementInputSchema.parse(body);
 
-  return executeOperation({ actor, operationId, command: "cash.movement.create", payload: input }, async (tx) => {
-    await lockBusiness(tx, actor.businessId);
+  return executeFinancialCommand({ actor, operationId, command: "cash.movement.create", payload: input }, ["cash.movement.create"], async (tx) => {
     const session = await loadCashSession(tx, actor.businessId, input.cashSessionId, true);
     if (session.status !== "OPEN") throw new DomainError("CASH_SESSION_CLOSED", "La sesión de caja está cerrada", 409);
     const [row] = await tx`
@@ -66,8 +64,7 @@ export async function closeCashSession(actor: Actor, cashSessionId: string, body
   requireCapability(actor, "cash.close");
   const input = closeCashSessionSchema.parse(body);
 
-  return executeOperation({ actor, operationId, command: "cash.session.close", payload: { cashSessionId, ...input } }, async (tx) => {
-    await lockBusiness(tx, actor.businessId);
+  return executeFinancialCommand({ actor, operationId, command: "cash.session.close", payload: { cashSessionId, ...input } }, ["cash.close"], async (tx) => {
     const session = await loadCashSession(tx, actor.businessId, cashSessionId, true);
     if (session.status === "CLOSED") throw new DomainError("CASH_SESSION_CLOSED", "La sesión de caja ya está cerrada", 409);
     checkRevision(session.revision, input.expectedRevision);

@@ -1,4 +1,5 @@
 import postgres from "postgres";
+import { mirrorProviderSession } from "../support/provider-session";
 import { createClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
@@ -25,6 +26,7 @@ const TO = "2026-11-25";
 async function tokenFor(email: string): Promise<string> {
   const supabase = createClient(runtime.supabaseUrl, process.env.SUPABASE_ANON_KEY!);
   const { data, error } = await supabase.auth.signInWithPassword({ email, password: QA_PASSWORD });
+  if (data.session?.access_token) await mirrorProviderSession(data.session.access_token);
   if (error || !data.session?.access_token) throw new Error(`No se pudo autenticar ${email}: ${error?.message ?? "sin token"}`);
   return data.session.access_token;
 }

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Copy, LogOut, Smartphone, UserRound } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { ApiError } from "@/lib/api/client";
@@ -12,6 +12,7 @@ import { ClientFrame, Field, Message } from "./ClientFrame";
 import { ClientReservations } from "./ClientReservations";
 import { ClientOrders } from "./ClientOrders";
 import { businessHref } from "@/features/public-store/api";
+import { clientAccountAuthHref, clientAccountReturnTo } from "@/lib/return-to";
 
 const supabase = createClient();
 const enrollmentKey = "ykz-client-enrollment";
@@ -56,8 +57,12 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "No pudimos completar la operación.";
 }
 
-async function goByStatus(router: ReturnType<typeof useRouter>, businessId = "", resume = false) {
+async function goByStatus(router: ReturnType<typeof useRouter>, businessId = "", resume = false, returnTo = "") {
   const status = await clientApi.status();
+  if (status.status === "ACTIVE" && returnTo) {
+    router.replace(returnTo);
+    return;
+  }
   const destination = status.status === "ACTIVE" ? resume ? "/reservar" : "/cliente/mis-cosas" :
     status.status === "MFA_SETUP_REQUIRED" ? "/cliente/seguridad/autenticador" :
     status.status === "RECOVERY_CODES_REQUIRED" ? "/cliente/seguridad/codigos" :
@@ -277,7 +282,7 @@ export function RecoveryCodes() {
 }
 
 export function ClientLogin({ businessId = "", resume = false }: { businessId?: string; resume?: boolean }) {
-  const router = useRouter(); const [phone, setPhone] = useState("+54"); const [password, setPassword] = useState(""); const [busy, setBusy] = useState(false); const [error, setError] = useState("");
+  const router = useRouter(); const params = useSearchParams(); const returnTo = clientAccountReturnTo(params.get("returnTo")); const [phone, setPhone] = useState("+54"); const [password, setPassword] = useState(""); const [busy, setBusy] = useState(false); const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
   async function submit(event: React.FormEvent) {
@@ -292,10 +297,12 @@ export function ClientLogin({ businessId = "", resume = false }: { businessId?: 
       const assurance = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
       if (assurance.error) return setError(verifyProviderError(assurance.error, "No pudimos comprobar el estado de seguridad."));
       if (assurance.data.nextLevel === "aal2" && assurance.data.currentLevel !== "aal2") {
-        router.push(businessHref("/cliente/seguridad/verificar", businessId, resume ? { resume: "1" } : undefined));
+        router.push(businessHref("/cliente/seguridad/verificar", businessId, {
+          ...(resume ? { resume: "1" } : {}), ...(returnTo ? { returnTo } : {}),
+        }));
         return;
       }
-      await goByStatus(router, businessId, resume);
+      await goByStatus(router, businessId, resume, returnTo);
     } catch (cause) { setError(errorMessage(cause)); }
     finally { setBusy(false); }
   }
@@ -304,6 +311,7 @@ export function ClientLogin({ businessId = "", resume = false }: { businessId?: 
 
 export function MfaChallenge({ businessId = "", resume = false }: { businessId?: string; resume?: boolean }) {
   const router = useRouter(); const [code, setCode] = useState(""); const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
+  const returnTo = clientAccountReturnTo(useSearchParams().get("returnTo"));
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
   async function verify(event: React.FormEvent) {
@@ -325,7 +333,7 @@ export function MfaChallenge({ businessId = "", resume = false }: { businessId?:
         const result = await supabase.auth.mfa.verify({ factorId: factor.id, challengeId: challenge.data.id, code });
         if (result.error) return setError(verifyProviderError(result.error, "Código incorrecto. Revisá la hora del dispositivo e intentá otra vez."));
       }
-      await goByStatus(router, businessId, resume);
+      await goByStatus(router, businessId, resume, returnTo);
     } catch (cause) { setError(errorMessage(cause)); }
     finally { setBusy(false); }
   }
@@ -430,14 +438,14 @@ export function ClientThings({ businessId = "" }: { businessId?: string }) {
   useEffect(() => {
     void Promise.all([clientApi.me(), clientApi.links()]).then(([identity, relationships]) => {
       setMe(identity);
-      setLinks(relationships);
+      setLinks(relationships.filter(item => !businessId || item.businessId === businessId));
     }).catch((error) => {
       setError(errorMessage(error));
-      if (error instanceof ApiError && [401, 403].includes(error.status)) {
-        router.replace(error.code === "MFA_REQUIRED" ? "/cliente/seguridad/verificar" : "/cliente/ingresar");
+      if (error instanceof ApiError && (error.status === 401 || error.code === "MFA_REQUIRED")) {
+        router.replace(clientAccountAuthHref(error.code === "MFA_REQUIRED" ? "mfa" : "login", businessHref("/cliente/mis-cosas", businessId)));
       }
     });
-  }, [router]);
+  }, [businessId, router]);
 
   return (
     <main className="client-private">
@@ -500,7 +508,12 @@ export function ClientAccount({ businessId = "" }: { businessId?: string }) {
       setSecurity(secure);
       setSessions(active.items);
       setError("");
-    } catch (cause) { setError(errorMessage(cause)); }
+    } catch (cause) {
+      setError(errorMessage(cause));
+      if (cause instanceof ApiError && (cause.status === 401 || cause.code === "MFA_REQUIRED")) {
+        router.replace(clientAccountAuthHref(cause.code === "MFA_REQUIRED" ? "mfa" : "login", businessHref("/cliente/cuenta", businessId)));
+      }
+    }
   }
 
   function savePhoneAttempt(attempt: PhoneAttempt | null) {
@@ -656,6 +669,8 @@ export function ClientAccount({ businessId = "" }: { businessId?: string }) {
         {me && <section className="client-section">
           <div className="account-title"><UserRound aria-hidden="true" /><div><strong>{me.person.firstName} {me.person.lastName}</strong><span>{me.verifiedPhone}</span></div></div>
         </section>}
+        {!me && !error && <p role="status" className="muted">Verificando tu seguridad…</p>}
+        {me && <>
         <section className="client-section" aria-labelledby="client-phone-title">
           <h2 id="client-phone-title">Cambiar teléfono</h2>
           {phoneError && <Message>{phoneError}</Message>}
@@ -693,6 +708,7 @@ export function ClientAccount({ businessId = "" }: { businessId?: string }) {
             <button className="button danger" disabled={!me} onClick={() => void revoke("ALL")}><LogOut size={16} aria-hidden="true" />Cerrar todas</button>
           </div>
         </section>
+        </>}
       </section>
     </main>
   );

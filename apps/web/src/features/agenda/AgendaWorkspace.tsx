@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarDays, ChevronLeft, ChevronRight, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Button, EmptyState, EntityRow, ErrorState, LoadingState, StatusPill, SuccessState } from "@youngkingz/ui";
+import { Button, EmptyState, EntityRow, ErrorState, LoadingState, SegmentedControl, StatusPill, SuccessState } from "@youngkingz/ui";
 import { ModalSurface } from "@youngkingz/ui/interaction";
 import { ApiError } from "@/lib/api/client";
 import { useStaffAccess } from "@/components/AppShell";
@@ -12,12 +12,13 @@ import {
   confirmNoShow, getAgendaReservation,
   listAgenda, listAgendaProfessionals, overrideCancelReservation,
   overrideRescheduleReservation, reassignReservation, registerArrival,
-  type AgendaCourse, type AgendaDetail, type AgendaItem, type ProfessionalOption,
+  type AgendaCourse, type AgendaDetail, type AgendaItem, type AgendaOperationalBlock, type ProfessionalOption,
 } from "./api";
 import { BookingDirect } from "@/features/booking/BookingDirect";
-import { BookingCalendar } from "@/features/booking/BookingControls";
+import { AgendaGrid } from "./AgendaGrid";
 import { ReceptionAgenda } from "./ReceptionAgenda";
 import { ReceptionReservationDetail } from "./ReceptionReservationDetail";
+import { GuestRecoveryCase } from "./GuestRecoveryCase";
 import { reservationGroup, reservationState } from "./reservation-state";
 import "./agenda.css";
 
@@ -145,6 +146,11 @@ export function AgendaWorkspace() {
   const isReception = context?.role === "RECEPTIONIST";
   const [range, setRange] = useState<DateRange>({ from: todayLocal(), to: todayLocal() });
   const [courseOccupancy, setCourseOccupancy] = useState<AgendaCourse[]>([]);
+  const [operationalBlocks, setOperationalBlocks] = useState<AgendaOperationalBlock[]>([]);
+  // TP21 · REV-O07.01 · vista por URL validada; la grilla sólo existe para Owner/Reception.
+  const initialVista = typeof window === "undefined" ? "list" : new URLSearchParams(window.location.search).get("vista") === "grid" ? "grid" : "list";
+  const [viewMode, setViewMode] = useState<"list" | "grid">(initialVista);
+  const [preset, setPreset] = useState<{ date: string; professional: string } | null>(null);
   const [items, setItems] = useState<AgendaItem[]>([]);
   const [professionals, setProfessionals] = useState<ProfessionalOption[]>([]);
   const [staffFilter, setStaffFilter] = useState("");
@@ -154,7 +160,6 @@ export function AgendaWorkspace() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [openingId, setOpeningId] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [calendarOpen, setCalendarOpen] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -194,6 +199,7 @@ export function AgendaWorkspace() {
       setItems(agenda.items);
       setNextCursor(agenda.nextCursor ?? null);
       setCourseOccupancy(agenda.courseOccupancy ?? []);
+      setOperationalBlocks(agenda.operationalBlocks ?? []);
     } catch (cause) {
       if (token === pageToken.current) setError(cause instanceof Error ? cause.message : "No se pudo cargar la agenda.");
     } finally {
@@ -353,6 +359,8 @@ export function AgendaWorkspace() {
     <div className={`content agenda-content${isReception ? " reception-agenda-page" : ""}`} data-agenda-role={context?.role}>
       {isReception ? <>
         <ReceptionAgenda from={range.from} to={range.to} today={today} items={items} courses={courseOccupancy}
+          operationalBlocks={operationalBlocks}
+          onFreeSlot={(date, professionalId) => { setPreset({ date, professional: professionalId }); setCreating(true); setMessage(""); setError(""); }}
           returnTo={returnTo}
           professionals={professionals} loading={loading} error={error} message={message} openingId={openingId}
           checkoutScope={context && can("checkout.create") ? `${context.businessId}:${context.roleAssignmentId}` : undefined}
@@ -395,11 +403,8 @@ export function AgendaWorkspace() {
       {!selected && message && <SuccessState title="Operación registrada" message={message} />}
 
       <div className="agenda-toolbar agenda-date-tools" role="group" aria-label="Filtros de la agenda">
-        {isBarber ? <div className="barber-agenda-date" role="group" aria-label="Fecha de la agenda">
-          <button type="button" aria-label="Día anterior" onClick={() => shiftRange(-1)}><ChevronLeft size={18} aria-hidden="true" /></button>
-          <button type="button" className="barber-agenda-calendar" aria-haspopup="dialog" onClick={() => setCalendarOpen(true)}><CalendarDays size={16} aria-hidden="true" />{dayLabel(range.from, range.to)}</button>
-          <button type="button" aria-label="Día siguiente" onClick={() => shiftRange(1)}><ChevronRight size={18} aria-hidden="true" /></button>
-        </div> : <DayRail anchor={range.from} selected={dayCount === 1 ? range.from : undefined} onSelect={changeDay} onMove={shiftRange} />}
+        {/* TP37 · REV-B01.01 · el Barber usa el mismo rail de días (fecha + selección + Hoy). */}
+        <DayRail anchor={range.from} selected={dayCount === 1 ? range.from : undefined} today={today} onSelect={changeDay} onMove={shiftRange} />
         <div className="agenda-find">
           <label className="agenda-search"><Search size={17} aria-hidden="true" /><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar cliente o servicio" aria-label="Buscar en los turnos cargados" /></label>
           {range.from !== today || range.to !== today ? <Button variant="ghost" onClick={() => setRange({ from: today, to: today })}>Hoy</Button> : null}
@@ -408,10 +413,6 @@ export function AgendaWorkspace() {
           </Button>
           {isBarber && canCreate && <Button aria-label="Crear turno" aria-expanded={creating} aria-controls="agenda-nuevo-turno" onClick={() => setCreating((value) => !value)}><Plus size={17} aria-hidden="true" /></Button>}
         </div>
-        {calendarOpen && <ModalSurface className="agenda-filter-dialog yk-sheet" labelId="barber-agenda-calendar-title" initialFocus="#barber-agenda-calendar-title" onDismiss={() => setCalendarOpen(false)}>
-          <header><h2 id="barber-agenda-calendar-title" tabIndex={-1}>Elegir fecha</h2><Button variant="ghost" aria-label="Cerrar calendario" onClick={() => setCalendarOpen(false)}><X size={18} aria-hidden="true" /></Button></header>
-          <BookingCalendar today={today} date={range.from} allowPast onDate={(date) => { changeDay(date); setCalendarOpen(false); }} />
-        </ModalSurface>}
         {filtersOpen && <ModalSurface className="agenda-filter-dialog yk-sheet" labelId="agenda-filter-title" initialFocus="#agenda-filter-title" onDismiss={() => setFiltersOpen(false)}>
           <header>
             <h2 id="agenda-filter-title" tabIndex={-1}>Filtros de agenda</h2>
@@ -447,18 +448,50 @@ export function AgendaWorkspace() {
         </ModalSurface>}
       </div>
 
+      {/* TP21 · REV-O07.01/05 · alternar lista/grilla sólo con datos suficientes. */}
+      {!isBarber && <div className="agenda-view-toggle">
+        <SegmentedControl mode="tabs" label="Vista de la agenda" value={viewMode}
+          onValueChange={(value) => {
+            const next = value === "grid" ? "grid" : "list";
+            setViewMode(next);
+            const params = new URLSearchParams(window.location.search);
+            if (next === "grid") params.set("vista", "grid"); else params.delete("vista");
+            const suffix = params.toString();
+            window.history.replaceState(null, "", `${window.location.pathname}${suffix ? `?${suffix}` : ""}`);
+          }}
+          options={[
+            { value: "list", label: "Lista", panelId: "agenda-view-list" },
+            { value: "grid", label: "Grilla", panelId: "agenda-view-grid", disabled: dayCount > 1 || professionals.length === 0 },
+          ]} />
+        {dayCount > 1 && <p className="muted">Elegí un solo día para ver la grilla.</p>}
+      </div>}
+
       <div id="agenda-nuevo-turno">
-      {creating && canCreate && (
+      {creating && (canCreate || can("attendance.register")) && (
         <BookingDirect
-          onCreated={() => { setCreating(false); setMessage(""); setError(""); load(); }}
-          onClose={() => setCreating(false)}
+          key={`${preset?.date ?? ""}:${preset?.professional ?? ""}`}
+          initialDate={preset?.date ?? range.from}
+          initialProfessional={preset?.professional ?? staffFilter}
+          onCreated={() => { setCreating(false); setPreset(null); setMessage(""); setError(""); load(); }}
+          onClose={() => { setCreating(false); setPreset(null); }}
         />
       )}
       </div>
 
       {loading ? (
         <LoadingState label="Cargando agenda…" />
-      ) : error && !items.length ? null : isBarber ? (
+      ) : error && !items.length ? null : !isBarber && viewMode === "grid" && dayCount === 1 ? (
+        <AgendaGrid
+          date={range.from}
+          timezone={items[0]?.businessTimezone}
+          items={items}
+          professionals={professionals}
+          courses={courseOccupancy.filter((course) => course.localDate === range.from)}
+          operationalBlocks={operationalBlocks.filter((block) => block.localDate === range.from)}
+          onOpen={(id) => void openReservation(id)}
+          onFreeSlot={(date, professionalId) => { setPreset({ date, professional: professionalId }); setCreating(true); setMessage(""); setError(""); }}
+        />
+      ) : isBarber ? (
         <BarberReservations items={visible} openingId={openingId} showNext={dayCount === 1 && !search.trim() && !error} searching={Boolean(search.trim())} multipleDays={dayCount > 1} onOpen={(id) => void openReservation(id)} onClear={() => setSearch("")} />
       ) : items.length === 0 ? (
         <EmptyState
@@ -499,7 +532,11 @@ export function AgendaWorkspace() {
           ))}</ul>
         </section>
       )}
-      {isBarber && can("attendance.register") && <Link className="button ghost barber-agenda-walkin" href={attendanceUrl({ walkIn: "1" })}><Plus size={16} aria-hidden="true" />Registrar atención presencial</Link>}
+      {isBarber && can("attendance.register") && <div className="barber-agenda-actions">
+        {/* REV-B01.04 · Nuevo turno compartido: profesional propio derivado en servidor. */}
+        <Button onClick={() => setCreating((value) => !value)} aria-expanded={creating} aria-controls="agenda-nuevo-turno">Nuevo turno</Button>
+        <Link className="button ghost barber-agenda-walkin" href={attendanceUrl({ walkIn: "1" })}><Plus size={16} aria-hidden="true" />Registrar atención presencial</Link>
+      </div>}
       </>}
 
       {detailLoading && <span className="sr-only" role="status">Abriendo reserva…</span>}
@@ -549,6 +586,9 @@ export function AgendaWorkspace() {
             </div>
           </div>
 
+          {context && can("bookings.guest_access.recover") && selected.reservation.ownerType === "GUEST" &&
+            <GuestRecoveryCase key={`${context.roleAssignmentId}:${selected.reservation.id}`} businessId={context.businessId} roleAssignmentId={context.roleAssignmentId} reservationId={selected.reservation.id} />}
+
           {canArrival && selected.reservation.status === "CONFIRMED" && !selected.reservation.arrivedAt && (
             <div className="agenda-actions">
               <Button loading={busy} onClick={() => run(async () => {
@@ -560,7 +600,8 @@ export function AgendaWorkspace() {
           )}
 
           {selected.reservation.attendanceId && can("attendance.read") && <Link className="button secondary" href={attendanceUrl({ atencion: selected.reservation.attendanceId })}>Ver atención</Link>}
-          {can("attendance.register") && selected.reservation.status === "CONFIRMED" && selected.reservation.arrivedAt && !selected.reservation.attendanceId && (
+          {/* TP18 · REV-B02.01: la atención NO exige llegada (Barber no la registra como paso obligatorio). */}
+          {can("attendance.register") && selected.reservation.status === "CONFIRMED" && !selected.reservation.attendanceId && (
             <Link className="button secondary" href={attendanceUrl({ reservation: selected.reservation.id })}>Registrar atención de este turno</Link>
           )}
 

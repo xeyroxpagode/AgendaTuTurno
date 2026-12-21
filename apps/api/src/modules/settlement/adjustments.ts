@@ -11,7 +11,14 @@ const CAPABILITY: Capability = "economy.settlement.close";
 /** CAP-08-06 · Ajuste = HECHO NUEVO. El snapshot original permanece intacto. */
 export async function adjustSettlement(actor: Actor, raw: unknown, operationId: string) {
   const input = settlementAdjustmentSchema.parse(raw);
-  return executeOperation({ operationId, command: "settlement.adjust", actor, payload: input }, async (tx) => {
+  return executeOperation({ operationId, command: "settlement.adjust", actor, payload: input,
+    authorizeReplay: async (tx) => {
+      const [settlement] = await tx`select staff_member_id "staffMemberId" from econ.settlements
+        where business_id=${actor.businessId} and id=${input.settlementId} for share`;
+      if (!settlement) throw new DomainError("NOT_FOUND", "Settlement not found", 404);
+      await revalidateAuthority(tx, actor, CAPABILITY, { staffMemberId: String(settlement.staffMemberId) });
+    },
+  }, async (tx) => {
     const [settlement] = await tx`
       select id, staff_member_id "staffMemberId", status, payable_obligation_id "payableObligationId",
              receivable_obligation_id "receivableObligationId", closed_at "closedAt", snapshot

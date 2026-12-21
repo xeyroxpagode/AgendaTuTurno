@@ -37,7 +37,8 @@ it("QX-07: real course worker loss before commit and after commit before acknowl
     const barber = await authenticateQaActor(QA_EMAILS.barber);
     const course = await createCourse(owner, { title: `Curso QA crash ${randomUUID()}` }, randomUUID());
     const [free] = await sql`select to_char(day,'YYYY-MM-DD') date from generate_series(current_date+90,current_date+250,interval '1 day') day
-      where not exists (select 1 from availability.resource_allocations a where a.staff_member_id=${barber.staffMemberId}
+      where extract(dow from day) <> 0
+      and not exists (select 1 from availability.resource_allocations a where a.staff_member_id=${barber.staffMemberId}
         and a.local_date=day::date and a.status='ACTIVE') order by day limit 1`;
     const createSession = (localStart: string) => scheduleSession(owner, { courseId: course.data.id, instructorStaffMemberId: barber.staffMemberId,
       localDate: free!.date, localStart, durationMinutes: 30 }, randomUUID());

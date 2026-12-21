@@ -49,6 +49,13 @@
 
 /* C02 · Resumen: una sola lectura jerárquica, sin mosaico de tarjetas. */
 .c02-summary{display:grid;gap:var(--space-4);min-width:0}
+/* Reserva de espacio mientras carga: evita el salto de layout (CLS) cuando los
+   datos reemplazan al placeholder. Alturas medidas del estado cargado a 390px. */
+@media(max-width:899px){
+  .c02-summary .report-block-loading.c02-summary-money{min-height:234px}
+  .c02-summary .report-block-loading.c02-summary-shifts{min-height:198px}
+  .c02-summary .report-block-loading.c02-summary-attention{min-height:118px}
+}
 .c02-attention-signal{
   width:100%;min-height:52px;display:flex;align-items:center;gap:var(--space-2);
   padding:var(--space-3) var(--space-4);border:1px solid var(--line);border-radius:var(--radius-md);

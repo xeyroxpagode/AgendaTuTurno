@@ -154,6 +154,7 @@ export const assistedRecoverySchema = z.object({
   reason: z.string().trim().min(3).max(500),
   /** Desenlace del caso: verificado antes de emitir o rechazo registrado. */
   outcome: z.enum(["VERIFIED", "REJECTED"]),
+  intentProofDigest: z.string().regex(/^[A-Za-z0-9_-]{43}$/).optional(),
 }).strict();
 
 export const staffOverrideCancelSchema = z.object({

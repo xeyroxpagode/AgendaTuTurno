@@ -1,3 +1,5 @@
+import { commercialSlug } from "@youngkingz/contracts";
+import { commercialPath, internalPath } from "@/lib/commercial-routes";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isStaffRoute } from "@/lib/staff-routes";
@@ -56,10 +58,55 @@ function protectPrivateResponse(response: NextResponse, nonce: string): NextResp
 }
 
 export async function proxy(request: NextRequest) {
-  const pathname = request.nextUrl.pathname;
+  const host = request.headers.get("host") ?? "";
+  const slug = commercialSlug(host, process.env.NODE_ENV === "development" || process.env.ALLOW_LOCAL_TENANTS === "1");
+  const missing = () => new NextResponse("Página no disponible", { status: 404, headers: { "Cache-Control": "no-store" } });
+  if (slug === null) return missing();
+  const path = request.nextUrl.pathname;
+  const pathname = internalPath(path);
+  const target = new URL(request.url);
+  target.host = host;
+  if (commercialSlug(host, false) !== null) target.protocol = "https:";
+  const legacy = /^\/barberias\/([a-z0-9-]+)$/.exec(path);
+  if (legacy && !slug && commercialSlug(legacy[1] + ".localhost", true)) {
+    target.hostname = legacy[1] + "." + target.hostname;
+    target.pathname = "/";
+    return NextResponse.redirect(target);
+  }
+  if (!slug && path !== "/") return missing();
+  const staff = isStaffRoute(pathname);
+  if (path.startsWith("/staff/") && !staff) return missing();
+  const canonical = commercialPath(pathname, staff);
+  if (path !== canonical || target.searchParams.has("businessId")) {
+    target.pathname = canonical;
+    target.searchParams.delete("businessId");
+    return NextResponse.redirect(target);
+  }
+  // Rewrites must stay on Next's internal origin, including on Windows
+  // where Node cannot resolve arbitrary *.localhost names.
+  target.protocol = new URL(request.url).protocol;
+  target.host = new URL(request.url).host;
+  target.pathname = pathname;
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-pathname", pathname);
+  requestHeaders.set("x-commercial-slug", slug);
+  requestHeaders.delete("x-store-data");
+  const auth = /^\/(login|activate|recover|reset-password|auth)(\/|$)/.test(pathname);
+  if (slug && !staff && !auth) {
+    const api = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:4100";
+    const result = await fetch(`${api}/v1/public/businesses/by-slug/${slug}`, { cache: "no-store" }).catch(() => null);
+    if (result?.status === 404) return missing();
+    if (!result?.ok) return new NextResponse("Servicio no disponible", { status: 503 });
+    const { business } = await result.json();
+    target.searchParams.set("businessId", business.id);
+    if (pathname === "/") requestHeaders.set("x-store-data", encodeURIComponent(JSON.stringify(business)));
+  }
+  const forward = () => {
+    const options = { request: { headers: requestHeaders } };
+    return target.pathname !== path || target.search !== request.nextUrl.search
+      ? NextResponse.rewrite(target, options) : NextResponse.next(options);
+  };
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", contentSecurityPolicy(nonce));
 
@@ -67,10 +114,10 @@ export async function proxy(request: NextRequest) {
   // PF01 · la identidad Staff/Client sólo se resuelve donde una superficie
   // privada la exige; el storefront público no paga una llamada de auth.
   if (!isStaffRoute(pathname) && !isClientPrivate) {
-    return withSecurity(NextResponse.next({ request: { headers: requestHeaders } }), nonce);
+    return withSecurity(forward(), nonce);
   }
 
-  let response = NextResponse.next({ request: { headers: requestHeaders } });
+  let response = forward();
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://127.0.0.1:55321",
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "local-anon-key-required",
@@ -79,8 +126,8 @@ export async function proxy(request: NextRequest) {
         getAll: () => request.cookies.getAll(),
         setAll(values) {
           values.forEach(({ name, value }) => request.cookies.set(name, value));
-          requestHeaders.set("x-pathname", pathname);
-          response = NextResponse.next({ request: { headers: requestHeaders } });
+          requestHeaders.set("cookie", request.cookies.toString());
+          response = forward();
           values.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
         },
       },
@@ -89,10 +136,12 @@ export async function proxy(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) {
-    const url = request.nextUrl.clone();
-    url.pathname = isClientPrivate ? "/cliente/ingresar" : "/login";
+    const url = new URL(target);
+    url.host = host;
+    if (commercialSlug(host, false) !== null) url.protocol = "https:";
+    url.pathname = isClientPrivate ? "/ingresar" : "/login";
     url.search = "";
-    url.searchParams.set("reason", "expired");
+    if (request.cookies.getAll().some(cookie => cookie.name.includes("-auth-token"))) url.searchParams.set("reason", "expired");
     const returnTo = isClientPrivate ? clientAccountReturnTo(pathname + request.nextUrl.search) : pathname;
     if (returnTo) {
       url.searchParams.set("returnTo", returnTo);

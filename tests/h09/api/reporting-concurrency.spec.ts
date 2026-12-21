@@ -5,6 +5,7 @@
  * `iam.access_sessions.last_seen_at` durante la autenticación.
  */
 import postgres from "postgres";
+import { mirrorProviderSession } from "../support/provider-session";
 import { createClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
@@ -34,6 +35,7 @@ describe("H09 · concurrencia real de lecturas Reporting", () => {
     const supabase = createClient(runtime.supabaseUrl, process.env.SUPABASE_ANON_KEY!);
     const { data, error } = await supabase.auth.signInWithPassword({ email: QA_EMAIL, password: QA_PASSWORD });
     if (error || !data.session?.access_token) throw new Error(`GoTrue real falló: ${error?.message ?? "sin token"}`);
+    await mirrorProviderSession(data.session.access_token);
     token = data.session.access_token;
     app = await buildApp();
     await app.ready();

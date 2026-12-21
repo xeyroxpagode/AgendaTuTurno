@@ -162,8 +162,10 @@ describe("H03.U06 · IAM con sesiones reales (proveedor local)", () => {
     const { authUserId, accessToken } = await createAuthUser(email);
     await linkAccount(seed.barberAccount, authUserId);
 
+    // Fecha futura dentro del horizonte: una fecha fija caduca con el calendario.
+    const futureDate = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(Date.now() + 3 * 86_400_000));
     const requested = await api("POST", "/v1/absences", accessToken, {
-      staffMemberId: seed.barberStaff, localDate: "2026-12-09", startMinute: 60, endMinute: 120, reason: "Solicitud propia"
+      staffMemberId: seed.barberStaff, localDate: futureDate, startMinute: 60, endMinute: 120, reason: "Solicitud propia"
     });
     expect(requested.status).toBe(200);
 

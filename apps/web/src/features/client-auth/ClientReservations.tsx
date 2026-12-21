@@ -7,6 +7,7 @@ import { ModalSurface } from "@youngkingz/ui/interaction";
 import { useRouter } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { ApiError } from "@/lib/api/client";
+import { clientAccountAuthHref } from "@/lib/return-to";
 import { clientApi, type ClientAvailabilitySearch, type ClientReservation, type ClientReservationDetail } from "./api";
 import { Message } from "./ClientFrame";
 import { businessHref, formatPrice, reservationStatusLabel } from "@/features/public-store/api";
@@ -92,18 +93,19 @@ export function ClientReservations({ mode = "all", businessId = "", initialReser
   const [detail, setDetail] = useState<ClientReservationDetail | null>(null);
   const [detailError, setDetailError] = useState("");
   const slotLoad = useRef(0);
+  const destination = mode === "next" ? businessHref("/cliente/mis-cosas", businessId)
+    : businessHref("/cliente/mis-reservas", businessId, initialReservationId ? { turno: initialReservationId } : undefined);
 
   const load = useCallback(async () => {
     try {
       const rows = await clientApi.reservations();
-      setItems(rows); setFatal(null);
+      setItems(rows.filter(row => !businessId || row.businessId === businessId)); setFatal(null);
     } catch (error) {
       const k = classify(error);
-      if (k === "not-auth") { router.replace("/cliente/ingresar"); return; }
-      if (k === "mfa") { router.replace("/cliente/seguridad/verificar"); return; }
+      if (k === "not-auth" || k === "mfa") { router.replace(clientAccountAuthHref(k === "mfa" ? "mfa" : "login", destination)); return; }
       setFatal(bookingErrorMessage(error));
     }
-  }, [router]);
+  }, [router, destination, businessId]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -155,8 +157,7 @@ export function ClientReservations({ mode = "all", businessId = "", initialReser
       if (slotLoad.current !== generation) return;
       const k = classify(error);
       setEditor((prev) => (prev ? { ...prev, loading: false, error: bookingErrorMessage(error) } : prev));
-      if (k === "not-auth") router.replace("/cliente/ingresar");
-      if (k === "mfa") router.replace("/cliente/seguridad/verificar");
+      if (k === "not-auth" || k === "mfa") router.replace(clientAccountAuthHref(k === "mfa" ? "mfa" : "login", destination));
     }
   }
 

@@ -1,4 +1,5 @@
 "use client";
+import { internalPath } from "@/lib/commercial-routes";
 import "./inventory.css";
 
 import { cloneElement, useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
@@ -13,6 +14,8 @@ import { loadInventory, loadMovements, mutateInventory, operationStatus, type In
 import { OrdersWorkspace } from "@/features/orders/OrdersWorkspace";
 import { getAttendance, listAttendances, type AttendanceSummary } from "@/features/attendance/api";
 import { ReceptionInventory } from "./ReceptionInventory";
+import { fileChecksum, imageDimensions, mediaApi } from "@/features/media/api";
+import { createClient } from "@/lib/supabase/client";
 
 type Context={businessId:string;roleAssignmentId:string;role:string;staffMemberId:string;capabilities:string[]};
 type Flow='NEW'|'EDIT'|'OPENING'|'RECEIPT'|'TRANSFER'|'REALLOCATE'|'LOSS'|'RETURN'|'ISSUE'|'CONSUME'|'COUNT'|'MINIMUM'|'CORRECT'|'LIFECYCLE'|'LOCATION'|'ACCESS'|'ADJUST';
@@ -67,18 +70,30 @@ function InventoryDialog({title,children,close,inspector=false,dirty=false,locke
 function Field({label,children,help}:{label:string;children:ReactNode;help?:string}){const id=useId();return <div className="inv-field"><label htmlFor={id}>{label}</label>{cloneElement(children as ReactElement<{id:string;'aria-describedby'?:string}>,{id,'aria-describedby':help?`${id}-help`:undefined})}{help&&<small id={`${id}-help`}>{help}</small>}</div>;}
 
 export function InventoryWorkspace({supplies=false,initialView='ROOT',initialItemId,initialCreate=false}:{supplies?:boolean;initialView?:'ROOT'|'CATALOG'|'HISTORY'|'LOCATIONS'|'COUNTS'|'PEDIDOS';initialItemId?:string;initialCreate?:boolean}){
-  const pathname = usePathname();
+  const pathname = internalPath(usePathname());
   const router = useRouter();
   const params=useSearchParams();const [context,setContext]=useState<Context|null>(null);const [data,setData]=useState(empty);
-  const [receptionPurpose,setReceptionPurpose]=useState<'SALE'|'INTERNAL'>('SALE');
+  // REV-O03.01 · modalidad persistida en URL validada (SALE por defecto).
+  const [receptionPurpose,setReceptionPurpose]=useState<'SALE'|'INTERNAL'>(params.get('purpose')==='INTERNAL'?'INTERNAL':'SALE');
+  const changeReceptionPurpose=(purpose:'SALE'|'INTERNAL')=>{
+    setReceptionPurpose(purpose);
+    const next=new URLSearchParams(params.toString());
+    if(purpose==='SALE')next.delete('purpose');else next.set('purpose',purpose);
+    const suffix=next.toString();
+    router.replace(`${pathname}${suffix?`?${suffix}`:''}`,{scroll:false});
+  };
   const [loading,setLoading]=useState(true);const [error,setError]=useState('');const [message,setMessage]=useState('');const [offline,setOffline]=useState(false);
   const [view,setView]=useState<'ROOT'|'CATALOG'|'HISTORY'|'LOCATIONS'|'COUNTS'|'PEDIDOS'>(initialView);const [query,setQuery]=useState('');const [menu,setMenu]=useState(false);const [filters,setFilters]=useState(false);const [attentionOnly,setAttentionOnly]=useState(false);const [filterLocation,setFilterLocation]=useState('');const [useFilter,setUseFilter]=useState('ALL');
   const [selected,setSelected]=useState<StockItem|null>(null);const [flow,setFlow]=useState<Flow|null>(null);const [draft,setDraft]=useState<Draft|null>(null);const [dirty,setDirty]=useState(false);const [preview,setPreview]=useState(false);const [formError,setFormError]=useState('');const [busy,setBusy]=useState(false);const submitting=useRef(false);
-  const [_createdItem,setCreatedItem]=useState<StockItem|null>(null);
+
   const [pending,setPending]=useState<PendingInventoryOperation|null>(null);const [canReplay,setCanReplay]=useState(false);const [movement,setMovement]=useState<StockMovement|null>(null);const [count,setCount]=useState<StockCount|null>(null);const [editLocation,setEditLocation]=useState<StockLocation|null>(null);
   const [history,setHistory]=useState<StockMovement[]>([]);const [nextCursor,setNextCursor]=useState<string|null>(null);const [historySku,setHistorySku]=useState('');const [historyLoading,setHistoryLoading]=useState(false);
   const [attendances,setAttendances]=useState<AttendanceSummary[]>([]);
   const [attendanceError, setAttendanceError] = useState("");
+  // TP26 · foto comercial del SKU (asset SKU READY); no altera stock ni publicación.
+  const photoInput=useRef<HTMLInputElement>(null);
+  const [photoBusy,setPhotoBusy]=useState(false);
+  const [photoError,setPhotoError]=useState("");
   const entryConsumed=useRef(false);
   const historyEntryConsumed = useRef(false);
   const entryAttendanceId = params.get('attendance');
@@ -140,7 +155,7 @@ export function InventoryWorkspace({supplies=false,initialView='ROOT',initialIte
   }
   function openFlow(kind:Flow,article:StockItem|null=selected,c?:StockCount,loc?:StockLocation){
     if(pending){setError('Consultá el estado de la operación pendiente antes de continuar.');return;}
-    setCreatedItem(null);setSelected(article);setCount(c??null);setEditLocation(loc??null);setFlow(kind);setDirty(false);setPreview(false);setFormError('');setMenu(false);
+    setSelected(article);setCount(c??null);setEditLocation(loc??null);setFlow(kind);setDirty(false);setPreview(false);setFormError('');setMenu(false);
     const defaultItem=article??data.items.find(i=>i.active&&(kind!=='CONSUME'||i.use!=='SALE'));
     const purpose=kind==='CONSUME'||defaultItem?.use==='INTERNAL'?'INTERNAL':'SALE';
     const defaultPosition=data.positions.find(p=>p.sku===defaultItem?.sku&&p.purpose===purpose&&data.locations.some(l=>l.id===p.locationId&&l.active));
@@ -188,13 +203,43 @@ export function InventoryWorkspace({supplies=false,initialView='ROOT',initialIte
     if(!['NEW','EDIT','LOCATION','ACCESS','MINIMUM'].includes(flow)&&reason.length<3)throw new Error('Escribí un motivo de al menos 3 caracteres.');
     return {id:crypto.randomUUID(),path,method,body};
   }
+  /**
+   * TP26 · REV-O04.06/C05.01: sube la foto de venta del SKU (cuota → URL firmada
+   * → finalize) y la asocia al MISMO artículo con su revisión. No publica ni
+   * cambia stock, precio o costos.
+   */
+  async function uploadSkuPhoto(){
+    const file=photoInput.current?.files?.[0];
+    if(!file||!selected)return;
+    setPhotoBusy(true);setPhotoError("");
+    try{
+      if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Usá una imagen JPEG, PNG o WebP.');
+      const [{width,height},checksum]=await Promise.all([imageDimensions(file),fileChecksum(file)]);
+      const asset=await mediaApi.reserve({kind:'SKU',mimeType:file.type,bytes:file.size,width,height,checksumSha256:checksum});
+      const intent=await mediaApi.uploadIntent(asset.id);
+      const uploaded=await createClient().storage.from('media').uploadToSignedUrl(intent.path,intent.token,file,{contentType:file.type});
+      if(uploaded.error)throw new Error('No pudimos subir la foto.');
+      await mediaApi.finalize(asset.id);
+      await api(`/v1/inventory/items/${selected.id}`,{method:'PATCH',operationId:crypto.randomUUID(),body:JSON.stringify({
+        expectedRevision:selected.revision,name:selected.name,description:selected.description,category:selected.category,
+        use:selected.use,priceMinor:selected.priceMinor,costMinor:selected.costMinor,imageUrl:selected.imageUrl,imageAssetId:asset.id,
+      })});
+      if(photoInput.current)photoInput.current.value="";
+      await load();setMessage('Foto de venta actualizada.');
+    }catch(e){setPhotoError(e instanceof Error?e.message:'No pudimos actualizar la foto.');}
+    finally{setPhotoBusy(false);}
+  }
   async function committed(op:PendingInventoryOperation,result?:Record<string,unknown>){
     if (op.path === '/v1/inventory/consumptions') {
       const { attendanceId } = op.body as { attendanceId: string | null };
       setConsumptionReturn(attendanceId ?? null);
     }
     setPending(null);setCanReplay(false);sessionStorage.removeItem(pendingKey);closeFlow();setMessage(result?.discrepancy?'Operación confirmada. Se conservó la discrepancia de stock.':flow==='NEW'?'Artículo creado. Todavía no tiene existencias.':'Operación confirmada.');
-    try{const s=await load();if(op.path==='/v1/inventory/items'&&op.method==='POST')setCreatedItem(s.items.find(i=>i.id===result?.id)??null);if(view==='HISTORY')await showHistory(historySku);}catch{setError('La operación se confirmó. No pudimos actualizar la lectura; recargá el inventario.');}
+    try{const s=await load();
+      // REV-O04.03 · tras el alta confirmada se abre la ficha REAL del artículo,
+      // con el stock inicial como operación separada y voluntaria.
+      if(op.path==='/v1/inventory/items'&&op.method==='POST')setSelected(s.items.find(i=>i.id===result?.id)??null);
+      if(view==='HISTORY')await showHistory(historySku);}catch{setError('La operación se confirmó. No pudimos actualizar la lectura; recargá el inventario.');}
   }
   async function execute(op:PendingInventoryOperation){
     if(submitting.current)return;submitting.current=true;setBusy(true);setFormError('');
@@ -245,7 +290,7 @@ export function InventoryWorkspace({supplies=false,initialView='ROOT',initialIte
       {error&&<ErrorState title="Error de inventario" message={error} onRetry={refresh} />}
       {message&&<SuccessState title="Operación registrada" message={message} />}
       {pending&&<UnknownState title="Resultado de operación incierto" message="Conservamos su identidad para evitar duplicados." onCheck={reconcile} />}
-      {receptionRoot&&<ReceptionInventory data={data} purpose={receptionPurpose} onPurpose={setReceptionPurpose} query={query} onQuery={setQuery} onSelect={setSelected} onReceipt={canOperate?()=>openFlow('RECEIPT',null):undefined} onOrders={can('orders.read')?()=>setView('PEDIDOS'):undefined} onMenu={()=>setMenu(!menu)}/>}
+      {receptionRoot&&<ReceptionInventory data={data} purpose={receptionPurpose} onPurpose={changeReceptionPurpose} query={query} onQuery={setQuery} onSelect={setSelected} onReceipt={canOperate?()=>openFlow('RECEIPT',null):undefined} onOrders={can('orders.read')?()=>setView('PEDIDOS'):undefined} onMenu={()=>setMenu(!menu)}/>}
       {!receptionRoot&&['ROOT','CATALOG'].includes(view)&&<>
         <div className="inv-searchbar"><label className="inv-search"><Search size={20} aria-hidden="true"/><span className="sr-only">{operational?'Buscar insumo':'Buscar producto o insumo'}</span><input type="search" placeholder={operational?'Buscar insumo…':'Buscar producto o insumo…'} value={query} onChange={e=>setQuery(e.target.value)}/></label><button type="button" className="inv-icon inv-filter" aria-label={operational?'Filtrar insumos':'Filtrar inventario'} aria-expanded={filters} onClick={()=>setFilters(!filters)}><SlidersHorizontal size={20} aria-hidden="true"/></button></div>
         {filters&&<div className="inv-filters">{!operational&&<><Field label="Estado"><select value={attentionOnly?'ATTENTION':'ALL'} onChange={e=>setAttentionOnly(e.target.value==='ATTENTION')}><option value="ALL">Todos</option><option value="ATTENTION">Necesitan atención</option></select></Field><Field label="Uso"><select value={useFilter} onChange={e=>setUseFilter(e.target.value)}><option value="ALL">Todos los usos</option><option value="SALE">Venta</option><option value="INTERNAL">Uso interno</option><option value="MIXED">Mixto</option></select></Field></>}<Field label="Ubicación"><select value={filterLocation} onChange={e=>setFilterLocation(e.target.value)}><option value="">Todas</option>{(operational?activeLocations:data.locations).map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select></Field></div>}
@@ -300,11 +345,19 @@ export function InventoryWorkspace({supplies=false,initialView='ROOT',initialIte
         </div>
       </> : <>
         <p className="inv-muted">{useLabel(selected.use)} · {selected.sku}</p>
-        <div className="inv-stock-hero"><span>{selected.criticality==='NO_POSITION'?'Sin posición registrada':selected.physical<0?'Discrepancia':selected.criticality==='LOW'?'Necesita atención':selected.physical===0?'Sin stock':'En stock'}</span><strong>{selected.criticality==='NO_POSITION'?'—':selected.physical}</strong>{selected.criticality==='LOW'&&<p>Falta {selected.shortage} para el mínimo</p>}</div>
+        <div className="inv-stock-hero"><span>{selected.criticality==='NO_POSITION'?'Sin posición registrada':selected.physical<0?`Falta conciliar ${Math.abs(selected.physical)} unidad${Math.abs(selected.physical)===1?'':'es'}`:selected.criticality==='LOW'?'Necesita atención':selected.physical===0?'Sin stock':'En stock'}</span><strong>{selected.criticality==='NO_POSITION'?'—':selected.physical}</strong>{selected.criticality==='LOW'&&<p>Falta {selected.shortage} para el mínimo</p>}{selected.physical<0&&<p>El saldo real se conserva. Registrá un recuento para conciliar.</p>}</div>
         <h3>Existencias por ubicación</h3>{data.locations.map(l=>{const ps=data.positions.filter(p=>p.sku===selected.sku&&p.locationId===l.id);return ps.length?<div className="inv-stat" key={l.id}><span>{l.name}<small>{l.professionalName?`Atribuido a ${l.professionalName}`:'Compartido'}</small>{ps[0]?.minimum!==null&&ps[0]?.minimum!==undefined&&<small>Mínimo en esta ubicación: {ps[0].minimum}</small>}</span><strong>{ps.reduce((s,p)=>s+p.physical,0)}</strong></div>:null;})}
         {selected.use==='MIXED'&&<><h3>Destino de uso</h3><div className="inv-stat"><span>Para venta</span><strong>{selected.salePhysical}</strong></div><div className="inv-stat"><span>Uso interno</span><strong>{selected.internalPhysical}</strong></div></>}
         <div className="inv-stat"><span>Comprometido</span><strong>{selected.committed}</strong></div><div className="inv-stat"><span>Disponible para venta</span><strong>{selected.sellable}</strong></div>
         <h3>Datos del artículo</h3><dl className="inv-data"><div><dt>Unidad</dt><dd>{selected.unit}</dd></div><div><dt>Mínimo general</dt><dd>{selected.minimum===null?'Sin configurar':selected.minimum}</dd></div>{selected.priceMinor!==null&&<div><dt>Precio de venta</dt><dd>{money(selected.priceMinor)}</dd></div>}{can('inventory.cost.read')&&<div><dt>Costo de referencia</dt><dd>{selected.costMinor===null?'Sin configurar':money(selected.costMinor)}</dd></div>}<div><dt>Estado</dt><dd>{selected.active?'Activo':'Inactivo'}</dd></div></dl>
+        {can('media.manage')&&selected.use!=='INTERNAL'&&<div className="inv-photo">
+          <h3>Foto de venta</h3>
+          {selected.imageUrl&&<img src={selected.imageUrl} alt={`Foto de ${selected.name}`} width={96} height={96} loading="lazy"/>}
+          <input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" aria-label="Archivo de foto de venta"/>
+          {photoError&&<p className="inv-danger" role="alert">{photoError}</p>}
+          <button className="button" disabled={photoBusy} onClick={()=>void uploadSkuPhoto()}>{photoBusy?'Subiendo…':'Subir foto'}</button>
+          <p className="inv-muted">Subir la foto no publica el artículo.</p>
+        </div>}
       </>}
       {selected.description&&<p>{selected.description}</p>}<div className="inv-detail-actions">{selected.active&&<>{canOperate&&<button className="button primary" onClick={()=>openFlow('RECEIPT')}>Registrar entrada</button>}{can('inventory.consume')&&selected.use!=='SALE'&&<button className="button primary" onClick={()=>openFlow('CONSUME')}>Registrar consumo</button>}{canOperate&&<><button className="button" onClick={()=>openFlow('COUNT')}>Contar stock</button><button className="button" onClick={()=>openFlow('TRANSFER')}>Mover stock</button><button className="button" onClick={()=>openFlow('LOSS')}>Registrar pérdida</button><button className="button" onClick={()=>openFlow('RETURN')}>Devolución física</button><button className="button" onClick={()=>openFlow('ISSUE')}>Salida física</button>{selected.use==='MIXED'&&<button className="button" onClick={()=>openFlow('REALLOCATE')}>Cambiar destino de uso</button>}</>}{canAdjust&&!data.positions.some(p=>p.sku===selected.sku)&&<button className="button" onClick={()=>openFlow('OPENING')}>Registrar stock inicial</button>}</>}
       <button className="button" onClick={()=>void showHistory(selected.sku)}>Historial del artículo</button>{canManage&&<><button className="button" onClick={()=>openFlow('EDIT')}>Editar artículo</button><button className="button" onClick={()=>openFlow('MINIMUM')}>Configurar mínimo</button><button className="button" onClick={()=>openFlow('LIFECYCLE')}>{selected.active?'Desactivar artículo':'Reactivar artículo'}</button>{selected.active&&selected.use!=='INTERNAL'&&<button className="button" disabled={busy} onClick={()=>execute({id:crypto.randomUUID(),path:`/v1/inventory/items/${selected.id}/publish`,method:'POST',body:{expectedRevision:selected.revision,published:!selected.published}})}>{selected.published?'Despublicar':'Publicar'}</button>}</>}</div></div></InventoryDialog>}

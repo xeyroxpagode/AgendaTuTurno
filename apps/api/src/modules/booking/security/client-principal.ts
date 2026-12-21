@@ -17,21 +17,15 @@ import type { FastifyRequest } from "fastify";
 import type { BookingPrincipal } from "@youngkingz/contracts";
 import { DomainError } from "@youngkingz/contracts";
 import { rows, sql } from "../../../lib/sql.js";
-
-// Local type for U02 ClientPrincipal (returned by dynamic import)
-interface U02ClientPrincipal {
-  accountId: string;
-  clientSessionId: string;
-  verifiedPhone: string;
-  // other properties from U02 principal
-  [key: string]: any;
-}
+import type { ProviderIdentity } from "../../client-auth/provider.js";
+import type { ClientPrincipal } from "../../client-auth/service.js";
+import type { AuthenticatedClientSession } from "../../client-auth/session-authority.js";
 
 // Dynamic imports for U02 modules (optional dependency)
-let resolveProviderIdentityFn: ((request: FastifyRequest) => Promise<any>) | null = null;
-let resolveClientPrincipalFn: ((identity: any) => Promise<U02ClientPrincipal>) | null = null;
+let resolveProviderIdentityFn: ((request: FastifyRequest) => Promise<ProviderIdentity>) | null = null;
+let resolveClientPrincipalFn: ((identity: ProviderIdentity) => Promise<ClientPrincipal>) | null = null;
 
-async function loadU02Modules(): Promise<{ provider: (request: FastifyRequest) => Promise<any>; principal: (identity: any) => Promise<U02ClientPrincipal> } | null> {
+async function loadU02Modules(): Promise<{ provider: (request: FastifyRequest) => Promise<ProviderIdentity>; principal: (identity: ProviderIdentity) => Promise<ClientPrincipal> } | null> {
   if (resolveProviderIdentityFn && resolveClientPrincipalFn) {
     return { provider: resolveProviderIdentityFn, principal: resolveClientPrincipalFn };
   }
@@ -51,7 +45,7 @@ async function loadU02Modules(): Promise<{ provider: (request: FastifyRequest) =
 
 export type ClientBookingIdentity = {
   /** Principal U02 (identidad global, sin Business). */
-  client: U02ClientPrincipal;
+  client: AuthenticatedClientSession;
   /** Principal de Booking-U04, ya acotado a un Business. */
   booking: BookingPrincipal;
 };
@@ -62,7 +56,7 @@ export type ClientBookingIdentity = {
  * única sesión viva verificable; el `providerSessionId` es externo y no se usa
  * como autoridad de negocio.
  */
-export function toBookingPrincipal(principal: U02ClientPrincipal, businessId: string): BookingPrincipal {
+export function toBookingPrincipal(principal: Pick<ClientPrincipal, "accountId" | "clientSessionId">, businessId: string): BookingPrincipal {
   if (!businessId) throw new DomainError("VALIDATION_ERROR", "A Business scope is required for CLIENT booking", 400);
   return {
     kind: "CLIENT",
@@ -78,13 +72,13 @@ export function toBookingPrincipal(principal: U02ClientPrincipal, businessId: st
  * ACCOUNT_RESTRICTED, SESSION_REVOKED, PHONE_UNVERIFIED).
  * Si U02 no está deployado, lanza CLIENT_AUTH_INSUFFICIENT (501).
  */
-export async function resolveClientIdentity(request: FastifyRequest): Promise<U02ClientPrincipal> {
+export async function resolveClientIdentity(request: FastifyRequest): Promise<AuthenticatedClientSession> {
   const modules = await loadU02Modules();
   if (!modules) {
     throw new DomainError("CLIENT_AUTH_INSUFFICIENT", "Client booking requires U02 identity service", 501);
   }
   const identity = await modules.provider(request);
-  return modules.principal(identity);
+  return { ...await modules.principal(identity), tokenExpiresAt: identity.expiresAt };
 }
 
 /**
@@ -102,7 +96,7 @@ export async function resolveClientBookingPrincipal(request: FastifyRequest, bus
  * Nombre de la persona global U02, para el snapshot de contacto de la reserva.
  * No es autoridad: es sólo presentación histórica congelada.
  */
-export async function clientContactSnapshot(principal: U02ClientPrincipal): Promise<{ name: string; phone: string; email: string | null }> {
+export async function clientContactSnapshot(principal: Pick<ClientPrincipal, "accountId" | "verifiedPhone">): Promise<{ name: string; phone: string; email: string | null }> {
   const [person] = await rows<{ firstName: string; lastName: string | null; email: string | null }>(sql`
     select p.first_name "firstName", p.last_name "lastName", ua.verified_email::text email
     from iam.persons p join iam.user_accounts ua on ua.person_id = p.id

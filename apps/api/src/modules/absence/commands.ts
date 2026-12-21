@@ -21,6 +21,8 @@ import { executePrincipalOperation, type Tx } from "../system/operations.js";
 import { lockAvailabilityGuard } from "../availability/guard.js";
 import { assertWithinHorizon, businessLocalDate, localDateTimeToInstant } from "../availability/temporal.js";
 import type { Actor } from "../iam/authorization.js";
+import { assertActorStillAuthorized } from "../iam/staff-authority.js";
+import type { Capability } from "@youngkingz/contracts";
 import { assertAbsenceInterval, assertAbsenceTransition, intervalsOverlap } from "./domain.js";
 
 const REQUEST_COMMAND = "absence.request";
@@ -68,6 +70,16 @@ function assertAbsenceScope(actor: Actor, staffMemberId: string): void {
   if (scope.staffMemberId && scope.staffMemberId !== staffMemberId) {
     throw new DomainError("FORBIDDEN", "Absence is not within the actor's professional scope", 403);
   }
+}
+
+async function authorizeAbsence(tx: Tx, actor: Actor, staffMemberId: string, capability: Capability) {
+  assertAbsenceScope(actor, staffMemberId);
+  await assertActorStillAuthorized(tx, actor, capability, { staffMemberId });
+}
+
+async function authorizeAbsenceReplay(tx: Tx, input: { actor: Actor; absenceId: string }, capability: Capability) {
+  const absence = await loadAbsence(tx, input.actor.businessId, input.absenceId);
+  await authorizeAbsence(tx, input.actor, absence.staffMemberId, capability);
 }
 
 /* ─────────────────────────── helpers ─────────────────────────── */
@@ -211,7 +223,7 @@ async function upsertAbsenceConflicts(tx: Tx, input: {
  * bloquea la aplicación sigue siendo la revalidación transaccional del
  * comando `applyAbsence`.
  */
-async function recordAbsenceConflicts(input: { businessId: string; absenceId: string; actor: Actor }): Promise<void> {
+async function recordAbsenceConflicts(input: { businessId: string; absenceId: string; expectedRevision: number; actor: Actor }): Promise<void> {
   await database.client.begin(async (tx) => {
     await lockAvailabilityGuard(tx as unknown as Tx, input.businessId);
     const [absence] = await tx`
@@ -219,8 +231,9 @@ async function recordAbsenceConflicts(input: { businessId: string; absenceId: st
              start_minute "startMinute", end_minute "endMinute",
              created_operation_id "createdOperationId", status::text status, revision::int revision
         from absence.absence_requests
-       where business_id = ${input.businessId} and id = ${input.absenceId}`;
-    if (!absence) return;
+       where business_id = ${input.businessId} and id = ${input.absenceId} for update`;
+    if (!absence || absence.status !== "APPROVED" || Number(absence.revision) !== input.expectedRevision) return;
+    await authorizeAbsence(tx, input.actor, String(absence.staffMemberId), "absence.apply");
     const timezone = await businessTimezone(tx as unknown as Tx, input.businessId);
     const affected = await detectAffectedCommitments(tx as unknown as Tx, {
       businessId: input.businessId, staffMemberId: absence.staffMemberId, localDate: absence.localDate,
@@ -279,18 +292,22 @@ export async function requestAbsence(input: RequestAbsenceInput): Promise<Absenc
   assertAbsenceInterval(input.startMinute, input.endMinute);
   assertAbsenceScope(input.actor, input.staffMemberId);
 
+  const authorize = (tx: Tx) => authorizeAbsence(tx, input.actor, input.staffMemberId, "absence.request");
   const result = await executePrincipalOperation<Omit<AbsenceResult, "replayed">>({
     operationId: input.operationId,
     command: REQUEST_COMMAND,
+    authorizeReplay: authorize,
     principal: { kind: "STAFF", businessId: input.actor.businessId, accountId: input.actor.accountId },
     payload: { staffMemberId: input.staffMemberId, localDate: input.localDate, startMinute: input.startMinute, endMinute: input.endMinute, reason: input.reason ?? null }
   }, async (tx) => {
     const businessId = input.actor.businessId;
+    await lockAvailabilityGuard(tx, businessId);
 
     const [staff] = await tx`
       select sm.id, sm.employment_status::text "employmentStatus", sm.access_status::text "accessStatus"
         from team.staff_members sm
-       where sm.business_id=${businessId} and sm.id=${input.staffMemberId}`;
+       where sm.business_id=${businessId} and sm.id=${input.staffMemberId} for share`;
+    await authorize(tx);
     if (!staff) throw new DomainError("NOT_FOUND", "Professional not found", 404);
     if (staff.employmentStatus !== "ACTIVE" || staff.accessStatus !== "ACTIVE") {
       throw new DomainError("PROFESSIONAL_STAFF_NOT_ACTIVE", "Professional is not active in this Business", 409, { staffMemberId: input.staffMemberId });
@@ -360,12 +377,13 @@ export async function approveAbsence(input: { actor: Actor; absenceId: string; e
   const result = await executePrincipalOperation<Omit<AbsenceResult, "replayed">>({
     operationId: input.operationId,
     command: APPROVE_COMMAND,
+    authorizeReplay: tx => authorizeAbsenceReplay(tx, input, "absence.approve"),
     principal: { kind: "STAFF", businessId: input.actor.businessId, accountId: input.actor.accountId },
     payload: { absenceId: input.absenceId, expectedRevision: input.expectedRevision }
   }, async (tx) => {
     const businessId = input.actor.businessId;
     const absence = await loadAbsence(tx, businessId, input.absenceId);
-    assertAbsenceScope(input.actor, absence.staffMemberId);
+    await authorizeAbsence(tx, input.actor, absence.staffMemberId, "absence.approve");
     assertAbsenceTransition(absence.status, "APPROVED");
     assertRevision(absence.revision, input.expectedRevision);
 
@@ -404,12 +422,13 @@ export async function rejectAbsence(input: { actor: Actor; absenceId: string; ex
   const result = await executePrincipalOperation<Omit<AbsenceResult, "replayed">>({
     operationId: input.operationId,
     command: REJECT_COMMAND,
+    authorizeReplay: tx => authorizeAbsenceReplay(tx, input, "absence.reject"),
     principal: { kind: "STAFF", businessId: input.actor.businessId, accountId: input.actor.accountId },
     payload: { absenceId: input.absenceId, expectedRevision: input.expectedRevision, reason: input.reason }
   }, async (tx) => {
     const businessId = input.actor.businessId;
     const absence = await loadAbsence(tx, businessId, input.absenceId);
-    assertAbsenceScope(input.actor, absence.staffMemberId);
+    await authorizeAbsence(tx, input.actor, absence.staffMemberId, "absence.reject");
     assertAbsenceTransition(absence.status, "REJECTED");
     assertRevision(absence.revision, input.expectedRevision);
 
@@ -445,12 +464,13 @@ export async function withdrawAbsence(input: { actor: Actor; absenceId: string; 
   const result = await executePrincipalOperation<Omit<AbsenceResult, "replayed">>({
     operationId: input.operationId,
     command: WITHDRAW_COMMAND,
+    authorizeReplay: tx => authorizeAbsenceReplay(tx, input, "absence.withdraw"),
     principal: { kind: "STAFF", businessId: input.actor.businessId, accountId: input.actor.accountId },
     payload: { absenceId: input.absenceId, expectedRevision: input.expectedRevision, reason: input.reason ?? null }
   }, async (tx) => {
     const businessId = input.actor.businessId;
     const absence = await loadAbsence(tx, businessId, input.absenceId);
-    assertAbsenceScope(input.actor, absence.staffMemberId);
+    await authorizeAbsence(tx, input.actor, absence.staffMemberId, "absence.withdraw");
     assertAbsenceTransition(absence.status, "WITHDRAWN");
     assertRevision(absence.revision, input.expectedRevision);
 
@@ -496,6 +516,7 @@ export async function applyAbsence(input: { actor: Actor; absenceId: string; exp
     result = await executePrincipalOperation<Omit<AbsenceResult, "replayed">>({
       operationId: input.operationId,
       command: APPLY_COMMAND,
+      authorizeReplay: tx => authorizeAbsenceReplay(tx, input, "absence.apply"),
       principal: { kind: "STAFF", businessId: input.actor.businessId, accountId: input.actor.accountId },
       payload: { absenceId: input.absenceId, expectedRevision: input.expectedRevision, resolutionReferences: input.resolutionReferences ?? [] }
     }, async (tx) => {
@@ -504,7 +525,7 @@ export async function applyAbsence(input: { actor: Actor; absenceId: string; exp
       await lockAvailabilityGuard(tx, businessId);
 
       const absence = await loadAbsence(tx, businessId, input.absenceId);
-      assertAbsenceScope(input.actor, absence.staffMemberId);
+      await authorizeAbsence(tx, input.actor, absence.staffMemberId, "absence.apply");
       assertAbsenceTransition(absence.status, "APPLIED");
       assertRevision(absence.revision, input.expectedRevision);
 
@@ -564,7 +585,7 @@ export async function applyAbsence(input: { actor: Actor; absenceId: string; exp
     // El intento falló por conflicto: se registra el compromiso afectado en una
     // transacción propia para que el operador pueda verlo y resolverlo.
     if (error instanceof DomainError && error.code === "AVAILABILITY_IMPACT_CONFLICT") {
-      await recordAbsenceConflicts({ businessId: input.actor.businessId, absenceId: input.absenceId, actor: input.actor });
+      await recordAbsenceConflicts({ businessId: input.actor.businessId, absenceId: input.absenceId, expectedRevision: input.expectedRevision, actor: input.actor });
     }
     throw error;
   }
@@ -585,6 +606,7 @@ export async function syncAbsenceConflicts(input: { actor: Actor; absenceId: str
   const result = await executePrincipalOperation<{ absenceId: string; conflicts: Array<{ allocationId: string; reservationId: string | null; status: string; resolutionReference: string | null }> }>({
     operationId: input.operationId,
     command: CONFLICT_SYNC_COMMAND,
+    authorizeReplay: tx => authorizeAbsenceReplay(tx, input, "absence.apply"),
     principal: { kind: "STAFF", businessId: input.actor.businessId, accountId: input.actor.accountId },
     payload: { absenceId: input.absenceId }
   }, async (tx) => {
@@ -592,7 +614,7 @@ export async function syncAbsenceConflicts(input: { actor: Actor; absenceId: str
     await lockAvailabilityGuard(tx, businessId);
 
     const absence = await loadAbsence(tx, businessId, input.absenceId);
-    assertAbsenceScope(input.actor, absence.staffMemberId);
+    await authorizeAbsence(tx, input.actor, absence.staffMemberId, "absence.apply");
     if (absence.status === "PENDING") {
       throw new DomainError("CONFLICT", "Conflicts can only be synchronized for an approved absence", 409, { status: absence.status });
     }

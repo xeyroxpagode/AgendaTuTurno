@@ -6,7 +6,7 @@ export type StockCount={id:string;sku:string;locationId:string;purpose:'SALE'|'I
 export type InventorySnapshot={items:StockItem[];locations:StockLocation[];positions:StockPosition[];counts:StockCount[];professionals:{id:string;name:string}[]};
 export type StockMovement={id:string;kind:string;reason:string;effectiveAt:string;createdAt:string;operationId:string;sourceReference:string|null;correctsId:string|null;discrepancy:boolean;corrected:boolean;actorName:string;attendanceId:string|null;usedByStaffMemberId:string|null;entries:{sku:string;locationId:string;purpose:string;delta:number;version:number}[]};
 export type MovementPage={items:StockMovement[];nextCursor:string|null};
-export const loadInventory=()=>api<InventorySnapshot>('/v1/inventory');
+export const loadInventory=(fresh=false)=>api<InventorySnapshot>('/v1/inventory',fresh?{fresh:true}:undefined);
 export const loadMovements=(sku?:string,before?:string)=>api<MovementPage>(`/v1/inventory/movements?limit=30${sku?`&sku=${encodeURIComponent(sku)}`:''}${before?`&before=${before}`:''}`);
 export type PendingInventoryOperation={id:string;path:string;method:string;body:unknown};
 export const mutateInventory=(op:PendingInventoryOperation)=>api<{data:Record<string,unknown>;replayed:boolean}>(op.path,{method:op.method,body:JSON.stringify(op.body),operationId:op.id});

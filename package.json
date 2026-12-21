@@ -9,7 +9,7 @@
     "dev:api": "pnpm --filter @youngkingz/api dev",
     "build": "pnpm -r --if-present build",
     "typecheck": "pnpm -r --if-present typecheck",
-    "lint": "oxlint . --ignore-pattern artifacts/** --deny-warnings",
+    "lint": "oxlint . --ignore-pattern artifacts/** --ignore-pattern AgendaTuTurno_H010_Paquete_OpenCode_V6/** --ignore-pattern MVP_PACKAGE/** --ignore-pattern codex-10-dec/** --ignore-pattern codex-11-dec/** --deny-warnings",
     "test": "vitest run",
     "test:unit": "vitest run tests/h01/unit",
     "test:integration": "vitest run tests/h01/integration",
@@ -45,10 +45,15 @@
     "@youngkingz/contracts": "workspace:*",
     "@youngkingz/database": "workspace:*",
     "concurrently": "^9.2.1",
+    "gitleaks": "^1.0.0",
     "oxlint": "^1.90.0",
     "postgres": "^3.4.7",
+    "sharp": "^0.35.6",
     "tsx": "^4.20.6",
     "typescript": "^7.0.2",
     "vitest": "^5.0.5"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
   }
 }

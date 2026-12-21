@@ -1,4 +1,4 @@
-import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { DomainError, type ChangeClientPasswordInput, type ClientBootstrapInput, type ClientOperationalStatus, type CompleteClientRecoveryInput, type RevokeClientSessionsInput } from "@youngkingz/contracts";
 import { database, runtime, supabaseAdmin } from "../../lib/runtime.js";
@@ -26,6 +26,12 @@ function maskPhone(value: string): string {
 function phoneHash(value: string): string { return createHash("sha256").update(value).digest("hex"); }
 function codeDigest(code: string, salt: string): Buffer { return scryptSync(code, salt, 32); }
 function createRecoveryCode(): string { return `YKZ-${randomBytes(16).toString("base64url")}`; }
+
+function assertAccountUnrestricted(accountStatus: string, clientStatus: string) {
+  if (accountStatus === "LOCKED" || accountStatus === "DISABLED" || clientStatus === "RESTRICTED") {
+    throw new DomainError("ACCOUNT_RESTRICTED", "The account is restricted", 403);
+  }
+}
 
 async function audit(accountId: string | null, provider: ProviderIdentity, eventType: string, outcome: "SUCCEEDED" | "DENIED" | "FAILED" | "UNKNOWN", operationReference?: string, metadata: Record<string, unknown> = {}): Promise<void> {
   await rows(sql`insert into iam.client_security_events(account_id,auth_user_id,event_type,outcome,operation_reference,metadata)
@@ -101,11 +107,12 @@ export async function issueRecoveryCodes(provider: ProviderIdentity, expectedRev
   requireVerifiedPhone(provider); requireAal2(provider);
   const generated = Array.from({ length: 8 }, () => ({ code: createRecoveryCode(), salt: randomBytes(16).toString("base64url") }));
   const result = await database.client.begin(async (tx) => {
-    const accounts = await tx`select ua.id,cis.status::text status,cis.revision,cis.recovery_codes_version
+    const accounts = await tx`select ua.id,ua.status::text account_status,cis.status::text status,cis.revision,cis.recovery_codes_version
       from iam.user_accounts ua join iam.client_identity_states cis on cis.account_id=ua.id
-      where ua.auth_user_id=${provider.authUserId} for update` as unknown as { id: string; status: string; revision: number; recovery_codes_version: number }[];
+      where ua.auth_user_id=${provider.authUserId} for update` as unknown as { id: string; account_status: string; status: string; revision: number; recovery_codes_version: number }[];
     const account = accounts[0];
     if (!account) throw new DomainError("FORBIDDEN", "Client bootstrap is required", 403);
+    assertAccountUnrestricted(account.account_status, account.status);
     if (Number(account.revision) !== expectedRevision) throw new DomainError("STALE_REVISION", "Client security state changed", 409);
     if (!["PENDING_MFA","RECOVERY_SETUP_REQUIRED","ACTIVE","RECOVERY_REQUIRED"].includes(account.status)) throw new DomainError("ACCOUNT_RESTRICTED", "Recovery codes cannot be issued", 403);
     const version = Number(account.recovery_codes_version) + 1;
@@ -127,11 +134,12 @@ export async function issueRecoveryCodes(provider: ProviderIdentity, expectedRev
 export async function acknowledgeRecoveryCodes(provider: ProviderIdentity, batchVersion: number, expectedRevision: number): Promise<{ status: "ACTIVE"; accountId: string; revision: number }> {
   const phone = requireVerifiedPhone(provider); requireAal2(provider);
   return database.client.begin(async (tx) => {
-    const states = await tx`select ua.id,ua.security_revision,cis.revision,cis.recovery_codes_version,cis.status::text status
+    const states = await tx`select ua.id,ua.status::text account_status,ua.security_revision,cis.revision,cis.recovery_codes_version,cis.status::text status
       from iam.user_accounts ua join iam.client_identity_states cis on cis.account_id=ua.id
-      where ua.auth_user_id=${provider.authUserId} for update` as unknown as { id: string; security_revision: number; revision: number; recovery_codes_version: number; status: string }[];
+      where ua.auth_user_id=${provider.authUserId} for update` as unknown as { id: string; account_status: string; security_revision: number; revision: number; recovery_codes_version: number; status: string }[];
     const state = states[0];
     if (!state) throw new DomainError("FORBIDDEN", "Client bootstrap is required", 403);
+    assertAccountUnrestricted(state.account_status, state.status);
     if (Number(state.revision) !== expectedRevision) throw new DomainError("STALE_REVISION", "Client security state changed", 409);
     if (Number(state.recovery_codes_version) !== batchVersion || state.status !== "RECOVERY_SETUP_REQUIRED") throw new DomainError("CONFLICT", "The recovery code batch is not current", 409);
     const counts = await tx`select count(*)::int count from iam.client_recovery_codes where account_id=${state.id} and batch_version=${batchVersion} and used_at is null and revoked_at is null` as unknown as { count: number }[];
@@ -153,7 +161,7 @@ export async function resolveClientPrincipal(provider: ProviderIdentity, allowPh
   const phone = requireVerifiedPhone(provider); requireAal2(provider);
   const state = await identityByAuthUser(provider.authUserId);
   if (!state) throw new DomainError("FORBIDDEN", "Client activation is required", 403);
-  if (["LOCKED","DISABLED"].includes(state.account_status) || state.state_status === "RESTRICTED") throw new DomainError("ACCOUNT_RESTRICTED", "The account is restricted", 403);
+  assertAccountUnrestricted(state.account_status, state.state_status);
   if (state.state_status === "RECOVERY_REQUIRED") throw new DomainError("RECOVERY_REQUIRED", "Account recovery security setup is required", 403);
   if (state.state_status !== "ACTIVE") throw new DomainError("MFA_REQUIRED", "Client security onboarding is incomplete", 403);
   if (!allowPhoneProjectionMismatch && state.verified_phone_e164 !== phone) throw new DomainError("PHONE_UNVERIFIED", "The confirmed phone projection is stale", 403);
@@ -315,42 +323,64 @@ export async function changeClientPassword(provider: ProviderIdentity, principal
 export async function completeRecovery(provider: ProviderIdentity, input: CompleteClientRecoveryInput, operationId: string) {
   if (!isOtpRecoverySession(provider)) throw new DomainError("FORBIDDEN", "Recovery requires a current phone OTP session", 403);
   const phone = requireVerifiedPhone(provider);
-  if (!isOtpRecoverySession(provider)) throw new DomainError("FORBIDDEN", "Recovery requires a phone OTP session", 403);
-  const account = await identityByAuthUser(provider.authUserId);
-  if (!account || account.verified_phone_e164 !== phone) throw new DomainError("RECOVERY_CODE_INVALID", "Recovery proof is invalid", 403);
+  const requestMac = createHmac("sha256", runtime.serviceRoleKey)
+    .update(JSON.stringify(["client-recovery-v1", operationId, provider.authUserId, provider.providerSessionId, input.recoveryCode, input.newPassword]))
+    .digest("hex");
   const outcome = await database.client.begin(async (tx) => {
-    await tx`select pg_advisory_xact_lock(hashtextextended(${`client-recovery:${account.account_id}`},0))`;
-    const replay = await tx`select status::text status,safe_result_code from iam.client_recovery_operations where id=${operationId}` as unknown as { status: string; safe_result_code: string | null }[];
-    if (replay[0]) {
-      if (replay[0].status === "SUCCESS") return { replay: true };
-      if (replay[0].status === "UNKNOWN_RECONCILIATION_REQUIRED") throw new DomainError("EXTERNAL_OUTCOME_UNKNOWN", "Recovery requires provider reconciliation", 503);
+    await tx`select pg_advisory_xact_lock(hashtextextended(${`client-recovery:${operationId}`},0))`;
+    const [account] = await tx`select ua.id account_id, ua.status::text account_status,
+        cis.status::text state_status, cis.verified_phone_e164, cis.recovery_codes_version
+      from iam.user_accounts ua join iam.client_identity_states cis on cis.account_id=ua.id
+      where ua.auth_user_id=${provider.authUserId}
+      for update of ua,cis`;
+    if (!account || account.verified_phone_e164 !== phone) throw new DomainError("RECOVERY_CODE_INVALID", "Recovery proof is invalid", 403);
+    assertAccountUnrestricted(String(account.account_status), String(account.state_status));
+    const [attempt] = await tx`select account_id,provider_session_id,request_mac,status::text status,safe_result_code
+      from iam.client_recovery_operations where id=${operationId}`;
+    if (attempt) {
+      if (attempt.account_id !== account.account_id || attempt.provider_session_id !== provider.providerSessionId
+          || !attempt.request_mac || !timingSafeEqual(Buffer.from(String(attempt.request_mac), "hex"), Buffer.from(requestMac, "hex"))) {
+        throw new DomainError("IDEMPOTENCY_CONFLICT", "Recovery operation is bound to another request", 409);
+      }
+      if (attempt.status === "SUCCESS") return { kind: "replayed" } as const;
+      if (attempt.status === "FAILED") return { kind: "rejected", used: attempt.safe_result_code === "CODE_USED" } as const;
+      if (attempt.status === "UNKNOWN_RECONCILIATION_REQUIRED") throw new DomainError("EXTERNAL_OUTCOME_UNKNOWN", "Recovery requires provider reconciliation", 503);
       throw new DomainError("IDEMPOTENCY_CONFLICT", "Recovery operation is already in progress", 409);
     }
-    await tx`insert into iam.client_recovery_operations(id,account_id,provider_session_id,status,expires_at)
-      values (${operationId},${account.account_id},${provider.providerSessionId},'RUNNING',now()+interval '15 minutes')`;
-    const candidates = await tx`select id,code_hash,salt,used_at,revoked_at from iam.client_recovery_codes where account_id=${account.account_id} for update` as unknown as { id: string; code_hash: string; salt: string; used_at: Date | null; revoked_at: Date | null }[];
+    const [security] = await tx`select sessions_valid_after from iam.account_security_states
+      where account_id=${account.account_id} for update`;
+    if (security?.sessions_valid_after && provider.issuedAt < new Date(security.sessions_valid_after)) {
+      throw new DomainError("SESSION_REVOKED", "The session predates the latest security change", 401);
+    }
+    await tx`insert into iam.client_recovery_operations(id,account_id,provider_session_id,request_mac,status,expires_at)
+      values (${operationId},${account.account_id},${provider.providerSessionId},${requestMac},'RUNNING',now()+interval '15 minutes')`;
+    const candidates = await tx`select id,code_hash,salt,used_at,revoked_at
+      from iam.client_recovery_codes where account_id=${account.account_id} and batch_version=${account.recovery_codes_version}
+      for update` as unknown as { id: string; code_hash: string; salt: string; used_at: Date | null; revoked_at: Date | null }[];
     let matched: (typeof candidates)[number] | undefined;
     for (const candidate of candidates) {
       const actual = codeDigest(input.recoveryCode, candidate.salt);
       const expected = Buffer.from(candidate.code_hash, "base64url");
       if (actual.length === expected.length && timingSafeEqual(actual, expected)) matched = candidate;
     }
-    if (!matched || matched.revoked_at) {
-      await tx`update iam.client_recovery_operations set status='FAILED',resolved_at=now(),safe_result_code='INVALID_PROOF' where id=${operationId}`;
-      throw new DomainError("RECOVERY_CODE_INVALID", "Recovery proof is invalid", 403);
-    }
-    if (matched.used_at) {
-      await tx`update iam.client_recovery_operations set status='FAILED',resolved_at=now(),safe_result_code='CODE_USED' where id=${operationId}`;
-      throw new DomainError("RECOVERY_CODE_USED", "The recovery code has already been used", 409);
+    if (!matched || matched.revoked_at || matched.used_at) {
+      const used = Boolean(matched?.used_at && !matched.revoked_at);
+      await tx`update iam.client_recovery_operations set status='FAILED',resolved_at=now(),
+        safe_result_code=${used ? "CODE_USED" : "INVALID_PROOF"} where id=${operationId}`;
+      return { kind: "rejected", used } as const;
     }
     await tx`update iam.client_recovery_codes set used_at=now() where id=${matched.id} and used_at is null`;
     await tx`update iam.client_identity_states set status='RECOVERY_REQUIRED',mfa_enrolled_at=null,recovery_codes_acknowledged_at=null,revision=revision+1,updated_at=now() where account_id=${account.account_id}`;
     await tx`update iam.client_access_sessions set revoked_at=now(),revoked_reason='CREDENTIAL_RECOVERY' where account_id=${account.account_id} and revoked_at is null`;
     await tx`update iam.user_accounts set security_revision=security_revision+1,credentials_changed_at=now(),updated_at=now() where id=${account.account_id}`;
     await tx`update iam.account_security_states set recovery_required=true,sessions_valid_after=now(),revision=revision+1,updated_at=now() where account_id=${account.account_id}`;
-    return { replay: false };
+    return { kind: "proceed", accountId: String(account.account_id) } as const;
   });
-  if (outcome.replay) return { accepted: true, next: "NEW_MFA_REQUIRED", replayed: true };
+  if (outcome.kind === "replayed") return { accepted: true, next: "NEW_MFA_REQUIRED", replayed: true };
+  if (outcome.kind === "rejected") {
+    if (outcome.used) throw new DomainError("RECOVERY_CODE_USED", "The recovery code has already been used", 409);
+    throw new DomainError("RECOVERY_CODE_INVALID", "Recovery proof is invalid", 403);
+  }
   try {
     const factors = await supabaseAdmin.auth.admin.mfa.listFactors({ userId: provider.authUserId });
     if (factors.error) throw factors.error;
@@ -362,11 +392,11 @@ export async function completeRecovery(provider: ProviderIdentity, input: Comple
     if (updated.error) throw updated.error;
     await supabaseAdmin.auth.admin.signOut(provider.bearer, "global");
     await rows(sql`update iam.client_recovery_operations set status='SUCCESS',resolved_at=now(),safe_result_code='PASSWORD_UPDATED' where id=${operationId}`);
-    await audit(account.account_id, provider, "CLIENT_RECOVERY_COMPLETED", "SUCCEEDED", operationId);
+    await audit(outcome.accountId, provider, "CLIENT_RECOVERY_COMPLETED", "SUCCEEDED", operationId);
     return { accepted: true, next: "NEW_MFA_REQUIRED", replayed: false };
   } catch {
     await rows(sql`update iam.client_recovery_operations set status='UNKNOWN_RECONCILIATION_REQUIRED',resolved_at=now(),safe_result_code='PROVIDER_OUTCOME_UNKNOWN' where id=${operationId}`);
-    await audit(account.account_id, provider, "CLIENT_RECOVERY_PROVIDER_OUTCOME", "UNKNOWN", operationId);
+    await audit(outcome.accountId, provider, "CLIENT_RECOVERY_PROVIDER_OUTCOME", "UNKNOWN", operationId);
     throw new DomainError("EXTERNAL_OUTCOME_UNKNOWN", "Recovery requires provider reconciliation", 503);
   }
 }

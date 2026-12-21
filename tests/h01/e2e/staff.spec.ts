@@ -30,7 +30,7 @@ test.afterAll(async()=>{
 test("login real abre Resumen y permite abrir el detalle del equipo", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("Correo").fill(email);
-  await page.getByLabel("Contraseña").fill(password);
+  await page.getByLabel("Contraseña", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Ingresar" }).click();
   await expect(page).toHaveURL(/\/resumen(?:\?|$)/);
   await expect(page.getByRole("heading", { name: "Resumen" })).toBeVisible();
@@ -43,7 +43,7 @@ test("login real abre Resumen y permite abrir el detalle del equipo", async ({ p
 test("Owner can inspect account and active operational sessions", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("Correo").fill(email);
-  await page.getByLabel("Contraseña").fill(password);
+  await page.getByLabel("Contraseña", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Ingresar" }).click();
   await page.getByRole("button", { name: /Abrir perfil de Owner/ }).click();
   await page.getByRole("dialog").getByRole("link", { name: "Mi cuenta" }).click();
@@ -56,7 +56,7 @@ test("Owner can inspect account and active operational sessions", async ({ page 
 test("single-role Owner sees product language and no permanent context root", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("Correo").fill(email);
-  await page.getByLabel("Contraseña").fill(password);
+  await page.getByLabel("Contraseña", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Ingresar" }).click();
   await expect(page.getByText("Dueño", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Cambiar función" })).toHaveCount(0);
@@ -66,7 +66,7 @@ test("single-role Owner sees product language and no permanent context root", as
 test("email change starts empty and rejects the current email client-side", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("Correo").fill(email);
-  await page.getByLabel("Contraseña").fill(password);
+  await page.getByLabel("Contraseña", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Ingresar" }).click();
   await page.getByRole("button", { name: /Abrir perfil de Owner/ }).click();
   await page.getByRole("dialog").getByRole("link", { name: "Mi cuenta" }).click();
@@ -82,7 +82,7 @@ test("email change starts empty and rejects the current email client-side", asyn
 test("last Owner protections are visible before a destructive request", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("Correo").fill(email);
-  await page.getByLabel("Contraseña").fill(password);
+  await page.getByLabel("Contraseña", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Ingresar" }).click();
   await expect(page).toHaveURL(/\/resumen(?:\?|$)/);
   await page.getByRole("navigation", { name: "Navegación del equipo" }).getByRole("link", { name: "Equipo", exact: true }).click();
@@ -105,7 +105,7 @@ test("responsive visual certification uses the real application", async ({ page 
   test.setTimeout(90_000);
   await page.goto("/login");
   await page.getByLabel("Correo").fill(email);
-  await page.getByLabel("Contraseña").fill(password);
+  await page.getByLabel("Contraseña", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Ingresar" }).click();
   await expect(page).toHaveURL(/\/resumen(?:\?|$)/);
   for (const viewport of [{ width: 1440, height: 900 }, { width: 1280, height: 800 }, { width: 768, height: 1024 }, { width: 390, height: 844 }, { width: 320, height: 700 }]) {

@@ -10,5 +10,6 @@ test("E2E-17 compromised blocks sessions", async () => {
   const res = await apiRequest(token, "POST", "/v1/iam/account-security/compromised");
   expect(res.status).toBe(200);
   const me = await apiRequest(token, "GET", "/v1/iam/me");
-  expect(me.status).toBe(403);
+  // La sesión comprometida se revoca de inmediato: 401 SESSION_REVOKED.
+  expect(me.status).toBe(401);
 });

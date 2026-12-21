@@ -15,10 +15,20 @@ import { reservationOperation, type StaffAgendaSeed } from "./staff-agenda-fixtu
 export type { StaffAgendaSeed };
 export { seedStaffAgendaBusiness, destroyStaffAgendaBusiness } from "./staff-agenda-fixtures";
 
-/** Miércoles (el fixture define horarios sólo para el weekday 3). */
-export const ABSENCE_DATE = "2026-12-02";
+/**
+ * Miércoles (el fixture define horarios sólo para el weekday 3).
+ * Se calcula relativo a HOY en el timezone del negocio: una fecha fija
+ * histórica queda fuera del horizonte/pasado y enmascara el caso probado.
+ */
+function upcomingWednesday(offsetWeeks = 0): string {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const civil = new Date(`${today}T12:00:00Z`);
+  civil.setUTCDate(civil.getUTCDate() + ((3 - civil.getUTCDay() + 7) % 7) + offsetWeeks * 7);
+  return civil.toISOString().slice(0, 10);
+}
+export const ABSENCE_DATE = upcomingWednesday();
 /** Otro miércoles, para las pruebas que necesitan dos días independientes. */
-export const ABSENCE_DATE_2 = "2026-12-09";
+export const ABSENCE_DATE_2 = upcomingWednesday(1);
 
 const UTC_OFFSET_HOURS = 3;
 

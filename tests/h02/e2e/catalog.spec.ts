@@ -15,22 +15,27 @@ test.afterAll(async()=>{
   await cleanupContext(ctx);
 });
 
-async function login(page:import("@playwright/test").Page){await page.goto("/login");await page.getByLabel("Correo").fill(ctx.email);await page.getByLabel("Contraseña").fill(ctx.password);await page.getByRole("button",{name:"Ingresar"}).click();await expect(page).toHaveURL(/\/team/);}
-async function loginAs(page:import("@playwright/test").Page,email:string,password:string){await page.goto("/login");await page.getByLabel("Correo").fill(email);await page.getByLabel("Contraseña").fill(password);await page.getByRole("button",{name:"Ingresar"}).click();await page.waitForURL(/\/(team|account)/);}
+async function login(page:import("@playwright/test").Page){await page.goto("/login");await page.getByLabel("Correo").fill(ctx.email);await page.getByLabel("Contraseña", { exact: true }).fill(ctx.password);await page.getByRole("button",{name:"Ingresar"}).click();await expect(page).toHaveURL(/\/resumen/);}
+async function loginAs(page:import("@playwright/test").Page,email:string,password:string){await page.goto("/login");await page.getByLabel("Correo").fill(email);await page.getByLabel("Contraseña", { exact: true }).fill(password);await page.getByRole("button",{name:"Ingresar"}).click();await page.waitForURL(/\/(resumen|team|account|agenda|caja)/);}
 
 test("H02 owner journey manages Category, Service, Terms history and lifecycle",async({page})=>{
   await login(page);
-  await page.getByRole("link",{name:"Servicios"}).click();
+  // IA ratificada: "Servicios" vive en "Más".
+  await page.getByRole("link", { name: "Más" }).first().click();
+  await page.getByRole("link",{name:"Servicios",exact:true}).first().click();
+  await page.waitForURL(/\/services/);
   await expect(page.getByRole("heading",{name:"Servicios",exact:true})).toBeVisible();
   await page.getByRole("link",{name:"Categorías"}).click();
   await page.getByLabel("Nueva categoría").fill("Cortes E2E");
   await page.getByRole("button",{name:"Crear categoría"}).click();
   await expect(page.getByText("Categoría creada.")).toBeVisible();
-  await page.getByRole("link",{name:"Volver a servicios"}).click();
+  await page.getByRole("link",{name:"Volver a servicios"}).first().click();
   await page.getByRole("link",{name:"Nuevo servicio"}).click();
   await page.getByLabel("Nombre").fill("Corte clásico E2E");
   await page.getByLabel("Categoría").selectOption({label:"Cortes E2E"});
-  await page.getByLabel("Definir términos comerciales iniciales").check();
+  const termsSwitch = page.getByRole("switch", { name: "Definir términos comerciales iniciales" });
+  await termsSwitch.click();
+  await expect(termsSwitch).toHaveAttribute("aria-checked", "true");
   await page.getByLabel("Precio ARS").fill("12000");
   await page.getByRole("button",{name:"Crear servicio"}).click();
   await expect(page.getByRole("heading",{name:"Corte clásico E2E"})).toBeVisible();

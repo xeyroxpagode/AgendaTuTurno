@@ -2,12 +2,14 @@
 
 import { ArrowLeft, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { BookingReview, BookingTicket, Button, ErrorState, Field, LoadingState, RecoveryState, UnknownState } from "@youngkingz/ui";
+import { useRouter } from "next/navigation";
+import { BookingReview, BookingTicket, Button, ErrorState, Field, LoadingState, RecoveryState, SegmentedControl, UnknownState } from "@youngkingz/ui";
 import { QuantityStepper } from "@youngkingz/ui/interaction";
 import { useStaffAccess } from "@/components/AppShell";
 import { api, ApiError } from "@/lib/api/client";
 import { createAgendaReservation, listAgendaProfessionals } from "@/features/agenda/api";
 import { getServices } from "@/features/catalog/api";
+import { getMyServices } from "@/features/staff-services/api";
 import { getClient, searchClients, type ClientProfileSummary } from "@/features/clients/api";
 import { loadInventory } from "@/features/inventory/api";
 import { publicStore, formatPrice, localClock, type PublicService, type PublicProfessional, type Slot, type BookingWindow } from "@/features/public-store/api";
@@ -19,18 +21,30 @@ type Draft = { serviceIds: string[]; products: Record<string, number>; professio
 type Editor = "service" | "products" | "professional" | "time" | "client";
 type Attempt = { id: string; draft: Draft };
 type BookingProduct = { sku: string; name: string; priceMinor: number };
+/** TP20 · Modalidades del ticket compartido: reserva programada vs atención inmediata. */
+type BookingMode = "SCHEDULE" | "ATTEND_NOW";
 
 export function BookingDirect({ onCreated, onClose, initialDate = "", initialProfessional = "", initialContact, initialClientId }: {
   onCreated?: (reservationId: string) => void; onClose?: () => void;
   initialDate?: string; initialProfessional?: string; initialContact?: Partial<Contact>; initialClientId?: string;
 }) {
   const access = useStaffAccess();
+  const router = useRouter();
   const businessId = access?.context.businessId ?? "";
-  const startWithClient = access?.context.role === "RECEPTIONIST" && !initialContact?.name;
+  const role = access?.context.role;
+  const capabilities = access?.context.capabilities ?? [];
+  const canSchedule = capabilities.includes("bookings.create");
+  const canAttend = capabilities.includes("attendance.register");
+  const availableModes: BookingMode[] = [...(canSchedule ? ["SCHEDULE" as const] : []), ...(canAttend ? ["ATTEND_NOW" as const] : [])];
+  const startWithClient = role === "RECEPTIONIST" && !initialContact?.name;
   const scope = `${businessId}:${access?.context.roleAssignmentId ?? ""}`;
   const storageKey = `ykz-assisted-booking:${scope}:${initialClientId ?? (initialDate || "general")}:${initialProfessional || "ANY"}`;
   const [draft, setDraft] = useState<Draft>(() => ({ serviceIds: [], products: {}, professional: initialProfessional || "ANY", date: initialDate,
     slot: null, timezone: "UTC", contact: { name: "", phone: "", email: "", ...initialContact }, clientProfileId: initialClientId, reason: "" }));
+  // TP20 · REV-O08.02/04: modalidad derivada de capabilities reales (nunca del body),
+  // con sub-borrador por modo para conservar datos incompatibles al cambiar.
+  const [mode, setMode] = useState<BookingMode>(() => canSchedule ? "SCHEDULE" : "ATTEND_NOW");
+  const modeDrafts = useRef(new Map<BookingMode, { date: string; slot: Slot | null; timezone: string }>());
   const [catalog, setCatalog] = useState<{ services: PublicService[]; professionals: PublicProfessional[]; window?: BookingWindow | null }>();
   const [products, setProducts] = useState<BookingProduct[]>([]);
   const [productError, setProductError] = useState("");
@@ -55,6 +69,8 @@ export function BookingDirect({ onCreated, onClose, initialDate = "", initialPro
   useEffect(() => {
     const controller = new AbortController();
     setLoadError("");
+    const canReadCatalog = capabilities.includes("catalog.read");
+    const canReadTeam = capabilities.includes("schedules.read");
     const loadServices = async () => {
       const items = [];
       let cursor: string | null = null;
@@ -67,13 +83,34 @@ export function BookingDirect({ onCreated, onClose, initialDate = "", initialPro
         id: item.id, name: item.name, priceMinor: item.currentTerms!.money.amountMinor, durationMinutes: item.currentTerms!.durationMinutes, conditions: item.currentTerms!.conditions ?? null,
       }));
     };
-    // Staff conserva servicios vigentes aunque no estén publicados al público.
-    void Promise.all([loadServices(), listAgendaProfessionals(), publicStore.services(businessId, controller.signal).catch(() => null)]).then(
-      ([services, professionals, published]) => { if (!controller.signal.aborted) setCatalog({ services, professionals: professionals.map((person) => ({ id: person.staffMemberId, name: person.displayName })), window: published?.bookingWindow }); },
+    // Staff con catálogo global ve servicios vigentes; el profesional sin
+    // catalog.read usa sus propios servicios asignados (REV-B01.04).
+    const ownServices = canReadCatalog ? Promise.resolve(null) : (async () => {
+      try { return (await getMyServices(controller.signal)).services.filter((service) => service.assigned && service.lifecycle === "ACTIVE"); }
+      catch { return null; }
+    })();
+    void Promise.all([
+      canReadCatalog ? loadServices() : Promise.resolve([] as PublicService[]),
+      canReadTeam ? listAgendaProfessionals() : Promise.resolve([] as Awaited<ReturnType<typeof listAgendaProfessionals>>),
+      publicStore.services(businessId, controller.signal).catch(() => null),
+      ownServices,
+    ]).then(
+      ([staffServices, professionals, published, own]) => {
+        if (controller.signal.aborted) return;
+        const ownMapped: PublicService[] = (own ?? []).map((service) => {
+          const publicEntry = published?.services.find((entry) => entry.id === service.id);
+          return { id: service.id, name: service.name, priceMinor: publicEntry?.priceMinor ?? 0, durationMinutes: publicEntry?.durationMinutes ?? 30, conditions: publicEntry?.conditions ?? null };
+        });
+        const services = [...staffServices, ...ownMapped.filter((entry) => !staffServices.some((staff) => staff.id === entry.id))];
+        const team = professionals.length
+          ? professionals.map((person) => ({ id: person.staffMemberId, name: person.displayName }))
+          : access?.context.staffMemberId ? [{ id: access.context.staffMemberId, name: "Vos" }] : [];
+        setCatalog({ services, professionals: team, window: published?.bookingWindow });
+      },
       () => { if (!controller.signal.aborted) setLoadError("No pudimos cargar los servicios y profesionales."); },
     );
     return () => controller.abort();
-  }, [businessId, retry]);
+  }, [businessId, retry, capabilities, access?.context.staffMemberId]);
 
   useEffect(() => {
     if (editor !== "products" || products.length) return;
@@ -143,10 +180,50 @@ export function BookingDirect({ onCreated, onClose, initialDate = "", initialPro
   const professional = catalog?.professionals.find((item) => item.id === draft.professional);
   const eligible = catalog?.professionals.filter((person) => !person.serviceIds || draft.serviceIds.every((id) => person.serviceIds!.includes(id))) ?? [];
   const total = selected.reduce((sum, service) => sum + service.priceMinor, 0);
-  const complete = selected.length > 0 && selected.length === draft.serviceIds.length && Boolean(draft.slot && draft.contact.name.trim() && draft.contact.phone.trim())
-    && (draft.professional === "ANY" || eligible.some((item) => item.id === draft.professional));
+  // En "Atender ahora" el profesional se resuelve en servidor: el Barbero sólo puede ser él mismo.
+  const attendanceProfessional = role === "BARBER" ? access?.context.staffMemberId ?? "" : draft.professional === "ANY" ? "" : draft.professional;
+  const contactComplete = Boolean(draft.contact.name.trim() && draft.contact.phone.trim());
+  const servicesComplete = selected.length > 0 && selected.length === draft.serviceIds.length;
+  const complete = mode === "SCHEDULE"
+    ? servicesComplete && Boolean(draft.slot) && contactComplete && (draft.professional === "ANY" || eligible.some((item) => item.id === draft.professional))
+    : servicesComplete && contactComplete && Boolean(attendanceProfessional);
   const clock = draft.slot ? localClock(draft.slot.start, draft.timezone) : "Elegir horario";
   const dateLabel = draft.date ? new Intl.DateTimeFormat("es-AR", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${draft.date}T12:00:00Z`)) : "Elegir fecha";
+
+  function changeMode(next: BookingMode) {
+    if (next === mode) return;
+    // Guardar la rama actual y restaurar la otra: datos comunes (cliente, servicios,
+    // productos, nota) se conservan; los incompatibles (fecha/slot) no se pierden.
+    modeDrafts.current.set(mode, { date: draft.date, slot: draft.slot, timezone: draft.timezone });
+    const restored = modeDrafts.current.get(next);
+    setDraft((value) => ({ ...value, date: restored?.date ?? "", slot: restored?.slot ?? null, timezone: restored?.timezone ?? value.timezone }));
+    setMode(next);
+    setError("");
+    setEditor(null);
+  }
+
+  /**
+   * TP20 · REV-O08.05: Atender ahora abre el editor REAL de walk-in; no crea
+   * reserva ni finaliza. El borrador viaja por sessionStorage aislado por
+   * contexto (nunca nombre, teléfono o notas en la URL): la URL sólo lleva
+   * una clave opaca de un solo uso.
+   */
+  function startAttendance() {
+    if (!complete || pending.current) return;
+    const key = `ykz-attendance-intake:${scope}:${crypto.randomUUID()}`;
+    try {
+      sessionStorage.setItem(key, JSON.stringify({
+        name: draft.contact.name.trim(), phone: draft.contact.phone.trim(),
+        serviceNames: selected.map((item) => item.name), note: draft.reason.trim(),
+        professional: attendanceProfessional,
+      }));
+    } catch {
+      setError("No pudimos preparar la atención en este navegador. Volvé a intentar.");
+      return;
+    }
+    // Los servicios se confirman en el editor de atención (catálogo real por rol).
+    router.push(`/attendance?walkIn=1&intake=${encodeURIComponent(key)}`);
+  }
 
   function edit(next: Editor) { backup.current = draft; setEditor(next); setError(""); }
   function returnToReview(cancel = false) {
@@ -260,9 +337,11 @@ export function BookingDirect({ onCreated, onClose, initialDate = "", initialPro
                 </div>
               )
               : editor === "professional"
-                ? (
+                ? role === "BARBER" && mode === "ATTEND_NOW"
+                  ? <p className="muted">La atención se registra a tu nombre; no podés elegir otro profesional.</p>
+                  : (
                   <div className="booking-choices">
-                    <BookingChoice label="Cualquier profesional" detail="Se asigna al confirmar" selected={draft.professional === "ANY"} onSelect={() => setDraft((value) => ({ ...value, professional: "ANY", slot: null }))} />
+                    {mode === "SCHEDULE" && <BookingChoice label="Cualquier profesional" detail="Se asigna al confirmar" selected={draft.professional === "ANY"} onSelect={() => setDraft((value) => ({ ...value, professional: "ANY", slot: null }))} />}
                     {eligible.map((item) => <BookingChoice key={item.id} label={item.name} selected={draft.professional === item.id} onSelect={() => setDraft((value) => ({ ...value, professional: item.id, slot: null }))} />)}
                   </div>
                 )
@@ -293,11 +372,17 @@ export function BookingDirect({ onCreated, onClose, initialDate = "", initialPro
                     )
                     : (
                       <div>
-                        <BookingTicket customer={draft.contact.name || "Cliente"} service={selected.map((item) => item.name).join(" · ") || "Elegir servicio"} professional={professional?.name ?? "Cualquier profesional"} date={dateLabel} time={clock} status={draft.serviceIds.length > 0 ? "Borrador" : "Sin servicios"} amount={selected.length ? formatPrice(total) : undefined} />
+                        {availableModes.length > 1 && <SegmentedControl mode="tabs" label="Modalidad del turno" value={mode}
+                          onValueChange={(value) => changeMode(value as BookingMode)}
+                          options={[{ value: "SCHEDULE", label: "Programar", panelId: "booking-mode-schedule" }, { value: "ATTEND_NOW", label: "Atender ahora", panelId: "booking-mode-now" }]} />}
+                        <BookingTicket customer={draft.contact.name || "Cliente"} service={selected.map((item) => item.name).join(" · ") || "Elegir servicio"}
+                          professional={mode === "ATTEND_NOW" ? (role === "BARBER" ? "Vos" : professional?.name ?? "Elegir profesional") : professional?.name ?? "Cualquier profesional"}
+                          date={mode === "SCHEDULE" ? dateLabel : "Ahora"} time={mode === "SCHEDULE" ? clock : "Atención inmediata"}
+                          status={draft.serviceIds.length > 0 ? "Borrador" : "Sin servicios"} amount={selected.length ? formatPrice(total) : undefined} />
                         <BookingReview items={[
                           { label: "Servicios", value: selected.map((item) => item.name).join(" · ") || "Elegir servicio" },
-                          { label: "Profesional", value: professional?.name ?? "Cualquier profesional" },
-                          { label: "Fecha y horario", value: `${dateLabel} ${clock}` },
+                          { label: "Profesional", value: mode === "ATTEND_NOW" ? (role === "BARBER" ? "Vos" : professional?.name ?? "Elegir profesional") : professional?.name ?? "Cualquier profesional" },
+                          ...(mode === "SCHEDULE" ? [{ label: "Fecha y horario", value: `${dateLabel} ${clock}` }] : []),
                           { label: "Productos (intención)", value: Object.entries(draft.products).filter(([, quantity]) => quantity > 0).map(([sku, quantity]) => `${quantity} × ${products.find((item) => item.sku === sku)?.name ?? sku}`).join(" · ") || "Sin productos" },
                           { label: "Cliente", value: draft.contact.name ? `${draft.contact.name}${draft.contact.phone ? ` · ${draft.contact.phone}` : ""}` : "Elegir cliente o ingresar contacto" },
                         ]} onEdit={(label) => {
@@ -307,7 +392,9 @@ export function BookingDirect({ onCreated, onClose, initialDate = "", initialPro
                           else if (label === "Cliente") edit("client");
                           else if (label === "Productos (intención)") edit("products");
                         }} />
-                        <p className="muted">Se paga en el local. El precio y la disponibilidad se verifican al confirmar.</p>
+                        <p className="muted">{mode === "SCHEDULE"
+                          ? "Se paga en el local. El precio y la disponibilidad se verifican al confirmar."
+                          : "Se abre el editor de atención real. La finalización es un paso explícito y separado; no se crea una reserva."}</p>
                       </div>
                     )
     }
@@ -319,7 +406,9 @@ export function BookingDirect({ onCreated, onClose, initialDate = "", initialPro
             <UnknownState title="Resultado de reserva incierto" message="Consultá el intento antes de reservar nuevamente para evitar duplicados." onCheck={() => void recover()} />
             {notReceived && <RecoveryState title="Intento no encontrado en el servidor" message="Podés reenviar exactamente el mismo intento, sin crear una segunda identidad." onRecover={() => void replayOriginal()} />}
           </div>
-        ) : <Button disabled={!complete || !catalog} loading={busy} onClick={() => void confirm()}>Confirmar turno</Button>)}
+        ) : mode === "ATTEND_NOW"
+          ? <Button disabled={!complete || !catalog} onClick={startAttendance}>Atender ahora</Button>
+          : <Button disabled={!complete || !catalog} loading={busy} onClick={() => void confirm()}>Confirmar turno</Button>)}
     </footer>
   </section>;
 }

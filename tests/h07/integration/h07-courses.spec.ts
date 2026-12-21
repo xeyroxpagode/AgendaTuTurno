@@ -13,7 +13,15 @@ import { listAbsenceConflicts } from "../../../apps/api/src/modules/absence/quer
 
 const B1 = "11111111-1111-4111-8111-111111111111";
 const B2_STAFF = "bbbbbbb4-4444-4444-8444-444444444444";
-const futureDate = () => new Date(Date.now() + (10 + Math.floor(Math.random() * 365)) * 86400000).toISOString().slice(0, 10);
+// Fecha futura determinista en día hábil (próximo miércoles): el horario de
+// negocio/instructor sembrado cubre lunes a sábado, nunca domingo.
+const futureDate = () => {
+  const date = new Date(Date.now() + 7 * 86400000);
+  const day = date.getUTCDay(); // 0 domingo … 6 sábado
+  const deltaToWednesday = (3 - day + 7) % 7 || 7;
+  date.setUTCDate(date.getUTCDate() + deltaToWednesday);
+  return date.toISOString().slice(0, 10);
+};
 
 describe("H07 · Courses sobre PostgreSQL QA real", () => {
   let sql: postgres.Sql;
@@ -23,6 +31,30 @@ describe("H07 · Courses sobre PostgreSQL QA real", () => {
   });
   afterAll(async () => { await sql?.end(); });
 
+  // Fecha determinista y aislada para las pruebas que CONFIRMAN sesiones: la
+  // base QA persiste entre corridas y las confirmaciones dejan allocations
+  // activas. Se elige la primera combinación (Wednesday futura, hora libre)
+  // para el instructor, comparando rangos ocupados en hora civil del negocio.
+  const isolatedCourseSlot = async (staffMemberId: string, preferredHour: number, durationMinutes = 60, maxDays = 120) => {
+    const [row] = await sql`select to_char(day,'YYYY-MM-DD') d, hour h
+      from generate_series((current_date + 7)::timestamp, (current_date + ${maxDays}::int)::timestamp, interval '1 day') day
+      cross join generate_series(9,18) hour
+      where extract(dow from day) = 3
+        and not exists (select 1 from availability.resource_allocations a
+          where a.business_id = ${B1} and a.staff_member_id = ${staffMemberId} and a.status = 'ACTIVE'
+            and a.local_date = day::date
+            and (a.occupied_start_at at time zone 'America/Argentina/Buenos_Aires') < day::date + (hour::int * interval '1 hour') + (${durationMinutes}::int * interval '1 minute')
+            and (a.occupied_end_at at time zone 'America/Argentina/Buenos_Aires') > day::date + (hour::int * interval '1 hour'))
+        and not exists (select 1 from team.staff_effective_unavailability e
+          where e.business_id = ${B1} and e.staff_member_id = ${staffMemberId} and e.released_at is null
+            and e.local_date = day::date
+            and e.start_minute < hour::int * 60 + ${durationMinutes}::int and e.end_minute > hour::int * 60)
+      order by day, case when hour = ${preferredHour}::int then 0 else 1 end, hour
+      limit 1`;
+    if (!row) throw new Error("No hay fecha aislada disponible para las pruebas de cursos");
+    return { date: String(row.d), hour: Number(row.h) };
+  };
+
   it("ciclo completo: borrador -> publicar -> sesión -> confirmar -> cancelar, con identidad estable", async () => {
     const owner = await authenticateQaActor(QA_EMAILS.owner);
     const barber = await authenticateQaActor(QA_EMAILS.barber);
@@ -31,7 +63,8 @@ describe("H07 · Courses sobre PostgreSQL QA real", () => {
     expect(created.data.status).toBe("DRAFT");
 
     await publishCourse(owner, courseId, randomUUID());
-    const scheduled = await scheduleSession(owner, { courseId, instructorStaffMemberId: barber.staffMemberId, localDate: futureDate(), localStart: "10:00", durationMinutes: 60 }, randomUUID());
+    const slot = await isolatedCourseSlot(barber.staffMemberId, 10);
+    const scheduled = await scheduleSession(owner, { courseId, instructorStaffMemberId: barber.staffMemberId, localDate: slot.date, localStart: `${String(slot.hour).padStart(2, "0")}:00`, durationMinutes: 60 }, randomUUID());
     const sessionId = scheduled.data.id;
     expect(scheduled.data.status).toBe("SCHEDULED");
 
@@ -131,17 +164,13 @@ describe("H07 · Courses sobre PostgreSQL QA real", () => {
   it("NEW-02: an approved absence preserves an existing course and reports the conflict", async () => {
     const owner = await authenticateQaActor(QA_EMAILS.owner);
     const barber = await authenticateQaActor(QA_EMAILS.barber);
-    const [free] = await sql`select to_char(day,'YYYY-MM-DD') date from generate_series(current_date+2,current_date+28,interval '1 day') day
-      where not exists (select 1 from availability.resource_allocations a where a.staff_member_id=${barber.staffMemberId}
-        and a.local_date=day::date and a.status='ACTIVE')
-      and not exists (select 1 from team.staff_effective_unavailability e where e.staff_member_id=${barber.staffMemberId}
-        and e.local_date=day::date and e.released_at is null) order by day desc limit 1`;
+    const slot = await isolatedCourseSlot(barber.staffMemberId, 16, 60, 45);
     const course = await createCourse(owner, { title: `Curso ausencia existente QA ${randomUUID()}` }, randomUUID());
     const session = await scheduleSession(owner, { courseId: course.data.id, instructorStaffMemberId: barber.staffMemberId,
-      localDate: free!.date, localStart: "16:00", durationMinutes: 60 }, randomUUID());
+      localDate: slot.date, localStart: `${String(slot.hour).padStart(2, "0")}:00`, durationMinutes: 60 }, randomUUID());
     await confirmSession(owner, { sessionId: session.data.id }, randomUUID());
-    const requested = await requestAbsence({ actor: owner, staffMemberId: barber.staffMemberId, localDate: free!.date,
-      startMinute: 960, endMinute: 1020, reason: "Prueba QA de conflicto", operationId: randomUUID() });
+    const requested = await requestAbsence({ actor: owner, staffMemberId: barber.staffMemberId, localDate: slot.date,
+      startMinute: slot.hour * 60, endMinute: slot.hour * 60 + 60, reason: "Prueba QA de conflicto", operationId: randomUUID() });
     const approved = await approveAbsence({ actor: owner, absenceId: requested.absenceId, expectedRevision: requested.revision, operationId: randomUUID() });
     await expect(applyAbsence({ actor: owner, absenceId: approved.absenceId, expectedRevision: approved.revision, operationId: randomUUID() }))
       .rejects.toMatchObject({ code: "AVAILABILITY_IMPACT_CONFLICT", details: { conflictingCourseSessions: [session.data.id] } });
@@ -158,14 +187,14 @@ describe("H07 · Courses sobre PostgreSQL QA real", () => {
     const owner = await authenticateQaActor(QA_EMAILS.owner);
     const barber = await authenticateQaActor(QA_EMAILS.barber);
     const created = await createCourse(owner, { title: `Curso ausencia QA ${randomUUID().slice(0, 8)}` }, randomUUID());
-    const date = futureDate();
-    const scheduled = await scheduleSession(owner, { courseId: created.data.id, instructorStaffMemberId: barber.staffMemberId, localDate: date, localStart: "15:00", durationMinutes: 60 }, randomUUID());
+    const slot = await isolatedCourseSlot(barber.staffMemberId, 15);
+    const scheduled = await scheduleSession(owner, { courseId: created.data.id, instructorStaffMemberId: barber.staffMemberId, localDate: slot.date, localStart: `${String(slot.hour).padStart(2, "0")}:00`, durationMinutes: 60 }, randomUUID());
     await sql`insert into team.staff_effective_unavailability(business_id,staff_member_id,source_type,source_id,local_date,start_minute,end_minute)
-      values (${B1},${barber.staffMemberId},'OPERATIONAL_BLOCK',${randomUUID()},${date},900,1000)`;
+      values (${B1},${barber.staffMemberId},'OPERATIONAL_BLOCK',${randomUUID()},${slot.date},${slot.hour * 60},${slot.hour * 60 + 100})`;
     try {
       await expect(confirmSession(owner, { sessionId: scheduled.data.id }, randomUUID())).rejects.toMatchObject({ code: "AVAILABILITY_IMPACT_CONFLICT" });
     } finally {
-      await sql`delete from team.staff_effective_unavailability where business_id=${B1} and staff_member_id=${barber.staffMemberId} and local_date=${date} and start_minute=900`;
+      await sql`delete from team.staff_effective_unavailability where business_id=${B1} and staff_member_id=${barber.staffMemberId} and local_date=${slot.date} and start_minute=${slot.hour * 60}`;
     }
   });
 
@@ -174,9 +203,9 @@ describe("H07 · Courses sobre PostgreSQL QA real", () => {
     const barber = await authenticateQaActor(QA_EMAILS.barber);
     const created = await createCourse(owner, { title: `Curso concurrencia QA ${randomUUID().slice(0, 8)}` }, randomUUID());
     const competing = await createCourse(owner, { title: `Curso concurrencia QA ${randomUUID().slice(0, 8)}` }, randomUUID());
-    const date = futureDate();
-    const first = await scheduleSession(owner, { courseId: created.data.id, instructorStaffMemberId: barber.staffMemberId, localDate: date, localStart: "17:00", durationMinutes: 60 }, randomUUID());
-    const second = await scheduleSession(owner, { courseId: competing.data.id, instructorStaffMemberId: barber.staffMemberId, localDate: date, localStart: "17:00", durationMinutes: 60 }, randomUUID());
+    const slot = await isolatedCourseSlot(barber.staffMemberId, 17);
+    const first = await scheduleSession(owner, { courseId: created.data.id, instructorStaffMemberId: barber.staffMemberId, localDate: slot.date, localStart: `${String(slot.hour).padStart(2, "0")}:00`, durationMinutes: 60 }, randomUUID());
+    const second = await scheduleSession(owner, { courseId: competing.data.id, instructorStaffMemberId: barber.staffMemberId, localDate: slot.date, localStart: `${String(slot.hour).padStart(2, "0")}:00`, durationMinutes: 60 }, randomUUID());
     const results = await Promise.allSettled([
       confirmSession(owner, { sessionId: first.data.id }, randomUUID()),
       confirmSession(owner, { sessionId: second.data.id }, randomUUID())
@@ -191,10 +220,10 @@ describe("H07 · Courses sobre PostgreSQL QA real", () => {
     const owner = await authenticateQaActor(QA_EMAILS.owner);
     const barber = await authenticateQaActor(QA_EMAILS.barber);
     const { data: course } = await createCourse(owner, { title: `Confirmación QA ${randomUUID()}` }, randomUUID());
-    const date = futureDate();
+    const slot = await isolatedCourseSlot(barber.staffMemberId, 16);
     const { data: session } = await scheduleSession(owner, {
       courseId: course.id, instructorStaffMemberId: barber.staffMemberId,
-      localDate: date, localStart: "16:00", durationMinutes: 15
+      localDate: slot.date, localStart: `${String(slot.hour).padStart(2, "0")}:00`, durationMinutes: 15
     }, randomUUID());
     const operationId = randomUUID();
     const results = await Promise.all([

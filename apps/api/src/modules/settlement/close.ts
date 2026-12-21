@@ -20,7 +20,9 @@ async function counterparty(tx: Parameters<typeof calculateEstimate>[0], busines
 export async function closeSettlement(actor: Actor, raw: unknown, operationId: string) {
   const input = closeSettlementSchema.parse(raw);
   authorizationService.require(actor, CLOSE_CAPABILITY, { staffMemberId: input.staffMemberId });
-  return executeOperation({ operationId, command: "settlement.close", actor, payload: input }, async (tx) => {
+  return executeOperation({ operationId, command: "settlement.close", actor, payload: input,
+    authorizeReplay: (tx) => revalidateAuthority(tx, actor, CLOSE_CAPABILITY, { staffMemberId: input.staffMemberId }),
+  }, async (tx) => {
     const estimate = await calculateEstimate(tx, actor, { staffMemberId: input.staffMemberId, from: new Date(input.from), to: new Date(input.to) });
     if (estimate.state === "NOT_CONFIGURED") throw new DomainError("NOT_CONFIGURED", "The agreement is incomplete; no settlement can be calculated", 409);
 

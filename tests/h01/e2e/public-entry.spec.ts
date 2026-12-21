@@ -24,8 +24,12 @@ test.describe("entradas públicas", () => {
 
     await page.goto(`/barberias/${business!.slug}`);
     await expect(page.getByText(business!.name).first()).toBeVisible();
-    const reservar = page.locator(`a[href*="/reservar"][href*="businessId=${business!.id}"]`).first();
+    expect(new URL(page.url()).hostname).toBe(business!.slug + ".localhost");
+    const reservar = page.locator('a[href="/reserva"]').first();
     await expect(reservar).toHaveCount(1);
+    const responseBooking = await page.goto(new URL("/reserva", page.url()).href);
+    expect(responseBooking?.status()).toBe(200);
+    expect(new URL(page.url()).hostname).toBe(business!.slug + ".localhost");
   });
 
   test("slug desconocido o malformado devuelve 404 neutro", async ({ page }) => {

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, EmptyState, Field } from "@youngkingz/ui";
 import { api, ApiError } from "@/lib/api/client";
 import { shiftCivilDate } from "@/components/DayRail";
+import { isWithinInclusive, todayIn } from "@/lib/civil-date";
 import { localClock, publicStore, type BookingWindow, type Slot } from "@/features/public-store/api";
 import "@/features/public-store/client-store.css";
 
@@ -46,8 +47,8 @@ export function BookingAvailability({ businessId, draft, bookingWindow, onDate, 
   const [next, setNext] = useState<{ kind: "loading" | "empty" | "error" } | { kind: "result"; date: string; slot: Slot; timezone: string }>();
   const nextRequest = useRef<AbortController>(null);
   const { date, professional, serviceIds } = draft;
-  const now = new Date();
-  const today = bounds.firstDate ?? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  // REV-S04.04 · fecha civil del negocio, no medianoche del browser.
+  const today = bounds.firstDate ?? todayIn(draft.timezone || "UTC");
 
   useEffect(() => {
     setNext(undefined);
@@ -85,6 +86,12 @@ export function BookingAvailability({ businessId, draft, bookingWindow, onDate, 
     setError("");
     setInvalidDate(false);
     if (!date || !serviceIds.length) return;
+    // Fuera de la ventana reservable no se dispara la consulta (H03 revalida en server).
+    if (bounds.lastDate && !isWithinInclusive(date, bounds.firstDate ?? date, bounds.lastDate)) {
+      setInvalidDate(true);
+      setError("Elegí una fecha dentro del período de reservas de la barbería.");
+      return;
+    }
     const controller = new AbortController();
     const preference = professional === "ANY" ? { type: "ANY" as const } : { type: "SPECIFIC" as const, staffMemberId: professional };
     const request = authority === "staff"
@@ -107,7 +114,7 @@ export function BookingAvailability({ businessId, draft, bookingWindow, onDate, 
       },
     );
     return () => controller.abort();
-  }, [businessId, date, serviceIds, professional, retry, authority]);
+  }, [businessId, date, serviceIds, professional, retry, authority, bounds.firstDate, bounds.lastDate]);
 
   return <div className="booking-availability">
     <BookingCalendar today={today} lastDate={bounds.lastDate} date={date} onDate={onDate} />
@@ -132,7 +139,7 @@ export function BookingAvailability({ businessId, draft, bookingWindow, onDate, 
   </div>;
 }
 
-export function BookingCalendar({ today, lastDate, date, onDate, allowPast = false }: { today: string; lastDate?: string; date: string; onDate: (date: string) => void; allowPast?: boolean }) {
+export function BookingCalendar({ today, firstDate, lastDate, date, onDate, allowPast = false }: { today: string; firstDate?: string; lastDate?: string; date: string; onDate: (date: string) => void; allowPast?: boolean }) {
   const [month, setMonth] = useState((date || today).slice(0, 7));
   useEffect(() => {
     if (date) setMonth(date.slice(0, 7));
@@ -142,14 +149,16 @@ export function BookingCalendar({ today, lastDate, date, onDate, allowPast = fal
   const padding = (start.getUTCDay() + 6) % 7;
   const dayCount = new Date(Date.UTC(year!, monthNumber!, 0)).getUTCDate();
   const monthLabel = new Intl.DateTimeFormat("es-AR", { month: "long", year: "numeric", timeZone: "UTC" }).format(start);
+  const lowerBound = firstDate ?? (allowPast ? undefined : today);
+  const dateDisabled = (value: string) => Boolean((lowerBound && value < lowerBound) || (lastDate && value > lastDate));
   const dayLabel = new Intl.DateTimeFormat("es-AR", { dateStyle: "full", timeZone: "UTC" });
   function shift(amount: number) {
     setMonth(new Date(Date.UTC(year!, monthNumber! - 1 + amount, 1)).toISOString().slice(0, 7));
   }
   return <div className="booking-calendar">
     <div className="booking-calendar-header">
-      <button className="store-icon" type="button" aria-label="Mes anterior" disabled={!allowPast && month <= today.slice(0, 7)} onClick={() => shift(-1)}><ChevronLeft size={18} /></button>
-      <strong aria-live="polite">{monthLabel}</strong>
+      <button className="store-icon" type="button" aria-label="Mes anterior" disabled={Boolean(lowerBound && month <= lowerBound.slice(0, 7))} onClick={() => shift(-1)}><ChevronLeft size={18} /></button>
+      <strong aria-live="polite">{monthLabel.charAt(0).toLocaleUpperCase("es-AR") + monthLabel.slice(1)}</strong>
       <button className="store-icon" type="button" aria-label="Mes siguiente" disabled={Boolean(lastDate && month >= lastDate.slice(0, 7))} onClick={() => shift(1)}><ChevronRight size={18} /></button>
     </div>
     <div className="booking-calendar-days" role="group" aria-label={`Fechas de ${monthLabel}`}>
@@ -159,14 +168,15 @@ export function BookingCalendar({ today, lastDate, date, onDate, allowPast = fal
         const day = index + 1;
         const value = `${month}-${String(day).padStart(2, "0")}`;
         return <button key={value} type="button" aria-label={dayLabel.format(new Date(`${value}T12:00:00Z`))}
-          aria-pressed={date === value} disabled={(!allowPast && value < today) || Boolean(lastDate && value > lastDate)} onClick={() => onDate(value)}>{day}</button>;
+          aria-pressed={date === value} disabled={dateDisabled(value)} onClick={() => onDate(value)}>{day}</button>;
       })}
     </div>
     <details className="booking-calendar-jump">
       <summary>Ir a una fecha</summary>
-      <Field label="Fecha" type="date" min={allowPast ? undefined : today} max={lastDate} value={date} onChange={(event) => {
+      <Field label="Fecha" type="date" min={lowerBound} max={lastDate} value={date} onChange={(event) => {
         const value = event.target.value;
-        if (value) setMonth(value.slice(0, 7));
+        if (!value || dateDisabled(value)) return;
+        setMonth(value.slice(0, 7));
         onDate(value);
       }} />
     </details>

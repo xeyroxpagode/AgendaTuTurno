@@ -6,7 +6,8 @@ import { cleanupContext, createOwnerContext } from "./helpers";
 const api = new URL(process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:4100");
 const supabase = new URL(process.env.SUPABASE_URL ?? "http://127.0.0.1:55321");
 const db = new URL(process.env.DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:55322/postgres");
-const mailpit = new URL("http://127.0.0.1:54324");
+// El SMTP local de captura corre en el puerto de supabase/config.toml (55324 en este entorno).
+const mailpit = new URL(process.env.MAILPIT_URL ?? "http://127.0.0.1:55324");
 const isLocal = (url: URL) => ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname);
 
 test.use({ trace: "off", screenshot: "off", video: "off" });

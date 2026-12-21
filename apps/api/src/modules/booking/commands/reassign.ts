@@ -33,6 +33,7 @@ export type StaffReassignInput = {
   /** Ámbito propio: sólo reservas asignadas al profesional actor. */
   selfScopeOnly: boolean;
   operationId: string;
+  authorize?: (tx: Tx) => Promise<void>;
   now?: Date;
 };
 
@@ -54,8 +55,10 @@ export async function reassignStaffReservation(input: StaffReassignInput): Promi
     command: REASSIGN_COMMAND,
     principal: { kind: "STAFF", businessId: input.businessId, accountId: input.actorAccountId },
     payload: { reservationId: input.reservationId, expectedRevision: input.expectedRevision, staffMemberId: input.staffMemberId, reason: input.reason },
+    authorizeReplay: input.authorize,
   }, async (tx) => {
     await lockAvailabilityGuard(tx, input.businessId);
+    await input.authorize?.(tx);
 
     const [reservation] = await tx`select id,status,revision,staff_member_id "staffMemberId",starts_at "startsAt",ends_at "endsAt",occupied_starts_at "occupiedStartsAt",occupied_ends_at "occupiedEndsAt",business_local_date "localDate",business_timezone_snapshot "timezone" from booking.reservations where business_id=${input.businessId} and id=${input.reservationId} for update`;
     if (!reservation) throw new DomainError("BOOKING_NOT_FOUND", "Reservation not found", 404);

@@ -24,6 +24,7 @@ export type RescheduleInput = {
   reason?: string;
   operationId: string;
   bypassCutoff?: boolean;
+  authorize?: (tx: Tx) => Promise<void>;
   now?: Date;
 };
 
@@ -41,8 +42,10 @@ export async function rescheduleBooking(input: RescheduleInput): Promise<{ reser
     command: RESCHEDULE_COMMAND,
     principal: principalOp,
     payload: { reservationId: input.reservationId, expectedRevision: input.expectedRevision, localDate: input.localDate, visibleStart: input.visibleStart },
+    authorizeReplay: input.authorize,
   }, async (tx) => {
     await lockAvailabilityGuard(tx, input.businessId);
+    await input.authorize?.(tx);
 
     const [reservation] = await tx`select id,status,revision,staff_member_id "staffMemberId",starts_at "startsAt",current_allocation_id "currentAllocationId",policy_snapshot "policySnapshot",owner_type "ownerType",owner_account_id "ownerAccountId" from booking.reservations where business_id=${input.businessId} and id=${input.reservationId} for update`;
     if (!reservation) throw new DomainError("BOOKING_NOT_FOUND", "Reservation not found", 404);

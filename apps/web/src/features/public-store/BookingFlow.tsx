@@ -4,13 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ChevronRight, CalendarCheck } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { BookingStep, Button, EmptyState, Field } from "@youngkingz/ui";
+import { Button, EmptyState, Field } from "@youngkingz/ui";
 import { QuantityStepper } from "@youngkingz/ui/interaction";
 import { ApiError } from "@/lib/api/client";
 import { createClient } from "@/lib/supabase/client";
 import { clientApi } from "@/features/client-auth/api";
 import { ordersApi, type PublicProduct } from "@/features/orders/api";
-import { maxLines, maxQuantity, prepareVisitOrder } from "@/features/orders/order-draft";
+import { accountPrincipal, guestPrincipal, maxLines, maxQuantity, prepareVisitOrder } from "@/features/orders/order-draft";
 import { BookingChoice as Choice, BookingReviewRow as ReviewRow, BookingAvailability as Availability } from "@/features/booking/BookingControls";
 import "./client-store.css";
 import {
@@ -270,6 +270,21 @@ export function BookingFlow({ businessId, serviceId, professionalId, resume, ser
     setBusy(false);
   }
 
+  /**
+   * TP42 · Transfiere la intención de productos de la reserva CONFIRMADA al
+   * borrador separado de la cesta, con principal correcto y una sola vez por
+   * reservationId. No crea pedido, venta ni movimiento de stock.
+   */
+  function handoffProducts(reservationId: string, guest: boolean) {
+    const selections = selectedProducts
+      .map(({ sku, name, priceMinor }) => ({ sku, name, priceMinor, quantity: draft.quantities[sku]! }))
+      .filter((line) => line.quantity > 0);
+    if (!selections.length) return;
+    try {
+      prepareVisitOrder(businessId, guest ? guestPrincipal() : accountPrincipal(actorId.current), selections, reservationId);
+    } catch { /* la reserva ya está confirmada; el borrador es complementario y recuperable */ }
+  }
+
   async function confirm(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!draft.slot || unknown || (identity !== "guest" && identity !== "client") || !begin()) return;
@@ -285,6 +300,8 @@ export function BookingFlow({ businessId, serviceId, professionalId, resume, ser
         const confirmed = await clientApi.confirmReservation(quote.quote, operationId);
         setResult({ ...confirmed, guest: false });
         saveRecovery(null);
+        // TP42 · handoff explícito, una sola vez, con el ID REAL de la reserva confirmada.
+        handoffProducts(confirmed.reservationId, false);
       } else {
         const operation = guestOperation.current ??= {
           id: crypto.randomUUID(), intentId: crypto.randomUUID(),
@@ -297,6 +314,7 @@ export function BookingFlow({ businessId, serviceId, professionalId, resume, ser
         const envelope = await publicStore.recoverGuest(businessId, operation).catch(() => undefined);
         setResult({ ...confirmed, guest: true, token: envelope?.guestToken });
         if (envelope?.guestToken) saveRecovery(null);
+        handoffProducts(confirmed.reservationId, true);
       }
       go("result");
     } catch (cause) {
@@ -377,7 +395,8 @@ export function BookingFlow({ businessId, serviceId, professionalId, resume, ser
 
   function prepareProducts() {
     try {
-      prepareVisitOrder(businessId, selectedProducts.map(({ sku, name, priceMinor }) => ({ sku, name, priceMinor, quantity: draft.quantities[sku]! })));
+      // Cesta separada y aislada por principal de esta pestaña (TP29).
+      prepareVisitOrder(businessId, guestPrincipal(), selectedProducts.map(({ sku, name, priceMinor }) => ({ sku, name, priceMinor, quantity: draft.quantities[sku]! })));
       router.push(businessHref("/productos", businessId) + "#mi-solicitud");
     } catch (cause) {
       setError(cause instanceof DOMException ? "No pudimos guardar la lista en esta pestaña. Podés consultar el catálogo desde Productos."
@@ -388,6 +407,7 @@ export function BookingFlow({ businessId, serviceId, professionalId, resume, ser
   const canAdvance = step === "service"
     ? mounted && bookingWindow !== null && draft.serviceIds.length > 0
     : step === "time" ? Boolean(draft.slot) : step === "professional" ? validProfessional : true;
+  const stepIndex = steps.indexOf(step);
   return <main className="booking-screen">
     <header className="booking-top" data-editing={editing}>
       {step === "service" && !editing
@@ -397,12 +417,12 @@ export function BookingFlow({ businessId, serviceId, professionalId, resume, ser
         </button>}
       <span>{step === "result" ? "Tu turno" : editing ? "Editar reserva" : "Reserva"}</span>
       {step !== "result" && <span className="booking-progress" role="progressbar" aria-valuemin={0}
-        aria-valuemax={bookingStepCount} aria-valuenow={steps.indexOf(step) + 1}
-        aria-label={`Paso ${steps.indexOf(step) + 1} de ${bookingStepCount}`}>{steps.indexOf(step) + 1} / {bookingStepCount}</span>}
+        aria-valuemax={bookingStepCount} aria-valuenow={stepIndex + 1}
+        aria-label={`Paso ${stepIndex + 1} de ${bookingStepCount}`}>{stepIndex + 1} / {bookingStepCount}</span>}
     </header>
     {step !== "result" && <div className="booking-progress-track" aria-hidden="true">
       {steps.slice(0, bookingStepCount).map((stage, index) => (
-        <BookingStep key={stage} step={index + 1} total={bookingStepCount} label={titles[stage]} completed={index < steps.indexOf(step)} active={index === steps.indexOf(step)} />
+        <span key={stage} data-current={index <= stepIndex} />
       ))}
     </div>}
 
@@ -423,7 +443,7 @@ export function BookingFlow({ businessId, serviceId, professionalId, resume, ser
       {step === "professional" && <div className="booking-choices">
         <Choice label="Cualquier profesional" detail="Se asigna al confirmar" selected={draft.professional === "ANY"}
           onSelect={() => { if (draft.professional !== "ANY") updateDraft({ ...draft, professional: "ANY", slot: null }); }} />
-        {eligible.map((item) => <Choice key={item.id} label={item.name} selected={draft.professional === item.id}
+        {eligible.map((item) => <Choice key={item.id} label={item.name} detail={item.publicTitle ?? undefined} selected={draft.professional === item.id}
           onSelect={() => { if (draft.professional !== item.id) updateDraft({ ...draft, professional: item.id, slot: null }); }} />)}
       </div>}
 

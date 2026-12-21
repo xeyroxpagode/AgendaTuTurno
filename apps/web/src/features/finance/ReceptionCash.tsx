@@ -2,12 +2,14 @@
 
 import { ChevronRight, Plus, Receipt, Wallet, X } from "lucide-react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { safeReturnTo } from "@/lib/return-to";
 import { Button, ErrorState, Field, LoadingState, PendingState, RecoveryState, StatusPill, SuccessState, UnknownState } from "@youngkingz/ui";
 import { ModalSurface, QuantityStepper } from "@youngkingz/ui/interaction";
 import { useStaffAccess } from "@/components/AppShell";
 import { loadInventory, type InventorySnapshot } from "@/features/inventory/api";
-import { getAttendance, listAttendances, type AttendanceSummary } from "@/features/attendance/api";
+import { listAttendances, type AttendanceSummary } from "@/features/attendance/api";
 import { financeApi, formatARS, parseARS, readFinancePages, releaseCheckoutAttempt, type CashSnapshot, type SaleView } from "./api";
 import { CheckoutPanel } from "./CheckoutPanel";
 import { CashDetail } from "./CashDetail";
@@ -16,7 +18,10 @@ import "./reception-cash.css";
 
 type Task = "open" | "expense" | "income" | "close" | "sale" | "checkout" | "history";
 type Session = Awaited<ReturnType<typeof financeApi.cashSessions>>[number];
-type Data = { sessions: Session[]; sales: SaleView[]; incidents: Awaited<ReturnType<typeof financeApi.checkouts>>; attendances: AttendanceSummary[]; contactNames: Record<string, string>; cashAvailable: boolean; pendingAvailable: boolean; incidentsAvailable: boolean };
+type Data = { sessions: Session[]; sales: SaleView[]; incidents: Awaited<ReturnType<typeof financeApi.checkouts>>; attendances: AttendanceSummary[]; cashAvailable: boolean; pendingAvailable: boolean; incidentsAvailable: boolean };
+const emptyCapabilities: readonly string[] = [];
+const incidentOrder = ["PENDING", "UNKNOWN", "DELIVERY_PENDING"];
+const saleOrder = (sale: SaleView) => Number(sale.status === "CONFIRMED") * 2 + Number(sale.balance === "PARTIAL");
 
 function TaskSheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return <ModalSurface labelId="cash-task-title" initialFocus="#cash-task-title" className="reception-cash-task yk-sheet" onDismiss={onClose}>
@@ -27,9 +32,12 @@ function TaskSheet({ title, onClose, children }: { title: string; onClose: () =>
 /** CajaSurface del prototipo Reception, conectada a H05 sin fusionar sus hechos. */
 export function ReceptionCash() {
   const access = useStaffAccess();
-  const capabilities = access?.context.capabilities ?? [];
+  const searchParams = useSearchParams();
+  // Retorno validado al origen que pidió abrir caja (p. ej. un cobro pendiente).
+  const returnTo = safeReturnTo(searchParams.get("returnTo"), "STAFF", "");
+  const capabilities = access?.context.capabilities ?? emptyCapabilities;
   const can = useCallback((capability: string) => capabilities.includes(capability), [capabilities]);
-  const [data, setData] = useState<Data>();
+  const [scopedData, setData] = useState<{ scope: string; data: Data }>();
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [task, setTask] = useState<Task | null>(null);
@@ -46,36 +54,34 @@ export function ReceptionCash() {
   const [resumable, setResumable] = useState<ResumableCheckout[]>([]);
   const [resumableSales, setResumableSales] = useState<Record<string, { label: string; totalMinor: number }>>({});
   const scope = `${access?.context.businessId}:${access?.context.roleAssignmentId}`;
+  const data = scopedData?.scope === scope ? scopedData.data : undefined;
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal: AbortSignal) => {
     setError("");
     try {
       const settled = await Promise.allSettled([
-        can("cash.open") || can("cash.close") ? readFinancePages((cursor) => financeApi.cashSessions({ status: "OPEN", limit: 100, ...cursor }), (item) => ({ before: item.openedAt, beforeId: item.cashSessionId })) : Promise.resolve(null),
-        can("sales.create") ? Promise.all(["DRAFT", "CONFIRMED"].flatMap((status) => ["PENDING", "PARTIAL"].map((balance) => readFinancePages((cursor) => financeApi.sales({ status, balance, ...cursor }), (item) => ({ before: item.createdAt, beforeId: item.id }))))).then((pages) => pages.flat()) : Promise.resolve([]),
-        can("checkout.create") ? Promise.all(["PENDING", "UNKNOWN", "DELIVERY_PENDING"].map((status) => readFinancePages((cursor) => financeApi.checkouts({ status, ...cursor }), (item) => ({ before: item.createdAt, beforeId: item.id })))).then((pages) => pages.flat()) : Promise.resolve([]),
-        can("attendance.read") || can("attendance.read.all") ? readFinancePages(async (cursor) => (await listAttendances({ unbilled: true, limit: 100, ...cursor })).items, (item) => ({ before: item.startedAt, beforeId: item.id })) : Promise.resolve([]),
+        can("cash.open") || can("cash.close") ? readFinancePages((cursor) => financeApi.cashSessions({ status: "OPEN", limit: 100, ...cursor }, signal), (item) => ({ before: item.openedAt, beforeId: item.cashSessionId })) : Promise.resolve(null),
+        can("sales.create") ? readFinancePages((cursor) => financeApi.sales({ queue: "COLLECTION", ...cursor }, signal), (item) => ({ before: item.createdAt, beforeId: item.id })) : Promise.resolve([]),
+        can("checkout.create") ? readFinancePages((cursor) => financeApi.checkouts({ queue: "FOLLOW_UP", ...cursor }, signal), (item) => ({ before: item.createdAt, beforeId: item.id })) : Promise.resolve([]),
+        can("attendance.read") || can("attendance.read.all") ? readFinancePages(async (cursor) => (await listAttendances({ unbilled: true, limit: 100, ...cursor }, signal)).items, (item) => ({ before: item.startedAt, beforeId: item.id })) : Promise.resolve([]),
       ]);
+      if (signal.aborted) return;
       const [cashResult, salesResult, incidentsResult, attendanceResult] = settled;
       const sessions = cashResult.status === "fulfilled" ? cashResult.value ?? [] : [];
-      const sales = salesResult.status === "fulfilled" ? salesResult.value : [];
-      const incidents = incidentsResult.status === "fulfilled" ? incidentsResult.value : [];
+      const sales = salesResult.status === "fulfilled" ? salesResult.value.sort((left, right) => saleOrder(left) - saleOrder(right)) : [];
+      const incidents = incidentsResult.status === "fulfilled" ? incidentsResult.value.sort((left, right) => incidentOrder.indexOf(left.status) - incidentOrder.indexOf(right.status)) : [];
       const attendances = attendanceResult.status === "fulfilled" ? attendanceResult.value : [];
-      // Una atención con venta ya no figura en `unbilled`; consultar su ficha
-      // conserva el nombre del cliente en el pendiente de cobro.
-      const attendanceIds = [...new Set(sales.map((sale) => sale.attendanceId).filter((id): id is string => Boolean(id)))];
-      const details = await Promise.allSettled(attendanceIds.map((id) => getAttendance(id)));
-      const contactNames: Record<string, string> = {};
-      details.forEach((detail, index) => {
-        if (detail.status === "fulfilled" && detail.value.attendance.contact.name) contactNames[attendanceIds[index]!] = detail.value.attendance.contact.name;
-      });
-      setData({ sessions, sales, incidents, attendances, contactNames, cashAvailable: cashResult.status === "fulfilled" && cashResult.value !== null,
-        pendingAvailable: can("sales.create") && (can("attendance.read") || can("attendance.read.all")) && salesResult.status === "fulfilled" && attendanceResult.status === "fulfilled", incidentsAvailable: can("checkout.create") && incidentsResult.status === "fulfilled" });
+      setData({ scope, data: { sessions, sales, incidents, attendances, cashAvailable: cashResult.status === "fulfilled" && cashResult.value !== null,
+        pendingAvailable: can("sales.create") && (can("attendance.read") || can("attendance.read.all")) && salesResult.status === "fulfilled" && attendanceResult.status === "fulfilled", incidentsAvailable: can("checkout.create") && incidentsResult.status === "fulfilled" } });
       if (settled.some((item) => item.status === "rejected")) setError("Una parte de la jornada no pudo consultarse. Las operaciones disponibles siguen accesibles.");
       setActiveId((current) => sessions.some((item) => item.cashSessionId === current && item.status === "OPEN") ? current : sessions.find((item) => item.status === "OPEN")?.cashSessionId ?? "");
-    } catch { setError("No pudimos consultar la caja y sus pendientes."); }
-  }, [can]);
-  useEffect(() => { void load(); }, [load, revision]);
+    } catch { if (!signal.aborted) setError("No pudimos consultar la caja y sus pendientes."); }
+  }, [can, scope]);
+  useEffect(() => {
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => controller.abort();
+  }, [load, revision]);
   useEffect(() => {
     if (!access?.context || !can("checkout.create")) { setResumable([]); setResumableSales({}); return; }
     const attempts = pendingCheckoutAttempts(scope);
@@ -127,7 +133,10 @@ export function ReceptionCash() {
   }
 
   return <section className="reception-cash" data-testid="reception-root-caja">
-    <header className="reception-cash-heading"><h1>Caja</h1>{open.length > 1 && <Field label="Caja activa"><select value={activeId} onChange={(event) => setActiveId(event.target.value)}>{open.map((session) => <option key={session.cashSessionId} value={session.cashSessionId}>{session.cashboxName}</option>)}</select></Field>}</header>
+    <header className="reception-cash-heading"><h1>Caja</h1>
+      {returnTo && <Link className="button ghost" href={returnTo}>Volver al cobro pendiente</Link>}
+      {open.length > 1 && <Field label="Caja activa"><select value={activeId} onChange={(event) => setActiveId(event.target.value)}>{open.map((session) => <option key={session.cashSessionId} value={session.cashSessionId}>{session.cashboxName}</option>)}</select></Field>}
+    </header>
     {error && <ErrorState title="Error de caja" message={error} onRetry={() => setRevision((value) => value + 1)} />}
     {message && <SuccessState title="Operación registrada" message={message} />}
     {!data ? !error && <LoadingState label="Consultando caja…" /> : (
@@ -147,7 +156,7 @@ export function ReceptionCash() {
           })}</ul></section>}
           <section className="reception-cash-section"><h2>Pendientes de cobrar<span>{data.pendingAvailable ? pendingSales.length + pendingAttendances.length : "—"}</span></h2>
             {pendingSales.length ? <ul className="reception-cash-pending">{pendingSales.map((sale) => <li key={sale.id}><button type="button" onClick={() => { setSaleId(sale.id); setTask(sale.status === "DRAFT" ? "sale" : "checkout"); }}>
-              <span><strong>{(sale.attendanceId ? data.contactNames[sale.attendanceId] ?? data.attendances.find((item) => item.id === sale.attendanceId)?.contact.name : null) ?? (sale.lines.map((line) => line.name).join(" · ") || "Venta")}</strong><small>{sale.status === "DRAFT" ? "Revisar venta" : sale.balance === "PARTIAL" ? "Cobro parcial" : "Preparar cobro"}</small></span><b>{formatARS(sale.totalMinor - sale.settledMinor)}</b><ChevronRight size={17} /></button></li>)}</ul>
+              <span><strong>{sale.attendanceName ?? (sale.lines.map((line) => line.name).join(" · ") || "Venta")}</strong><small>{sale.status === "DRAFT" ? "Revisar venta" : sale.balance === "PARTIAL" ? "Cobro parcial" : "Preparar cobro"}</small></span><b>{formatARS(sale.totalMinor - sale.settledMinor)}</b><ChevronRight size={17} /></button></li>)}</ul>
               : null}
             {pendingAttendances.length > 0 && <ul className="reception-cash-pending">{pendingAttendances.map((attendance) => <li key={attendance.id}><button type="button" onClick={() => { setSaleId(""); setAttendanceId(attendance.id); setTask("sale"); }}><span><strong>{attendance.contact.name ?? "Atención realizada"}</strong><small>{attendance.servicesPerformed.map((item) => item.name).join(" · ")}</small></span><b>Preparar cobro</b><ChevronRight size={17} /></button></li>)}</ul>}
             {!data.pendingAvailable && <PendingState title="Pendientes de cobro" message="No pudimos comprobar todos los pendientes." />}

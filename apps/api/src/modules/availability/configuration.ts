@@ -4,6 +4,7 @@ import {
   type BookingPolicyValues, type DateException
 } from "@youngkingz/contracts";
 import type { Actor } from "../iam/authorization.js";
+import { assertActorStillAuthorized } from "../iam/staff-authority.js";
 import { audit, executeOperation, type Tx } from "../system/operations.js";
 import { canonicalizeDayIntervals, canonicalizeWeek, canonicalWeekToApi, emptyWeek, formatTimeOfDay, weeklySchedulesEqual, type CanonicalInterval, type CanonicalWeek } from "../schedules/domain.js";
 import { rows, sql } from "../../lib/sql.js";
@@ -50,8 +51,10 @@ export async function getBusinessHours(actor: Actor) {
 
 export async function replaceBusinessHours(actor: Actor, raw: unknown, operationId: string) {
   const input = replaceBusinessHoursSchema.parse(raw); const target = canonicalizeWeek(input.week);
-  return executeOperation({ operationId, command: "availability.business-hours.replace", actor, payload: { expectedRevision: input.expectedRevision, week: target } }, async tx => {
+  const authorize = (tx: Tx) => assertActorStillAuthorized(tx, actor, "availability.manage");
+  return executeOperation({ operationId, command: "availability.business-hours.replace", actor, authorizeReplay: authorize, payload: { expectedRevision: input.expectedRevision, week: target } }, async tx => {
     await lockAvailabilityGuard(tx, actor.businessId);
+    await authorize(tx);
     const [config] = await tx`select id,revision from business.business_hours_configs where business_id=${actor.businessId} for update` as unknown as RevisionRow[];
     const actual = config ? Number(config.revision) : 0;
     if (actual !== input.expectedRevision) throw new DomainError("STALE_REVISION", "Business Hours revision is stale", 409);
@@ -105,8 +108,10 @@ export async function replaceBookingPolicy(actor: Actor, raw: unknown, operation
     cancelCutoffMinutes: input.cancelCutoffMinutes,
     rescheduleCutoffMinutes: input.rescheduleCutoffMinutes
   });
-  return executeOperation({ operationId, command: "availability.booking-policy.replace", actor, payload: input }, async tx => {
+  const authorize = (tx: Tx) => assertActorStillAuthorized(tx, actor, "availability.manage");
+  return executeOperation({ operationId, command: "availability.booking-policy.replace", actor, authorizeReplay: authorize, payload: input }, async tx => {
     await lockAvailabilityGuard(tx, actor.businessId);
+    await authorize(tx);
     const [state] = await tx`select current_version_id "currentVersionId",revision from business.booking_policy_states where business_id=${actor.businessId} for update` as unknown as { currentVersionId: string; revision: number | string }[];
     const actual = state ? Number(state.revision) : 0;
     if (actual !== input.expectedRevision) throw new DomainError("STALE_REVISION", "Booking Policy revision is stale", 409);
@@ -141,8 +146,10 @@ export async function listBusinessDateExceptions(actor: Actor) {
 
 export async function replaceBusinessDateException(actor: Actor, localDate: string, raw: unknown, operationId: string) {
   const input = replaceDateExceptionSchema.parse(raw); const intervals = canonicalizeDayIntervals(input.intervals);
-  return executeOperation({ operationId, command: "availability.business-date-exception.replace", actor, payload: { localDate, ...input, intervals } }, async tx => {
+  const authorize = (tx: Tx) => assertActorStillAuthorized(tx, actor, "availability.manage");
+  return executeOperation({ operationId, command: "availability.business-date-exception.replace", actor, authorizeReplay: authorize, payload: { localDate, ...input, intervals } }, async tx => {
     await lockAvailabilityGuard(tx, actor.businessId);
+    await authorize(tx);
     const [existing] = await tx`select id,revision,reason from business.business_date_exceptions where business_id=${actor.businessId} and local_date=${localDate} for update` as unknown as (RevisionRow & { reason: string | null })[];
     const actual = existing ? Number(existing.revision) : 0;
     if (actual !== input.expectedRevision) throw new DomainError("STALE_REVISION", "Business exception revision is stale", 409);
@@ -162,8 +169,10 @@ export async function replaceBusinessDateException(actor: Actor, localDate: stri
 
 export async function removeBusinessDateException(actor: Actor, localDate: string, raw: unknown, operationId: string) {
   const input = replaceDateExceptionSchema.pick({ expectedRevision: true }).parse(raw);
-  return executeOperation({ operationId, command: "availability.business-date-exception.remove", actor, payload: { localDate, ...input } }, async tx => {
+  const authorize = (tx: Tx) => assertActorStillAuthorized(tx, actor, "availability.manage");
+  return executeOperation({ operationId, command: "availability.business-date-exception.remove", actor, authorizeReplay: authorize, payload: { localDate, ...input } }, async tx => {
     await lockAvailabilityGuard(tx, actor.businessId);
+    await authorize(tx);
     const [existing] = await tx`select id,revision from business.business_date_exceptions where business_id=${actor.businessId} and local_date=${localDate} for update` as unknown as RevisionRow[];
     if (!existing) return { localDate, removed: false };
     if (Number(existing.revision) !== input.expectedRevision) throw new DomainError("STALE_REVISION", "Business exception revision is stale", 409);
@@ -184,8 +193,10 @@ export async function listStaffDateExceptions(actor: Actor, staffMemberId: strin
 
 export async function replaceStaffDateException(actor: Actor, staffMemberId: string, localDate: string, raw: unknown, operationId: string) {
   const input=replaceDateExceptionSchema.parse(raw); const intervals=canonicalizeDayIntervals(input.intervals);
-  return executeOperation({operationId,command:"availability.staff-date-exception.replace",actor,payload:{staffMemberId,localDate,...input,intervals}},async tx=>{
+  const authorize = (tx: Tx) => assertActorStillAuthorized(tx, actor, "availability.manage", { staffMemberId });
+  return executeOperation({operationId,command:"availability.staff-date-exception.replace",actor, authorizeReplay: authorize,payload:{staffMemberId,localDate,...input,intervals}},async tx=>{
     await lockAvailabilityGuard(tx,actor.businessId);
+    await authorize(tx);
     const [staff]=await tx`select id,employment_status::text "employmentStatus" from team.staff_members where business_id=${actor.businessId} and id=${staffMemberId} for update`;
     if(!staff)throw new DomainError("NOT_FOUND","Staff member not found",404);if(staff.employmentStatus==="INACTIVE")throw new DomainError("SCHEDULE_STAFF_NOT_EDITABLE","Inactive Staff cannot receive exceptions",409);
     const [existing]=await tx`select id,revision,reason from team.staff_date_exceptions where business_id=${actor.businessId} and staff_member_id=${staffMemberId} and local_date=${localDate} for update` as unknown as (RevisionRow&{reason:string|null})[];
@@ -202,8 +213,10 @@ export async function replaceStaffDateException(actor: Actor, staffMemberId: str
 
 export async function removeStaffDateException(actor: Actor, staffMemberId: string, localDate: string, raw: unknown, operationId: string) {
   const input = replaceDateExceptionSchema.pick({ expectedRevision: true }).parse(raw);
-  return executeOperation({ operationId, command: "availability.staff-date-exception.remove", actor, payload: { staffMemberId, localDate, ...input } }, async tx => {
+  const authorize = (tx: Tx) => assertActorStillAuthorized(tx, actor, "availability.manage", { staffMemberId });
+  return executeOperation({ operationId, command: "availability.staff-date-exception.remove", actor, authorizeReplay: authorize, payload: { staffMemberId, localDate, ...input } }, async tx => {
     await lockAvailabilityGuard(tx, actor.businessId);
+    await authorize(tx);
     const [staff] = await tx`select id from team.staff_members where business_id=${actor.businessId} and id=${staffMemberId} for update`;
     if (!staff) throw new DomainError("NOT_FOUND", "Staff member not found", 404);
     const [existing] = await tx`select id,revision from team.staff_date_exceptions where business_id=${actor.businessId} and staff_member_id=${staffMemberId} and local_date=${localDate} for update` as unknown as RevisionRow[];

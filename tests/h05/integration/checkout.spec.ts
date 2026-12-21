@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Actor } from "../../../apps/api/src/modules/iam/authorization.js";
 import { createCheckout, resumeCheckout } from "../../../apps/api/src/modules/checkout/commands.js";
-import { getCheckout } from "../../../apps/api/src/modules/checkout/queries.js";
+import { checkoutQuerySchema, getCheckout, listCheckouts } from "../../../apps/api/src/modules/checkout/queries.js";
 import { createProductSale, assertQaDatabase, openCash, op, seedActor, seedBusiness, createSellableItem } from "../support.js";
 import { database } from "../../../apps/api/src/lib/runtime.js";
 import { confirmStockCommitments, deliverStockCommitment, deliverStockCommitments } from "../../../apps/api/src/modules/inventory/commitments.js";
@@ -79,6 +79,9 @@ describe("H05 Checkout e integración H04 (F31–F38, F40, F46)", () => {
     let [checkout] = await database.client`select status::text status, incident_reason "incidentReason" from checkout.checkouts where id = ${checkoutId}`;
     expect(checkout!.status).toBe("DELIVERY_PENDING");
     expect(checkout!.incidentReason).toBeTruthy();
+    const queue = checkoutQuerySchema.parse({ queue: "FOLLOW_UP", saleId });
+    expect(await listCheckouts(cashier, queue)).toEqual([expect.objectContaining({ id: checkoutId, status: "DELIVERY_PENDING" })]);
+    expect(await listCheckouts(other, queue)).toEqual([]);
 
     const noFake = await database.client`
       select count(*)::int n from inventory.movements m
@@ -89,8 +92,12 @@ describe("H05 Checkout e integración H04 (F31–F38, F40, F46)", () => {
 
     await database.client`update inventory.locations set active = true where business_id = ${owner.businessId} and id = ${stockItem.locationId}`;
     [current] = await database.client`select revision::int revision from checkout.checkouts where id = ${checkoutId}`;
-    const resumed = await resumeCheckout(owner, checkoutId, { resolution: "DELIVER", reason: "Ubicación reactivada", expectedRevision: Number(current!.revision) }, op());
+    const recoveryId = op();
+    const recovery = { resolution: "DELIVER", reason: "Ubicación reactivada", expectedRevision: Number(current!.revision) };
+    const resumed = await resumeCheckout(owner, checkoutId, recovery, recoveryId);
     expect(resumed.data.status).toBe("DELIVERED");
+    expect(await resumeCheckout(owner, checkoutId, recovery, recoveryId)).toEqual({ ...resumed, replayed: true });
+    expect(await listCheckouts(cashier, queue)).toEqual([]);
     const [moneyCount] = await database.client`select count(*)::int n from money.money_operations where business_id = ${owner.businessId} and refund_of_id = ${moneyId}`;
     expect(Number(moneyCount!.n)).toBe(0);
   });

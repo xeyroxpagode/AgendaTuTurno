@@ -10,6 +10,12 @@ import { recordSessionEvent } from "./events.js";
 
 const CAPABILITY: Capability = "courses.sessions.manage";
 
+async function authorizeSessionReplay(tx: Tx, actor: Actor, sessionId: string) {
+  const session = await requireSession(actor.businessId, sessionId, tx);
+  await revalidateAuthority(tx, actor, CAPABILITY, { staffMemberId: String(session.instructorStaffMemberId) });
+  return session;
+}
+
 async function releaseSessionAllocation(tx: Tx, actor: Actor, sessionId: string): Promise<string> {
   const [allocation] = await tx`
     select id from availability.resource_allocations
@@ -21,7 +27,9 @@ async function releaseSessionAllocation(tx: Tx, actor: Actor, sessionId: string)
 }
 
 export async function confirmSession(actor: Actor, input: { sessionId: string }, operationId: string) {
-  return executeOperation({ operationId, command: "session.confirm", actor, payload: input }, async (tx) => {
+  return executeOperation({ operationId, command: "session.confirm", actor, payload: input,
+    authorizeReplay: async (tx) => { await authorizeSessionReplay(tx, actor, input.sessionId); },
+  }, async (tx) => {
     await lockAvailabilityGuard(tx, actor.businessId);
     const session = await requireSession(actor.businessId, input.sessionId, tx);
     const course = await requireCourse(actor.businessId, String(session.courseId), tx);
@@ -50,7 +58,15 @@ export async function rescheduleSession(
   input: { sessionId: string; localDate: string; localStart: string; durationMinutes: number; revision: number },
   operationId: string
 ) {
-  const result = await executeOperation({ operationId, command: "session.reschedule", actor, payload: input }, async (tx) => {
+  let replayStatus: string | undefined;
+  let replayRevision: number | undefined;
+  const result = await executeOperation({ operationId, command: "session.reschedule", actor, payload: input,
+    authorizeReplay: async (tx) => {
+      const current = await authorizeSessionReplay(tx, actor, input.sessionId);
+      replayStatus = String(current.status);
+      replayRevision = Number(current.revision);
+    },
+  }, async (tx) => {
     await lockAvailabilityGuard(tx, actor.businessId);
     const session = await requireSession(actor.businessId, input.sessionId, tx);
     if (Number(session.revision) !== input.revision) throw new DomainError("STALE_REVISION", "Session revision is stale", 409);
@@ -81,14 +97,13 @@ export async function rescheduleSession(
     return { sessionId: input.sessionId, status: "RESCHEDULED", revision: Number(updated!.revision), allocationId: claimed.allocationId };
   });
   // N-11 · un replay no debe devolver un estado obsoleto tras una liberación.
-  if (result.replayed) {
-    const current = await requireSession(actor.businessId, input.sessionId);
+  if (result.replayed && replayStatus !== undefined && replayRevision !== undefined) {
     return {
       ...result.data,
-      status: String(current.status),
-      revision: Number(current.revision),
-      currentStatus: String(current.status),
-      currentRevision: Number(current.revision),
+      status: replayStatus,
+      revision: replayRevision,
+      currentStatus: replayStatus,
+      currentRevision: replayRevision,
       replayed: true
     };
   }
@@ -96,7 +111,9 @@ export async function rescheduleSession(
 }
 
 export async function cancelSession(actor: Actor, input: { sessionId: string }, operationId: string) {
-  return executeOperation({ operationId, command: "session.cancel", actor, payload: input }, async (tx) => {
+  return executeOperation({ operationId, command: "session.cancel", actor, payload: input,
+    authorizeReplay: async (tx) => { await authorizeSessionReplay(tx, actor, input.sessionId); },
+  }, async (tx) => {
     await lockAvailabilityGuard(tx, actor.businessId);
     const session = await requireSession(actor.businessId, input.sessionId, tx);
     assertSessionTransition(String(session.status), "CANCELLED");
@@ -112,7 +129,9 @@ export async function cancelSession(actor: Actor, input: { sessionId: string }, 
 }
 
 export async function completeSession(actor: Actor, input: { sessionId: string }, operationId: string) {
-  return executeOperation({ operationId, command: "session.complete", actor, payload: input }, async (tx) => {
+  return executeOperation({ operationId, command: "session.complete", actor, payload: input,
+    authorizeReplay: async (tx) => { await authorizeSessionReplay(tx, actor, input.sessionId); },
+  }, async (tx) => {
     await lockAvailabilityGuard(tx, actor.businessId);
     const session = await requireSession(actor.businessId, input.sessionId, tx);
     assertSessionTransition(String(session.status), "COMPLETED");

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { assertG01Database, createG01Context, createSellableItem, openG01Cash } from "../g01/runtime.js";
+import { assertG01Database, createG01Context, createSellableItem, g01Api, openG01Cash, mirrorBrowserSession } from "../g01/runtime.js";
 
 /** G0b — capturas reales de los estados comerciales para revisión de Actor A. */
 test("G0b · capturas de CONFIRMED / PREPARING / READY / DELIVERED", async ({ page }, info) => {
@@ -8,7 +8,7 @@ test("G0b · capturas de CONFIRMED / PREPARING / READY / DELIVERED", async ({ pa
   const owner = await createG01Context("OWNER");
   const item = await createSellableItem(owner, `VIS-${owner.suffix}`.slice(0, 30).toUpperCase(), 8000, 5);
   const cashSessionId = await openG01Cash(owner);
-  const response = await page.request.post("http://127.0.0.1:4100/v1/public/orders", {
+  const response = await page.request.post(`${g01Api}/v1/public/orders`, {
     headers: { "content-type": "application/json", "x-operation-id": randomUUID() },
     data: { businessId: owner.businessId, lines: [{ sku: item.sku, quantity: 1 }] }
   });
@@ -17,16 +17,20 @@ test("G0b · capturas de CONFIRMED / PREPARING / READY / DELIVERED", async ({ pa
 
   await page.goto("/login");
   await page.getByLabel("Correo").fill(owner.email);
-  await page.getByLabel("Contraseña").fill(owner.password);
+  await page.getByLabel("Contraseña", { exact: true }).fill(owner.password);
+  const signed = page.waitForResponse((response) => new URL(response.url()).pathname.endsWith("/auth/v1/token") && response.request().method() === "POST");
   await page.getByRole("button", { name: "Ingresar" }).click();
-  await expect(page).toHaveURL(/\/team/);
+  expect((await signed).status()).toBe(200);
+  await mirrorBrowserSession(page, owner.db);
+  await page.goto("/inicio-equipo");
+  await page.waitForURL(/\/resumen/, { timeout: 20000 });
   await page.goto("/inventario");
   await page.getByRole("button", { name: "Más opciones de inventario" }).click();
   await page.getByRole("button", { name: "Pedidos" }).click();
   await page.locator(".ord-row").filter({ hasText: orderId.slice(0, 8) }).click();
 
   async function shot(state: string) {
-    await page.screenshot({ path: `test-results/g01/G0B-${state}-${info.project.name}.png`, fullPage: true });
+    await page.screenshot({ path: info.outputPath(`G0B-${state}.png`), fullPage: true });
   }
   await shot("REQUESTED");
   await page.getByRole("button", { name: "Confirmar pedido" }).click();

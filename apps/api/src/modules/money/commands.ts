@@ -9,7 +9,7 @@ import type { Actor } from "../iam/authorization.js";
 import { obligationPaymentScope } from "../obligations/domain.js";
 import { audit, executeDurableAttempt, executeOperation, prepareDurableOperation, revalidateAuthority, type Tx } from "../system/operations.js";
 import {
-  assertActorStillAuthorized, conflict, lockBusiness, missing, requireCapability
+  assertActorStillAuthorized, conflict, executeFinancialCommand, lockBusiness, missing, requireCapability
 } from "../h05/domain.js";
 import {
   componentOutcome, deriveOperationStatus, loadComponents, loadMoneyOperation,
@@ -87,11 +87,12 @@ export async function createMoneyOperation(actor: Actor, body: unknown, operatio
   const input = moneyOperationInputSchema.parse(body);
   assertExternalEvidence(input.components);
   const status = deriveOperationStatus(input.components);
+  const authorize = (tx: Tx) => assertActorStillAuthorized(tx, actor, "money.create");
 
   if (status === "SUCCEEDED") {
-    return executeOperation({ actor, operationId, command: "money.create", payload: input }, async (tx) => {
+    return executeOperation({ actor, operationId, command: "money.create", payload: input, authorizeReplay: authorize }, async (tx) => {
       await lockBusiness(tx, actor.businessId);
-      await assertActorStillAuthorized(tx, actor, "money.create");
+      await authorize(tx);
       const moneyOperationId = await insertMoneyOperation(tx, actor, operationId, input, "SUCCEEDED");
       await applyConfirmedPortion(tx, actor, operationId, moneyOperationId, input.components, input);
       await audit(tx, {
@@ -107,13 +108,14 @@ export async function createMoneyOperation(actor: Actor, body: unknown, operatio
   // que exista cualquier efecto externo.
   await prepareDurableOperation({
     operationId, command: "money.create", actor, payload: input,
-    attemptStatus: status === "UNKNOWN" ? "UNKNOWN" : "STARTED"
+    attemptStatus: status === "UNKNOWN" ? "UNKNOWN" : "STARTED", authorize,
   });
   return executeDurableAttempt({
     operationId, command: "money.create", actor, payload: input,
-    attemptStatus: status === "UNKNOWN" ? "UNKNOWN" : "STARTED",
+    attemptStatus: status === "UNKNOWN" ? "UNKNOWN" : "STARTED", authorizeReplay: authorize,
     handler: async (tx) => {
       await lockBusiness(tx, actor.businessId);
+      await authorize(tx);
       const existing = await loadMoneyOperationByOperationId(tx, actor.businessId, operationId);
       if (existing) return moneySnapshot(tx, actor.businessId, existing.id);
       const moneyOperationId = await insertMoneyOperation(tx, actor, operationId, input, status);
@@ -283,9 +285,7 @@ export async function allocateMoney(actor: Actor, moneyOperationId: string, body
   requireCapability(actor, "money.allocate");
   const input = moneyAllocationInputSchema.parse(body);
 
-  return executeOperation({ actor, operationId, command: "money.allocate", payload: { moneyOperationId, ...input } }, async (tx) => {
-    await lockBusiness(tx, actor.businessId);
-    await assertActorStillAuthorized(tx, actor, "money.allocate");
+  return executeFinancialCommand({ actor, operationId, command: "money.allocate", payload: { moneyOperationId, ...input } }, ["money.allocate"], async (tx) => {
     const operation = await loadMoneyOperation(tx, actor.businessId, moneyOperationId, true);
     if (operation.kind !== "PAYMENT" || operation.confirmedMinor <= 0) {
       throw new DomainError("MONEY_NOT_CONFIRMED", "La operación no tiene dinero confirmado para asignar", 409, { status: operation.status });
@@ -345,7 +345,9 @@ export async function refundMoney(actor: Actor, moneyOperationId: string, body: 
   requireCapability(actor, "money.refund");
   const input = moneyRefundInputSchema.parse(body);
 
-  return executeOperation({ actor, operationId, command: "money.refund", payload: { moneyOperationId, ...input } }, async (tx) =>
+  return executeOperation({ actor, operationId, command: "money.refund", payload: { moneyOperationId, ...input },
+    authorizeReplay: (tx) => assertActorStillAuthorized(tx, actor, "money.refund"),
+  }, async (tx) =>
     performRefund(tx, actor, moneyOperationId, input, operationId)
   );
 }
@@ -513,8 +515,7 @@ export async function resolveMoneyOperation(actor: Actor, moneyOperationId: stri
   requireCapability(actor, "operations.resolve");
   const input = moneyResolutionInputSchema.parse(body);
 
-  return executeOperation({ actor, operationId, command: "money.resolve", payload: { moneyOperationId, ...input } }, async (tx) => {
-    await lockBusiness(tx, actor.businessId);
+  return executeFinancialCommand({ actor, operationId, command: "money.resolve", payload: { moneyOperationId, ...input } }, ["operations.resolve"], async (tx) => {
     const operation = await loadMoneyOperation(tx, actor.businessId, moneyOperationId, true);
     if (operation.status === "SUCCEEDED") throw conflict("La operación ya está confirmada");
     if (operation.status === "PROVEN_FAILED") throw conflict("La operación ya tiene un fallo probado");
@@ -609,8 +610,7 @@ export async function reconcileMoney(actor: Actor, body: unknown, operationId: s
   requireCapability(actor, "money.reconcile");
   const input = moneyReconciliationInputSchema.parse(body);
 
-  return executeOperation({ actor, operationId, command: "money.reconcile", payload: input }, async (tx) => {
-    await lockBusiness(tx, actor.businessId);
+  return executeFinancialCommand({ actor, operationId, command: "money.reconcile", payload: input }, ["money.reconcile"], async (tx) => {
     const [session] = await tx`
       select id, opening_amount_minor::int "openingAmountMinor", status::text status
         from cash.cash_sessions where business_id = ${actor.businessId} and id = ${input.cashSessionId}`;

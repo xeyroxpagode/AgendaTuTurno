@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { DomainError, createCheckoutSchema, resumeCheckoutSchema, sumConfirmedAmounts, type MoneyComponent } from "@youngkingz/contracts";
 import type { Actor } from "../iam/authorization.js";
-import { audit, executeOperation, prepareDurableOperation, settleDurableOperation } from "../system/operations.js";
+import { audit, prepareDurableOperation, settleDurableOperation, type Tx } from "../system/operations.js";
 import { database } from "../../lib/runtime.js";
-import { assertActorStillAuthorized, checkRevision, conflict, lockBusiness, missing, requireCapability } from "../h05/domain.js";
+import { assertActorStillAuthorized, checkRevision, conflict, executeFinancialCommand, lockBusiness, missing, requireCapability } from "../h05/domain.js";
 import { checkoutSnapshot, issueCheckoutAuthority, loadCheckout, productLinesOf } from "./domain.js";
 import { applyConfirmedPortion, assertExternalEvidence, insertMoneyOperation, performRefund } from "../money/commands.js";
 import { deriveOperationStatus } from "../money/domain.js";
@@ -87,12 +87,10 @@ export async function createCheckout(actor: Actor, body: unknown, operationId: s
     throw new DomainError("VALIDATION_ERROR", "sourceReference interno inválido", 400);
   }
 
-  const prepared = await executeOperation({
+  const prepared = await executeFinancialCommand({
     actor, operationId, command: "checkout.create",
     payload: { ...input, checkoutId, internal: internal ?? null }
-  }, async (tx) => {
-    await lockBusiness(tx, actor.businessId);
-    await assertActorStillAuthorized(tx, actor, "checkout.create");
+  }, ["checkout.create"], async (tx) => {
 
     // 1 · Venta: debe existir, ser del mismo Business y estar CONFIRMABLE.
     const [sale] = await tx`
@@ -208,20 +206,26 @@ export async function createCheckout(actor: Actor, body: unknown, operationId: s
  * dinero confirmado y la venta permanecen, y el checkout queda en
  * DELIVERY_PENDING con el motivo de la incidencia.
  */
-async function attemptDelivery(actor: Actor, checkoutId: string, commitmentIds: string[]): Promise<{ delivered: boolean; reason?: string }> {
+async function attemptDelivery(actor: Actor, checkoutId: string, commitmentIds: string[], resume = false): Promise<{ delivered: boolean; reason?: string }> {
   // La entrega física es un EFECTO POSTERIOR con su propio intento durable.
   // No reutiliza el `operation_id` del cobro: H04 exige que el movimiento
   // físico se appende a un intento que siga STARTED (trigger `project_entry`).
   const deliveryOperationId = randomUUID();
   const command = "checkout.delivery";
   const payload = { checkoutId, commitmentIds };
+  const authorize = async (tx: Tx) => {
+    if (resume) await assertActorStillAuthorized(tx, actor, "checkout.resume");
+    await assertActorStillAuthorized(tx, actor, "checkout.create");
+  };
   try {
-    await prepareDurableOperation({ operationId: deliveryOperationId, command, actor, payload });
+    await prepareDurableOperation({ operationId: deliveryOperationId, command, actor, payload, authorize });
     await settleDurableOperation({
-      operationId: deliveryOperationId, command, actor, payload,
+      operationId: deliveryOperationId, command, actor, payload, authorizeReplay: authorize,
       handler: async (tx) => {
         await lockBusiness(tx, actor.businessId);
+        await authorize(tx);
         const checkout = await loadCheckout(tx, actor.businessId, checkoutId, true);
+        if (checkout.status === "DELIVERED") return { movementId: null };
         const authority = issueCheckoutAuthority({
           id: checkout.id, businessId: actor.businessId, operationId: checkout.operationId, sourceReference: checkout.sourceReference
         }, actor);
@@ -246,6 +250,10 @@ async function attemptDelivery(actor: Actor, checkoutId: string, commitmentIds: 
     }
     const reason = error instanceof DomainError ? error.message : "La entrega física no pudo confirmarse";
     await database.client.begin(async (tx) => {
+      await lockBusiness(tx, actor.businessId);
+      await authorize(tx);
+      const checkout = await loadCheckout(tx, actor.businessId, checkoutId, true);
+      if (checkout.status === "DELIVERED") return;
       await tx`
         update checkout.checkouts set status='DELIVERY_PENDING', incident_reason=${reason}, revision=revision+1, updated_at=now()
          where business_id = ${actor.businessId} and id = ${checkoutId}`;
@@ -268,17 +276,13 @@ async function attemptDelivery(actor: Actor, checkoutId: string, commitmentIds: 
  */
 export async function resumeCheckout(actor: Actor, checkoutId: string, body: unknown, operationId: string) {
   const input = resumeCheckoutSchema.parse(body);
-  requireCapability(actor, input.resolution === "REFUND" ? "money.refund" : "checkout.resume");
+  const capability = input.resolution === "REFUND" ? "money.refund" : "checkout.resume";
+  requireCapability(actor, capability);
 
-  const result = await executeOperation({
+  const result = await executeFinancialCommand({
     actor, operationId, command: "checkout.resume",
     payload: { checkoutId, ...input }
-  }, async (tx) => {
-    await lockBusiness(tx, actor.businessId);
-    // F34/F37: la autoridad se revalida DENTRO de la transacción. Una sesión
-    // revocada o una capability retirada no debe escribir auditoría ni
-    // modificar el checkout, aunque el Actor en memoria conserve la capability.
-    await assertActorStillAuthorized(tx, actor, input.resolution === "REFUND" ? "money.refund" : "checkout.resume");
+  }, [capability], async (tx) => {
     const checkout = await loadCheckout(tx, actor.businessId, checkoutId, true);
     checkRevision(checkout.revision, input.expectedRevision);
     if (checkout.status === "DELIVERED") throw new DomainError("CHECKOUT_ALREADY_DELIVERED", "El checkout ya fue entregado", 409);
@@ -334,8 +338,12 @@ export async function resumeCheckout(actor: Actor, checkoutId: string, body: unk
        where business_id = ${actor.businessId} and source_reference = ${result.data.sourceReference}
          and state = 'ACTIVE' order by id`;
     const ids = (rows as unknown as Array<{ id: string }>).map((row) => String(row.id));
-    if (!ids.length) throw conflict("No hay compromisos activos para entregar");
-    await attemptDelivery(actor, checkoutId, ids);
+    if (!ids.length) {
+      const snapshot = await database.client.begin(async (tx) => checkoutSnapshot(tx, actor.businessId, checkoutId));
+      if (snapshot.status === "DELIVERED") return { data: snapshot, replayed: result.replayed };
+      throw conflict("No hay compromisos activos para entregar");
+    }
+    await attemptDelivery(actor, checkoutId, ids, true);
   }
 
   const snapshot = await database.client.begin(async (tx) => checkoutSnapshot(tx, actor.businessId, checkoutId));

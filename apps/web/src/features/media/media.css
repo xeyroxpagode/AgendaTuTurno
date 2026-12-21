@@ -1,0 +1,14 @@
+/* TP25 · Presentación y portfolio: secciones claras, sin saturación. */
+.media-workspace { display: grid; gap: var(--space-5); }
+.media-section { display: grid; gap: var(--space-3); border: 1px solid var(--line-subtle); border-radius: var(--radius-md); padding: var(--space-4); background: var(--panel); }
+.media-section h2 { margin: 0; font-size: 1.15rem; }
+.media-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.media-card { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-2); border: 1px solid var(--line-subtle); border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3); }
+.media-card-main { display: grid; min-width: 0; }
+.media-card-main strong, .media-card-main small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.media-card-main small { color: var(--muted); }
+.media-card-actions { display: flex; gap: 4px; }
+.media-card-actions .button { min-height: 36px; padding: 6px 10px; }
+.media-cover-preview { width: min(100%, 420px); border-radius: var(--radius-sm); }
+@media (max-width: 480px) { .media-card { grid-template-columns: minmax(0, 1fr) auto; } .media-card-actions { grid-column: 1 / -1; justify-content: flex-end; } }
+.media-preview{display:grid;gap:8px;max-width:320px}.media-preview img{width:100%;border-radius:var(--radius-sm);border:1px solid var(--line-subtle)}

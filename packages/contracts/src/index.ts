@@ -20,6 +20,8 @@ export * from "@youngkingz/contracts/orders";
 export * from "@youngkingz/contracts/courses";
 export * from "@youngkingz/contracts/economy";
 export * from "@youngkingz/contracts/reporting";
+export * from "@youngkingz/contracts/media";
+export * from "@youngkingz/contracts/presentation";
 
 export const roles = ["OWNER", "RECEPTIONIST", "BARBER"] as const;
 export const roleSchema = z.enum(roles);
@@ -109,7 +111,13 @@ export const capabilities = [
   // `economy.self.read` es el único acceso económico del BARBER (CL-13) y
   // SIEMPRE se resuelve con scope staffMemberId == actor.staffMemberId.
   "economy.agreements.manage", "economy.estimate.read", "economy.settlement.read",
-  "economy.settlement.close", "economy.payment.manage", "economy.self.read"
+  "economy.settlement.close", "economy.payment.manage", "economy.self.read",
+  // ─────────────────────────────────────────────────────────────────────────
+  // H10 · Media del negocio y del profesional (TP22).
+  // `media.manage` es del negocio (Owner); `media.self.manage` es del propio
+  // profesional (Barber, siempre con scope staffMemberId == actor).
+  // Reception y Client NO reciben ninguna: Client sólo lee lo publicado.
+  "media.manage", "media.self.manage"
 ] as const;
 export const capabilitySchema = z.enum(capabilities);
 export type Capability = z.infer<typeof capabilitySchema>;
@@ -252,7 +260,10 @@ export type DomainErrorCode = "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "V
   | "AGREEMENT_NOT_FOUND" | "NOT_CONFIGURED" | "AGREEMENT_OVERLAP" | "ESTIMATE_CHANGED"
   | "ECONOMY_FORBIDDEN" | "SETTLEMENT_CONFLICT" | "SOURCE_ALREADY_SETTLED"
   | "PERIOD_INVALID" | "AMOUNT_OUT_OF_RANGE" | "SNAPSHOT_IMMUTABLE"
-  | "ADJUSTMENT_INVALID" | "OBLIGATION_KIND_INVALID";
+  | "ADJUSTMENT_INVALID" | "OBLIGATION_KIND_INVALID"
+  // ─────────────────────────────────────────────────────────────────────────
+  // H10 · Media (TP22). Cuota agotada y tope de trabajos publicados.
+  | "MEDIA_QUOTA_EXCEEDED" | "MEDIA_WORK_LIMIT" | "MEDIA_ASSET_INVALID";
 export class DomainError extends Error { constructor(public readonly code: DomainErrorCode, message: string, public readonly statusCode = 400, public readonly details?: unknown) { super(message); } }
 
 export const roleCapabilities: Readonly<Record<RoleCode, readonly Capability[]>> = {
@@ -305,5 +316,23 @@ export const roleCapabilities: Readonly<Record<RoleCode, readonly Capability[]>>
     // CL-13 · lectura propia de economía. NO otorga acceso a otros
     // profesionales ni a la economía global: el alcance se restringe en
     // servidor a actor.staffMemberId y se revalida antes del commit.
-    "economy.self.read"]
+    "economy.self.read",
+    // H10 · media propia (retrato y trabajos), limitada a sí mismo en servidor.
+    "media.self.manage"]
 };
+
+/** null = invalid host, empty string = platform landing. */
+export function commercialSlug(host: string, local: boolean): string | null {
+  const match = /^([a-z0-9.-]+)(?::([0-9]{1,5}))?$/.exec(host.toLowerCase());
+  if (!match || Number(match[2]) > 65535) return null;
+  const name = match[1]!;
+  if (local && name === "127.0.0.1") return "";
+  for (const root of local ? ["agendatuturno.qd.je", "localhost"] : ["agendatuturno.qd.je"]) {
+    if (name === root) return "";
+    if (name.endsWith("." + root)) {
+      const label = name.slice(0, -root.length - 1);
+      return label.length >= 3 && label.length <= 60 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(label) ? label : null;
+    }
+  }
+  return null;
+}

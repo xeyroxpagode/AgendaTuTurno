@@ -1,2 +1,8 @@
 import { LoginForm } from "@/features/auth/LoginForm";
-export default async function LoginPage({searchParams}:{searchParams:Promise<{reason?:string}>}){const {reason}=await searchParams;return <main className="auth-shell"><section className="auth-brand"><div className="auth-mark">AgendaTuTurno</div><div><span className="eyebrow">Dark operational premium</span><h1>Tu oficio. Tu autoridad.</h1><p>Identidades independientes, responsabilidades claras y una operación que no depende de supuestos.</p></div><small className="muted">AgendaTuTurno · Gestión para barberías</small></section><section className="auth-panel"><LoginForm reason={reason}/></section></main>}
+
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ reason?: string }> }) {
+  const { reason } = await searchParams;
+  return <main className="auth-panel" style={{ minHeight: "100dvh" }}>
+    <LoginForm reason={reason} />
+  </main>;
+}

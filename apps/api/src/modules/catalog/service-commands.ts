@@ -4,6 +4,7 @@ import {
 } from "@youngkingz/contracts";
 import type { Actor } from "../iam/authorization.js";
 import { audit, executeOperation, type Tx } from "../system/operations.js";
+import { assertActorStillAuthorized } from "../iam/staff-authority.js";
 import { commercialTermsEqual, deriveServiceCompleteness } from "./domain.js";
 
 type ServiceRow = {
@@ -54,9 +55,11 @@ async function currentTerms(tx: Tx, actor: Actor, service: ServiceRow): Promise<
 
 export async function createService(actor: Actor, raw: unknown, operationId: string) {
   const input = createServiceSchema.parse(raw);
-  return executeOperation({ operationId, command: "catalog.service.create", actor, payload: input }, async (tx) => {
+  const authorize = (tx: Tx) => assertActorStillAuthorized(tx, actor, "catalog.services.create");
+  return executeOperation({ operationId, command: "catalog.service.create", actor, payload: input, authorizeReplay: authorize }, async (tx) => {
     if (input.initialCommercialTerms && !actor.capabilities.has("catalog.services.update_terms")) throw new DomainError("FORBIDDEN", "Missing capability: catalog.services.update_terms", 403);
     if (input.categoryId) await lockActiveCategory(tx, actor, input.categoryId);
+    await authorize(tx);
     const [service] = await tx`insert into catalog.services(business_id,name,description,category_id) values (${actor.businessId},${input.name},${input.description ?? null},${input.categoryId ?? null}) returning id,name,description,category_id "categoryId",current_terms_version_id "currentTermsVersionId",lifecycle::text lifecycle,publication::text publication,revision` as unknown as ServiceRow[];
     let termsVersion: { id: string; versionNumber: number | string } | undefined;
     if (input.initialCommercialTerms) {
@@ -71,11 +74,13 @@ export async function createService(actor: Actor, raw: unknown, operationId: str
 
 export async function updateServiceProfile(actor: Actor, serviceId: string, raw: unknown, operationId: string) {
   const input = updateServiceProfileSchema.parse(raw);
-  return executeOperation({ operationId, command: "catalog.service.update_profile", actor, payload: { serviceId, ...input } }, async (tx) => {
+  const authorize = (tx: Tx) => assertActorStillAuthorized(tx, actor, "catalog.services.update_profile");
+  return executeOperation({ operationId, command: "catalog.service.update_profile", actor, payload: { serviceId, ...input }, authorizeReplay: authorize }, async (tx) => {
     let category: CategoryRow | null | undefined;
     if (input.categoryId) category = await lockActiveCategory(tx, actor, input.categoryId);
     else if (input.categoryId === null) category = null;
     const service = await lockService(tx, actor, serviceId);
+    await authorize(tx);
     stale(service, input.expectedRevision);
     activeService(service);
     const next = {
@@ -100,8 +105,10 @@ export async function updateServiceProfile(actor: Actor, serviceId: string, raw:
 
 export async function replaceCommercialTerms(actor: Actor, serviceId: string, raw: unknown, operationId: string) {
   const input = replaceCommercialTermsSchema.parse(raw);
-  return executeOperation({ operationId, command: "catalog.service.replace_terms", actor, payload: { serviceId, ...input } }, async (tx) => {
+  const authorize = (tx: Tx) => assertActorStillAuthorized(tx, actor, "catalog.services.update_terms");
+  return executeOperation({ operationId, command: "catalog.service.replace_terms", actor, payload: { serviceId, ...input }, authorizeReplay: authorize }, async (tx) => {
     const service = await lockService(tx, actor, serviceId);
+    await authorize(tx);
     stale(service, input.expectedRevision);
     activeService(service);
     const previous = await currentTerms(tx, actor, service);
@@ -117,12 +124,14 @@ export async function replaceCommercialTerms(actor: Actor, serviceId: string, ra
 
 export async function publishService(actor: Actor, serviceId: string, raw: unknown, operationId: string) {
   const input = catalogLifecycleSchema.parse(raw);
-  return executeOperation({ operationId, command: "catalog.service.publish", actor, payload: { serviceId, ...input } }, async (tx) => {
+  const authorize = (tx: Tx) => assertActorStillAuthorized(tx, actor, "catalog.services.publish");
+  return executeOperation({ operationId, command: "catalog.service.publish", actor, payload: { serviceId, ...input }, authorizeReplay: authorize }, async (tx) => {
     const pre = await tx`select category_id "categoryId" from catalog.services where business_id=${actor.businessId} and id=${serviceId}` as unknown as { categoryId: string | null }[];
     if (!pre[0]) throw new DomainError("NOT_FOUND", "Service not found", 404);
     if (!pre[0].categoryId) throw new DomainError("SERVICE_NOT_PUBLISHABLE", "Service is missing publish requirements", 409, { missingRequirements: ["CATEGORY_REQUIRED"] });
     const category = await lockActiveCategory(tx, actor, pre[0].categoryId);
     const service = await lockService(tx, actor, serviceId);
+    await authorize(tx);
     stale(service, input.expectedRevision);
     activeService(service);
     if (service.categoryId !== category.id) throw new DomainError("STALE_REVISION", "Service Category changed while publishing", 409);
@@ -137,8 +146,10 @@ export async function publishService(actor: Actor, serviceId: string, raw: unkno
 
 export async function unpublishService(actor: Actor, serviceId: string, raw: unknown, operationId: string) {
   const input = catalogLifecycleSchema.parse(raw);
-  return executeOperation({ operationId, command: "catalog.service.unpublish", actor, payload: { serviceId, ...input } }, async (tx) => {
+  const authorize = (tx: Tx) => assertActorStillAuthorized(tx, actor, "catalog.services.publish");
+  return executeOperation({ operationId, command: "catalog.service.unpublish", actor, payload: { serviceId, ...input }, authorizeReplay: authorize }, async (tx) => {
     const service = await lockService(tx, actor, serviceId);
+    await authorize(tx);
     stale(service, input.expectedRevision);
     activeService(service);
     if (service.publication === "UNPUBLISHED") return { id: service.id, revision: Number(service.revision), publication: service.publication, changed: false };
@@ -150,8 +161,10 @@ export async function unpublishService(actor: Actor, serviceId: string, raw: unk
 
 export async function archiveService(actor: Actor, serviceId: string, raw: unknown, operationId: string) {
   const input = catalogLifecycleSchema.parse(raw);
-  return executeOperation({ operationId, command: "catalog.service.archive", actor, payload: { serviceId, ...input } }, async (tx) => {
+  const authorize = (tx: Tx) => assertActorStillAuthorized(tx, actor, "catalog.services.lifecycle");
+  return executeOperation({ operationId, command: "catalog.service.archive", actor, payload: { serviceId, ...input }, authorizeReplay: authorize }, async (tx) => {
     const service = await lockService(tx, actor, serviceId);
+    await authorize(tx);
     stale(service, input.expectedRevision);
     if (service.lifecycle === "ARCHIVED") return { id: service.id, revision: Number(service.revision), lifecycle: service.lifecycle, publication: service.publication, changed: false };
     const [updated] = await tx`update catalog.services set lifecycle='ARCHIVED',publication='UNPUBLISHED',archived_at=now(),revision=revision+1,updated_at=now() where id=${service.id} returning revision,lifecycle::text lifecycle,publication::text publication` as unknown as { revision: number | string; lifecycle: string; publication: string }[];
@@ -162,8 +175,10 @@ export async function archiveService(actor: Actor, serviceId: string, raw: unkno
 
 export async function reactivateService(actor: Actor, serviceId: string, raw: unknown, operationId: string) {
   const input = catalogLifecycleSchema.parse(raw);
-  return executeOperation({ operationId, command: "catalog.service.reactivate", actor, payload: { serviceId, ...input } }, async (tx) => {
+  const authorize = (tx: Tx) => assertActorStillAuthorized(tx, actor, "catalog.services.lifecycle");
+  return executeOperation({ operationId, command: "catalog.service.reactivate", actor, payload: { serviceId, ...input }, authorizeReplay: authorize }, async (tx) => {
     const service = await lockService(tx, actor, serviceId);
+    await authorize(tx);
     stale(service, input.expectedRevision);
     if (service.lifecycle === "ACTIVE") return { id: service.id, revision: Number(service.revision), lifecycle: service.lifecycle, publication: service.publication, changed: false };
     const [updated] = await tx`update catalog.services set lifecycle='ACTIVE',publication='UNPUBLISHED',archived_at=null,revision=revision+1,updated_at=now() where id=${service.id} returning revision,lifecycle::text lifecycle,publication::text publication` as unknown as { revision: number | string; lifecycle: string; publication: string }[];

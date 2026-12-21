@@ -13,9 +13,11 @@ import {
   authenticateQaActor, qaSql, seedAttempt
 } from "../support/f2.js";
 
-const FROM = "2026-11-25";
-const TO = "2026-11-26";
-const AT = "2026-11-25T12:00:00.000Z";
+const FROM = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Argentina/Buenos_Aires", year: "numeric", month: "2-digit", day: "2-digit"
+}).format(new Date());
+const TO = new Date(Date.parse(`${FROM}T00:00:00.000Z`) + 86_400_000).toISOString().slice(0, 10);
+const AT = `${FROM}T12:00:00.000Z`;
 const OWNER_B2 = "66666666-6666-4666-8666-666666666666";
 
 const CB_NONE = "f2000000-0000-4000-8000-000000000001";
@@ -82,7 +84,7 @@ describe("F2/T1 · M05/M06 con reconciliación vigente, ambigua y cerrada", () =
       await seedAttempt(sql, op, business, business === B1 ? ACCOUNT_OWNER : OWNER_B2, "cash.session.open", AT);
     }
 
-    const closeAt = "2026-11-25T13:00:00.000Z";
+    const closeAt = `${FROM}T13:00:00.000Z`;
     await sql`insert into cash.cash_sessions
       (id,business_id,cashbox_id,status,opened_by_account_id,opening_amount_minor,operation_id,created_at,opened_at,
        closed_at,closed_by_account_id,counted_amount_minor,expected_amount_minor,difference_minor,closure_reason,snapshot,revision)

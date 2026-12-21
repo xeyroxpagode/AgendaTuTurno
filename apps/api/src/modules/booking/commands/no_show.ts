@@ -27,6 +27,7 @@ export type StaffNoShowInput = {
   /** Ámbito propio: sólo reservas asignadas al profesional actor. */
   selfScopeOnly: boolean;
   operationId: string;
+  authorize?: (tx: Tx) => Promise<void>;
   now?: Date;
 };
 
@@ -47,8 +48,10 @@ export async function confirmStaffNoShow(input: StaffNoShowInput): Promise<Staff
     command: NO_SHOW_COMMAND,
     principal: { kind: "STAFF", businessId: input.businessId, accountId: input.actorAccountId },
     payload: { reservationId: input.reservationId, expectedRevision: input.expectedRevision, reason: input.reason ?? null },
+    authorizeReplay: input.authorize,
   }, async (tx) => {
     await lockAvailabilityGuard(tx, input.businessId);
+    await input.authorize?.(tx);
 
     const [reservation] = await tx`select id,status,revision,staff_member_id "staffMemberId",starts_at "startsAt" from booking.reservations where business_id=${input.businessId} and id=${input.reservationId} for update`;
     if (!reservation) throw new DomainError("BOOKING_NOT_FOUND", "Reservation not found", 404);

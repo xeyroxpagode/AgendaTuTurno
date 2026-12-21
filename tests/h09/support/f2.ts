@@ -5,6 +5,7 @@
  * identidades se obtienen de GoTrue real; nunca se fabrican tokens ni Actors.
  */
 import postgres from "postgres";
+import { mirrorProviderSession } from "./provider-session";
 import { createClient } from "@supabase/supabase-js";
 import type { FastifyRequest } from "fastify";
 import { authorizationService, type Actor } from "../../../apps/api/src/modules/iam/authorization.js";
@@ -24,6 +25,8 @@ export const ACCOUNT_RECEPTION = "44444444-4444-4444-8444-444444444444";
 export const ACCOUNT_BARBER = "55555555-5555-4555-8555-555555555555";
 export const STAFF_BARBER = "bbbbbbb3-3333-4333-8333-333333333333";
 export const STAFF_OWNER = "bbbbbbb1-1111-4111-8111-111111111111";
+export const STAFF_D01 = "dddddd01-0000-4000-8000-000000000001";
+export const STAFF_D02 = "dddddd02-0000-4000-8000-000000000002";
 
 export async function qaSql(): Promise<postgres.Sql> {
   const sql = postgres(process.env.DATABASE_URL!);
@@ -38,9 +41,22 @@ export async function qaSql(): Promise<postgres.Sql> {
 export async function authenticateQaActor(email: string): Promise<Actor> {
   const supabase = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_ANON_KEY!);
   const { data, error } = await supabase.auth.signInWithPassword({ email, password: QA_PASSWORD });
+  if (data.session?.access_token) await mirrorProviderSession(data.session.access_token);
   if (error || !data.session?.access_token) throw new Error(`GoTrue real falló para ${email}: ${error?.message ?? "sin token"}`);
   const request = { headers: { authorization: `Bearer ${data.session.access_token}` } } as unknown as FastifyRequest;
   return authorizationService.authenticate(request);
+}
+
+/** Personal de referencia sin cuenta, para que F2 no dependa de pruebas anteriores. */
+export async function seedScopeStaff(sql: postgres.Sql): Promise<void> {
+  await sql.begin(async (tx) => {
+    for (const [id, label] of [[STAFF_D01, "F2 D01"], [STAFF_D02, "F2 D02"]] as const) {
+      await tx`insert into iam.persons (id, first_name) values (${id}, ${label}) on conflict (id) do nothing`;
+      await tx`insert into team.staff_members (id, business_id, person_id) values (${id}, ${B1}, ${id}) on conflict (id) do nothing`;
+      const [expected] = await tx`select id from team.staff_members where id=${id} and business_id=${B1} and person_id=${id}`;
+      if (!expected) throw new Error(`F2: referencia de personal incompatible ${id}`);
+    }
+  });
 }
 
 /** Semilla de attempt canónico: todas las FKs reales, sin actores inventados. */

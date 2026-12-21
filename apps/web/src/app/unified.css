@@ -424,7 +424,6 @@ body:has(> .bottom-navigation) { padding-bottom: var(--navigation-space); }
   align-items: center;
   justify-content: space-between;
   padding-inline: 6px;
-  text-transform: capitalize;
 }
 .booking-calendar-days {
   display: grid;
@@ -488,7 +487,7 @@ body:has(> .bottom-navigation) { padding-bottom: var(--navigation-space); }
   padding-block: 3px;
   scrollbar-width: thin;
 }
-.agenda-day-rail > * { flex: 0 0 auto; }
+.agenda-day-rail > :not(.agenda-day-rail-window) { flex: 0 0 auto; }
 .agenda-day {
   display: grid;
   align-content: center;

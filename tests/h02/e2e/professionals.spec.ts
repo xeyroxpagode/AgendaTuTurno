@@ -17,7 +17,7 @@ test.afterAll(async () => {
 async function login(page: import("@playwright/test").Page, email: string, expected: RegExp) {
   await page.goto("/login");
   await page.getByLabel("Correo").fill(email);
-  await page.getByLabel("Contraseña").fill(ctx.password);
+  await page.getByLabel("Contraseña", { exact: true }).fill(ctx.password);
   await page.getByRole("button", { name: "Ingresar" }).click();
   await page.waitForURL(expected);
 }
@@ -41,8 +41,8 @@ async function createStaff(role: "RECEPTIONIST" | "BARBER", label: string) {
 }
 
 test("H02.U03 corrective: /team/professionals and /account/professional leave the Product surface", async ({ page }) => {
-  await login(page, ctx.email, /\/team/);
-  await expect(page.getByRole("heading", { name: "Equipo", level: 1 })).toBeVisible();
+  await login(page, ctx.email, /\/resumen/);
+  await expect(page.getByRole("heading", { name: "Resumen", level: 1 })).toBeVisible();
   await page.goto("/team/professionals");
   await page.waitForURL(/\/team$/);
   await expect(page.getByRole("heading", { name: "Perfiles profesionales" })).toHaveCount(0);
@@ -50,35 +50,41 @@ test("H02.U03 corrective: /team/professionals and /account/professional leave th
   await page.waitForURL(/\/account$/);
   await expect(page.getByRole("heading", { name: "Mi perfil profesional" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Mi perfil profesional" })).toHaveCount(0);
+  await page.goto("/mas");
   await expect(page.getByRole("link", { name: "Mi horario" })).toHaveCount(1);
 });
 
 test("H02.U03 corrective: buffer fields are removed from Service creation/edition", async ({ page }) => {
-  await login(page, ctx.email, /\/team/);
+  await login(page, ctx.email, /\/resumen/);
   await page.goto("/services/new");
-  await page.getByLabel("Definir términos comerciales iniciales").check();
+  const termsSwitch = page.getByRole("switch", { name: "Definir términos comerciales iniciales" });
+  await termsSwitch.click();
+  await expect(termsSwitch).toHaveAttribute("aria-checked", "true");
   await expect(page.getByLabel("Buffer previo (min)")).toHaveCount(0);
   await expect(page.getByLabel("Buffer posterior (min)")).toHaveCount(0);
 });
 
 test("H02.U03 corrective: member permissions use a human Administrar horarios toggle, not a raw capability selector", async ({ page }) => {
   await createStaff("RECEPTIONIST", "reception");
-  await login(page, ctx.email, /\/team/);
+  await login(page, ctx.email, /\/resumen/);
+  await page.goto("/team");
   // Select the reception member to open its detail, then land on its schedule permissions.
   // The existing mobile workspace opens the first member automatically.
-  await expect(page.locator(".staff-row",{hasText:"reception U03"})).toBeAttached();
+  await expect(page.locator(".staff-row",{hasText:/reception U03/i})).toBeAttached();
   const backToTeam=page.getByRole("button",{name:"Volver al equipo",exact:true});
   if(await backToTeam.isVisible())await backToTeam.click();
-  await page.locator(".staff-row", { hasText: "reception U03" }).click();
-  await expect(page.getByLabel("Administrar horarios")).toHaveCount(1);
-  await expect(page.getByLabel("Administrar horarios")).not.toBeChecked();
+  await page.locator(".staff-row", { hasText: /reception U03/i }).click();
+  const scheduleGrant = page.getByRole("checkbox", { name: "Administrar horarios" });
+  await expect(scheduleGrant).toHaveCount(1);
+  await expect(scheduleGrant).not.toBeChecked();
   const rawSelect = page.locator("select").filter({ has: page.locator("option", { hasText: "schedules.manage" }) });
   await expect(rawSelect).toHaveCount(0);
 });
 
 test("H02.U03 Receptionist sees the operational team by default with no private data and no edit action", async ({ page }) => {
   const reception = await createStaff("RECEPTIONIST", "desk");
-  await login(page, reception.email, /\/team/);
+  await login(page, reception.email, /\/agenda/);
+  await page.goto("/team");
   await expect(page.getByRole("heading", { name: "Equipo", level: 1 })).toBeVisible();
   // Operational view must not surface private H01 fields.
   const body = (await page.locator("body").innerText()).toLowerCase();
@@ -92,11 +98,17 @@ test("H02.U03 Receptionist sees the operational team by default with no private 
 
 test("H02.U03 Barber reads Mi horario (self, no ProfessionalProfile required) with no edit action", async ({ page }) => {
   const barber = await createStaff("BARBER", "barber");
-  await login(page, barber.email, /\/account/);
+  await login(page, barber.email, /\/agenda/);
+  await page.getByRole("link", { name: "Más" }).first().click();
   await page.getByRole("link", { name: "Mi horario" }).click();
   await page.waitForURL(/\/account\/schedule/);
   await expect(page.getByRole("heading", { name: "Mi horario" })).toBeVisible();
-  await expect(page.getByText("Todavía no configuraste un horario.")).toBeVisible();
+  // Sin horario: estado vacío real. Con horario: se lista la semana, sin edición.
+  await expect(page.getByText("Sin horario configurado")).toBeVisible();
+  const [weekly] = await ctx.db`insert into team.staff_weekly_schedules(business_id,staff_member_id) values (${ctx.businessId},${barber.staffId}) returning id`;
+  await ctx.db`insert into team.staff_schedule_intervals(business_id,weekly_schedule_id,weekday,start_minute,end_minute) values (${ctx.businessId},${weekly!.id},1,540,720)`;
+  await page.reload();
+  await expect(page.locator(".my-schedule-days")).toBeVisible();
   await expect(page.getByRole("button", { name: "Guardar horarios" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Agregar bloque" })).toHaveCount(0);
 });

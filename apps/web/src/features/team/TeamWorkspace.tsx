@@ -67,7 +67,9 @@ export function TeamWorkspace({ embedded = false }: { embedded?: boolean }) {
       const items = await api<Staff[]>(`/v1/staff?${params}`, { signal });
       if (!live()) return;
       setStaff(items);
-      setSelected((member) => items.find((item) => item.id === member?.id) ?? member);
+      // Deep link ?integrante= recupera la ficha exacta al volver de agenda.
+      const requested = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("integrante");
+      setSelected((member) => items.find((item) => item.id === (member?.id ?? requested)) ?? member);
     } catch (cause) {
       if (live()) setError(cause instanceof ApiError ? cause.message : "No pudimos cargar el equipo.");
     } finally {
@@ -102,6 +104,11 @@ export function TeamWorkspace({ embedded = false }: { embedded?: boolean }) {
     if (trigger) selectedRow.current = trigger;
     setDetailDirty(false);
     setSelected(member);
+    // Ficha direccionable (contexto compartible y retorno exacto desde agenda).
+    const url = new URL(window.location.href);
+    if (member) url.searchParams.set("integrante", member.id);
+    else url.searchParams.delete("integrante");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}`);
   }
   async function refreshMember() {
     const member = selected;
@@ -297,7 +304,8 @@ function MemberDetail({member,schedule,capabilities,onDirtyChange,onChanged,head
         <StatusPill tone={member.employmentStatus === "ACTIVE" ? "positive" : "neutral"}>{employmentName(member.employmentStatus)}</StatusPill></div>
     </header>
     <div className="team-profile-actions">
-      {can("bookings.read") && <Link className="button secondary" href={`/agenda?professional=${encodeURIComponent(member.id)}`}>Ver agenda</Link>}
+      {can("bookings.read") && <Link className="button secondary"
+        href={`/agenda?professional=${encodeURIComponent(member.id)}&returnTo=${encodeURIComponent(`/team?vista=personal&integrante=${member.id}`)}`}>Ver agenda</Link>}
       {can("iam.staff.update") && <Button type="button" variant="secondary" aria-haspopup="dialog" onClick={() => setEditingIdentity(true)}>Editar</Button>}
     </div>
     {profileTabs.length > 1 && <SegmentedControl mode="tabs" label="Perfil del integrante" value={profileView} onValueChange={setProfileView}

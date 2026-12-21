@@ -5,9 +5,11 @@
  */
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { DomainError, bookingQuoteRequestSchema, bookingConfirmGuestSchema, bookingConfirmClientSchema, cancelReservationSchema, rescheduleReservationSchema, assistedRecoverySchema, staffOverrideCancelSchema, staffOverrideRescheduleSchema, staffAgendaQuerySchema, staffCreateReservationSchema, staffArrivalReservationSchema, staffNoShowReservationSchema, staffReassignReservationSchema } from "@youngkingz/contracts";
+import { DomainError, bookingQuoteRequestSchema, bookingConfirmGuestSchema, bookingConfirmClientSchema, cancelReservationSchema, rescheduleReservationSchema, assistedRecoverySchema, staffOverrideCancelSchema, staffOverrideRescheduleSchema, staffAgendaQuerySchema, staffCreateReservationSchema, staffArrivalReservationSchema, staffNoShowReservationSchema, staffReassignReservationSchema, type Capability } from "@youngkingz/contracts";
 import { authorizationService, type Actor } from "../iam/authorization.js";
-import { operationId as opIdFromHeader } from "../system/operations.js";
+import { operationId as opIdFromHeader, type Tx } from "../system/operations.js";
+import { assertActorStillAuthorized } from "../iam/staff-authority.js";
+import { assertClientStillAuthorized, type AuthenticatedClientSession } from "../client-auth/session-authority.js";
 import { confirmGuestBooking, confirmClientBooking } from "./commands/confirm.js";
 import { cancelBooking } from "./commands/cancel.js";
 import { rescheduleBooking } from "./commands/reschedule.js";
@@ -25,23 +27,12 @@ import { addLocalDays, businessLocalDate } from "../availability/temporal.js";
 import { clientContactSnapshot, resolveClientIdentity } from "./security/client-principal.js";
 import { database } from "../../lib/runtime.js";
 import { rows, sql } from "../../lib/sql.js";
+import { allowRequest as rateLimit } from "../../lib/rate-limit.js";
 
 const uuidParam = z.object({ id: z.string().uuid() });
 const businessParam = z.object({ businessId: z.string().uuid() });
 
-/* ─────────────── rate limit mínimo (in-memory) ─────────────── */
-const buckets = new Map<string, { count: number; reset: number }>();
-function rateLimit(key: string, limit: number, windowMs: number): boolean {
-  const now = Date.now();
-  const bucket = buckets.get(key);
-  if (!bucket || bucket.reset < now) {
-    buckets.set(key, { count: 1, reset: now + windowMs });
-    return true;
-  }
-  if (bucket.count >= limit) return false;
-  bucket.count += 1;
-  return true;
-}
+/* ─────────────── rate limit (TP08 · helper compartido en lib/rate-limit) ─────────────── */
 
 function guestToken(request: FastifyRequest): string {
   const value = request.headers["x-guest-token"];
@@ -63,6 +54,29 @@ function requireAnyCapability(request: FastifyRequest, ...capabilities: Paramete
     throw new DomainError("FORBIDDEN", `Missing capability: ${capabilities.join(" or ")}`, 403);
   }
   return value;
+}
+
+async function authorizeStaffBooking(tx: Tx, staff: Actor, capability: Capability, ownReservationId?: string) {
+  if (ownReservationId) {
+    const [reservation] = await tx`select staff_member_id "staffMemberId" from booking.reservations
+      where business_id=${staff.businessId} and id=${ownReservationId} for share`;
+    if (!reservation) throw new DomainError("BOOKING_NOT_FOUND", "Reservation not found", 404);
+    if (reservation.staffMemberId !== staff.staffMemberId) throw new DomainError("FORBIDDEN", "Reservation is not assigned to this professional", 403);
+  }
+  await assertActorStillAuthorized(tx, staff, capability);
+}
+
+async function authorizeOwnedReservation(tx: Tx, client: AuthenticatedClientSession, reservationId: string) {
+  const [owned] = await tx`select id from booking.reservations where id=${reservationId}
+    and owner_type='CLIENT' and owner_account_id=${client.accountId} for share`;
+  if (!owned) throw new DomainError("BOOKING_NOT_FOUND", "Reservation not found", 404);
+  await assertClientStillAuthorized(tx, client);
+}
+
+async function authorizeGuestReservation(tx: Tx, businessId: string, reservationId: string, credentialId: string) {
+  const [active] = await tx`select id from booking.guest_credentials
+    where id=${credentialId} and business_id=${businessId} and reservation_id=${reservationId} and status='ACTIVE' for share`;
+  if (!active) throw new DomainError("GUEST_ACCESS_INVALID", "Guest credential is invalid", 403);
 }
 
 export async function registerBookingRoutes(app: FastifyInstance) {
@@ -174,25 +188,39 @@ export async function registerBookingRoutes(app: FastifyInstance) {
   });
 
   /* ─── PUBLIC: reconcile lost response ─── */
-  app.get("/v1/public/businesses/:businessId/booking-operations/:operationId", async request => {
+  app.get("/v1/public/businesses/:businessId/booking-operations/:operationId", async (request, reply) => {
     const { businessId, operationId: opId } = z.object({ businessId: z.string().uuid(), operationId: z.string().uuid() }).parse(request.params);
+    reply.header("cache-control", "no-store");
+    if (!rateLimit(`booking-delivery:${request.ip}`, 30, 60_000)) throw new DomainError("RATE_LIMITED", "Too many requests", 429);
     const proof = request.headers["x-intent-proof"];
     if (typeof proof !== "string" || proof.length < 43) throw new DomainError("GUEST_ACCESS_INVALID", "Intent proof is required", 403);
-    const [op] = await rows<any>(sql`select operation_id "operationId", business_id "businessId", command_name "commandName", status::text status, response_body "responseBody", principal_kind "principalKind", principal_ref "principalRef" from system.operation_attempts where operation_id=${opId} and business_id=${businessId}`);
-    if (!op || op.principalKind !== "GUEST_INTENT") throw new DomainError("BOOKING_NOT_FOUND", "Operation not found", 404);
-    const [env] = await rows<any>(sql`select intent_proof_digest "intentProofDigest", encrypted_payload "encryptedPayload", key_version "keyVersion", expires_at "expiresAt", consumed_at "consumedAt" from booking.guest_delivery_envelopes where operation_id=${opId} and business_id=${businessId}`);
-    if (!env) throw new DomainError("BOOKING_OPERATION_NOT_RECOVERABLE", "No delivery envelope for this operation", 410);
     const { intentProofDigest, safeEqualBase64Url, decryptEnvelope } = await import("./security/guest-access.js");
-    if (!safeEqualBase64Url(intentProofDigest(proof), env.intentProofDigest as string)) throw new DomainError("GUEST_ACCESS_INVALID", "Intent proof mismatch", 403);
-    if (new Date(env.expiresAt as string).getTime() < Date.now()) throw new DomainError("BOOKING_OPERATION_NOT_RECOVERABLE", "Recovery window expired; use assisted recovery", 410);
-    let token: string | undefined;
-    try {
-      const plaintext = decryptEnvelope(env.encryptedPayload as Buffer, env.keyVersion as string);
-      token = (JSON.parse(plaintext) as { guestToken?: string }).guestToken;
-    } catch {
-      throw new DomainError("BOOKING_OPERATION_NOT_RECOVERABLE", "Envelope could not be opened", 410);
-    }
-    return { operationId: op.operationId, status: op.status, result: op.responseBody, guestToken: token };
+    return database.client.begin(async (tx) => {
+      const [env] = await tx`select o.command_name "commandName", o.response_body "responseBody", e.reservation_id "reservationId",
+        e.intent_proof_digest "intentProofDigest", e.encrypted_payload "encryptedPayload", e.key_version "keyVersion",
+        e.expires_at "expiresAt", e.consumed_at "consumedAt"
+        from booking.guest_delivery_envelopes e join system.operation_attempts o
+          on o.business_id=e.business_id and o.operation_id=e.operation_id
+        where e.business_id=${businessId} and e.operation_id=${opId} and o.status='SUCCEEDED'
+          and ((o.principal_kind='GUEST_INTENT' and o.command_name='booking.reservation.confirm')
+            or (o.principal_kind='STAFF' and o.command_name='booking.guest_access.recover'))`;
+      if (!env) throw new DomainError("BOOKING_NOT_FOUND", "Operation not found", 404);
+      if (!safeEqualBase64Url(intentProofDigest(proof), String(env.intentProofDigest))) throw new DomainError("GUEST_ACCESS_INVALID", "Intent proof mismatch", 403);
+      if (env.consumedAt || new Date(env.expiresAt as Date).getTime() <= Date.now()) {
+        throw new DomainError("BOOKING_OPERATION_NOT_RECOVERABLE", "The credential delivery is no longer available", 410);
+      }
+      const plaintext = decryptEnvelope(env.encryptedPayload as Buffer, String(env.keyVersion));
+      let payload: unknown;
+      try { payload = JSON.parse(plaintext); }
+      catch { throw new DomainError("BOOKING_OPERATION_NOT_RECOVERABLE", "Envelope could not be opened", 410); }
+      const delivery = z.object({ reservationId: z.string().uuid(), credentialId: z.string().uuid(), guestToken: z.string().min(43) }).safeParse(payload);
+      if (!delivery.success || delivery.data.reservationId !== env.reservationId) {
+        throw new DomainError("BOOKING_OPERATION_NOT_RECOVERABLE", "Envelope could not be opened", 410);
+      }
+      await authorizeGuestReservation(tx, businessId, delivery.data.reservationId, delivery.data.credentialId);
+      const result = env.commandName === "booking.guest_access.recover" ? { reservationId: delivery.data.reservationId } : env.responseBody;
+      return { operationId: opId, status: "SUCCEEDED", result, guestToken: delivery.data.guestToken };
+    });
   });
 
   /* ─── PUBLIC: guest reservation read ─── */
@@ -217,17 +245,18 @@ export async function registerBookingRoutes(app: FastifyInstance) {
     const token = guestToken(request);
     const { guestTokenDigest } = await import("./security/guest-access.js");
     const digest = guestTokenDigest(token);
-    const [cred] = await rows<any>(sql`select id,status,reservation_id "reservationId" from booking.guest_credentials where token_digest=${digest}`);
+    const [cred] = await rows<{ id: string; status: string; businessId: string; reservationId: string }>(sql`select id,status,business_id "businessId",reservation_id "reservationId" from booking.guest_credentials where token_digest=${digest}`);
     if (!cred || cred.status !== "ACTIVE" || cred.reservationId !== reservationId) throw new DomainError("GUEST_ACCESS_INVALID", "Guest credential is invalid", 403);
     const operationId = opIdFromHeader(request.headers as Record<string, unknown>);
     const result = await cancelBooking({
-      businessId: (await reservationBusiness(reservationId))!,
+      businessId: cred.businessId,
       reservationId,
       expectedRevision: body.expectedRevision,
       principal: "GUEST_RESERVATION",
       credentialId: cred.id as string,
       reason: body.reason,
       operationId,
+      authorize: (tx) => authorizeGuestReservation(tx, cred.businessId, reservationId, cred.id),
     });
     return result;
   });
@@ -239,9 +268,9 @@ export async function registerBookingRoutes(app: FastifyInstance) {
     const token = guestToken(request);
     const { guestTokenDigest } = await import("./security/guest-access.js");
     const digest = guestTokenDigest(token);
-    const [cred] = await rows<any>(sql`select id,status,reservation_id "reservationId" from booking.guest_credentials where token_digest=${digest}`);
+    const [cred] = await rows<{ id: string; status: string; businessId: string; reservationId: string }>(sql`select id,status,business_id "businessId",reservation_id "reservationId" from booking.guest_credentials where token_digest=${digest}`);
     if (!cred || cred.status !== "ACTIVE" || cred.reservationId !== reservationId) throw new DomainError("GUEST_ACCESS_INVALID", "Guest credential is invalid", 403);
-    const businessId = (await reservationBusiness(reservationId))!;
+    const businessId = cred.businessId;
     const operationId = opIdFromHeader(request.headers as Record<string, unknown>);
     const result = await rescheduleBooking({
       businessId,
@@ -252,6 +281,7 @@ export async function registerBookingRoutes(app: FastifyInstance) {
       localDate: body.localDate,
       visibleStart: body.visibleStart,
       operationId,
+      authorize: (tx) => authorizeGuestReservation(tx, businessId, reservationId, cred.id),
     });
     return result;
   });
@@ -383,6 +413,10 @@ export async function registerBookingRoutes(app: FastifyInstance) {
       clientProfileId: body.clientProfileId,
       reason: body.reason,
       operationId,
+      authorize: async (tx) => {
+        await authorizeStaffBooking(tx, a, "bookings.create");
+        if (body.clientProfileId) await authorizeStaffBooking(tx, a, "clients.read");
+      },
     });
   });
 
@@ -405,6 +439,7 @@ export async function registerBookingRoutes(app: FastifyInstance) {
       arrivalMethod: body.arrivalMethod,
       selfScopeOnly,
       operationId,
+      authorize: (tx) => authorizeStaffBooking(tx, a, selfScopeOnly ? "bookings.self.arrival" : "bookings.arrival", selfScopeOnly ? id : undefined),
     });
   });
 
@@ -426,6 +461,7 @@ export async function registerBookingRoutes(app: FastifyInstance) {
       reason: body.reason,
       selfScopeOnly,
       operationId,
+      authorize: (tx) => authorizeStaffBooking(tx, a, selfScopeOnly ? "bookings.self.no_show" : "bookings.no_show", selfScopeOnly ? id : undefined),
     });
   });
 
@@ -444,6 +480,7 @@ export async function registerBookingRoutes(app: FastifyInstance) {
       reason: body.reason,
       selfScopeOnly: false,
       operationId,
+      authorize: (tx) => authorizeStaffBooking(tx, a, "bookings.override.reschedule"),
     });
   });
 
@@ -453,7 +490,9 @@ export async function registerBookingRoutes(app: FastifyInstance) {
     const { id } = uuidParam.parse(request.params);
     const body = staffOverrideCancelSchema.parse(request.body);
     const operationId = opIdFromHeader(request.headers as Record<string, unknown>);
-    return staffExceptionCancel({ businessId: a.businessId, reservationId: id, expectedRevision: body.expectedRevision, reason: body.reason, actorAccountId: a.accountId, operationId });
+    return staffExceptionCancel({ businessId: a.businessId, reservationId: id, expectedRevision: body.expectedRevision, reason: body.reason, actorAccountId: a.accountId, operationId,
+      authorize: (tx) => authorizeStaffBooking(tx, a, "bookings.override.cancel"),
+    });
   });
 
   app.post("/v1/staff/bookings/:id/override-reschedule", { preHandler: authenticate }, async request => {
@@ -461,7 +500,9 @@ export async function registerBookingRoutes(app: FastifyInstance) {
     const { id } = uuidParam.parse(request.params);
     const body = staffOverrideRescheduleSchema.parse(request.body);
     const operationId = opIdFromHeader(request.headers as Record<string, unknown>);
-    return staffExceptionReschedule({ businessId: a.businessId, reservationId: id, expectedRevision: body.expectedRevision, localDate: body.localDate, visibleStart: body.visibleStart, professionalPreference: body.professionalPreference, reason: body.reason, actorAccountId: a.accountId, operationId });
+    return staffExceptionReschedule({ businessId: a.businessId, reservationId: id, expectedRevision: body.expectedRevision, localDate: body.localDate, visibleStart: body.visibleStart, professionalPreference: body.professionalPreference, reason: body.reason, actorAccountId: a.accountId, operationId,
+      authorize: (tx) => authorizeStaffBooking(tx, a, "bookings.override.reschedule"),
+    });
   });
 
   /* ─── STAFF: assisted recovery ─── */
@@ -469,16 +510,20 @@ export async function registerBookingRoutes(app: FastifyInstance) {
     const a = requireCapability(request, "bookings.guest_access.recover");
     const { id } = uuidParam.parse(request.params);
     const body = assistedRecoverySchema.parse(request.body);
+    if (body.reservationId !== id) throw new DomainError("VALIDATION_ERROR", "La reserva indicada no corresponde a este caso", 400);
     const operationId = opIdFromHeader(request.headers as Record<string, unknown>);
     return assistedGuestRecovery({
       businessId: a.businessId,
       reservationId: id,
       requestingStaffId: a.staffMemberId,
+      requestingAccountId: a.accountId,
       verificationMethod: body.verificationMethod,
       evidenceReference: body.evidenceReference,
       reason: body.reason,
       outcome: body.outcome,
+      intentProofDigest: body.intentProofDigest,
       operationId,
+      authorize: (tx) => authorizeStaffBooking(tx, a, "bookings.guest_access.recover"),
     });
   });
 
@@ -501,6 +546,7 @@ export async function registerBookingRoutes(app: FastifyInstance) {
       quoteToken: body.quote,
       contact,
       operationId,
+      authorize: (tx) => assertClientStillAuthorized(tx, client),
     });
     return result;
   });
@@ -547,6 +593,7 @@ export async function registerBookingRoutes(app: FastifyInstance) {
       accountId: client.accountId,
       reason: body.reason,
       operationId,
+      authorize: (tx) => authorizeOwnedReservation(tx, client, id),
     });
   });
 
@@ -566,6 +613,7 @@ export async function registerBookingRoutes(app: FastifyInstance) {
       localDate: body.localDate,
       visibleStart: body.visibleStart,
       operationId,
+      authorize: (tx) => authorizeOwnedReservation(tx, client, id),
     });
   });
 
@@ -577,7 +625,7 @@ export async function registerBookingRoutes(app: FastifyInstance) {
     const { guestTokenDigest } = await import("./security/guest-access.js");
     const digest = guestTokenDigest(token);
     const [credential] = await rows<any>(sql`select id,business_id "businessId",reservation_id "reservationId",status::text status from booking.guest_credentials where token_digest=${digest}`);
-    if (!credential || credential.status !== "ACTIVE" || credential.reservationId !== id) {
+    if (!credential || credential.reservationId !== id) {
       throw new DomainError("GUEST_ACCESS_INVALID", "Guest credential is invalid for this reservation", 403);
     }
     const operationId = opIdFromHeader(request.headers as Record<string, unknown>);
@@ -588,6 +636,7 @@ export async function registerBookingRoutes(app: FastifyInstance) {
       authSessionId: client.clientSessionId,
       guestToken: token,
       operationId,
+      authorize: (tx) => assertClientStillAuthorized(tx, client),
     });
   });
   }
@@ -616,10 +665,6 @@ async function ownedClientReservation(accountId: string, reservationId: string):
   return reservation;
 }
 
-async function reservationBusiness(reservationId: string): Promise<string | undefined> {
-  const [row] = await rows<any>(sql`select business_id "businessId" from booking.reservations where id=${reservationId}`);
-  return row?.businessId as string | undefined;
-}
 
 function parseClock(value: string): number {
   const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value);

@@ -1,4 +1,5 @@
 import type { Completeness, Interval, ReadState } from "./api";
+import { safeReturnTo as parseReturnTo } from "@/lib/return-to";
 
 /**
  * H09 · Presentación sin aritmética de negocio.
@@ -124,8 +125,11 @@ export function contextualHref(
   return suffix ? `${path}?${suffix}` : path;
 }
 
-/** Sólo rutas internas: evita redirecciones a origen externo. */
+/**
+ * Sólo rutas internas y de audiencia Staff: delega en el parser único
+ * `lib/return-to` (TP07/TP09), que además rechaza encoding ambiguo,
+ * backslashes y traversal.
+ */
 export function safeReturnTo(value: string | null | undefined, fallback: string): string {
-  if (!value || !value.startsWith("/") || value.startsWith("//")) return fallback;
-  return value;
+  return parseReturnTo(value, "STAFF", fallback);
 }

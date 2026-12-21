@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { Button, EmptyState, ErrorState, Field, IconButton, LoadingState, SegmentedControl, StatusPill, Summary, SuccessState } from "@youngkingz/ui";
+import { Button, EmptyState, ErrorState, Field, IconButton, LoadingState, SearchField, SegmentedControl, StatusPill, Summary, SuccessState } from "@youngkingz/ui";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -231,7 +231,8 @@ export function ClientsWorkspace() {
         <section className="split">
           <div className="directory">
             <div className="directory-tools">
-              <Field label="Buscar cliente" value={query} onChange={(event) => setQuery(event.currentTarget.value)} placeholder="Nombre o contacto" />
+              {/* REV-S03.01 · búsqueda de una línea con lupa y limpieza visible (deuda 250ms + descarte de respuesta vieja en load). */}
+              <SearchField label="Buscar cliente" value={query} onChange={setQuery} onClear={() => setQuery("")} placeholder="Nombre o contacto" />
             </div>
             {loading ? <LoadingState label="Cargando clientes…" /> : profiles.length ? (
               <>

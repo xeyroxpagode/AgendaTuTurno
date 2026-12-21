@@ -1,5 +1,6 @@
 "use client";
 
+import { internalPath } from "@/lib/commercial-routes";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
@@ -40,7 +41,7 @@ const STATUSES = ["ALL", "CONFIRMED", "OPEN"];
 const STATUS_LABELS: Record<string, string> = { ALL: "Todos", CONFIRMED: "Confirmado", OPEN: "Abierto" };
 
 export function ReportingWorkspace() {
-  const pathname = usePathname();
+  const pathname = internalPath(usePathname());
   const router = useRouter();
   const searchParams = useSearchParams();
 

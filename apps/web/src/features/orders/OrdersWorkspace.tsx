@@ -1,22 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ChevronRight, X } from "lucide-react";
 import { Button, EntityRow, ErrorState, Field } from "@youngkingz/ui";
 import { ModalSurface } from "@youngkingz/ui/interaction";
 import { useStaffAccess } from "@/components/AppShell";
-import { api } from "@/lib/api/client";
 import { financeApi } from "@/features/finance/api";
 import { useDurableOperation } from "@/features/finance/useDurableOperation";
 import { OrderPrimaryAction } from "./OrderPrimaryAction";
-import { formatARS, orderStatusLabels, ordersApi, type OrderStatus, type OrderView } from "./api";
+import { formatARS, orderStatusLabels, ordersApi, type OrderHistoryEntry, type OrderStatus, type OrderView } from "./api";
 import "./orders.css";
 
 type Task = "ready" | "deliver" | "cancel" | "reject";
 type Action = Task | "confirm" | "prepare";
 type CashSession = Awaited<ReturnType<typeof financeApi.cashSessions>>[number];
-type Observer = { action: string; occurredAt: string; resourceId: string | null };
 const mayCancel: OrderStatus[] = ["REQUESTED", "CONFIRMED", "PREPARING", "READY"];
 const done: OrderStatus[] = ["DELIVERED", "REJECTED", "CANCELLED"];
 const primary: Partial<Record<OrderStatus, Action>> = { REQUESTED: "confirm", CONFIRMED: "prepare", PREPARING: "ready", READY: "deliver" };
@@ -28,6 +26,46 @@ const auditLabels: Record<string, string> = {
   "order.pickup_prepared": "Retiro iniciado", "order.incident.money_unknown": "Cobro por verificar",
 };
 const timestamp = (value: string) => new Date(value).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" });
+
+function OrderHistory({ orderId, revision }: { orderId: string; revision: number }) {
+  const [entries, setEntries] = useState<OrderHistoryEntry[]>();
+  const [next, setNext] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ cursor?: string }>();
+  const [loading, setLoading] = useState(false);
+  const active = useRef<AbortController | null>(null);
+
+  const load = useCallback(async (cursor?: string) => {
+    active.current?.abort();
+    const controller = new AbortController();
+    active.current = controller;
+    setFailure(undefined);
+    setLoading(true);
+    try {
+      const { data } = await ordersApi.history(orderId, cursor, controller.signal);
+      if (controller.signal.aborted) return;
+      setEntries((previous) => cursor ? [...(previous ?? []), ...data.items] : data.items);
+      setNext(data.nextCursor);
+    } catch {
+      if (!controller.signal.aborted) setFailure({ cursor });
+    } finally {
+      if (!controller.signal.aborted) setLoading(false);
+    }
+  }, [orderId]);
+
+  useEffect(() => {
+    void load();
+    return () => active.current?.abort();
+  }, [load, revision]);
+
+  return <section className="ord-audit" aria-label="Historial del pedido" aria-busy={loading}>
+    <h4>Historial</h4>
+    {failure && <ErrorState title="No pudimos leer el historial del pedido" onRetry={() => void load(failure.cursor)} />}
+    {entries && (entries.length
+      ? <ul>{entries.map((entry) => <li key={entry.id}>{auditLabels[entry.action] ?? "Actualización del pedido"} · {timestamp(entry.occurredAt)}</li>)}</ul>
+      : <p>Sin movimientos en el registro consultado.</p>)}
+    {next && !failure && <Button variant="ghost" loading={loading} onClick={() => void load(next)}>Ver movimientos anteriores</Button>}
+  </section>;
+}
 
 function OrderTask({title, close, children}: {title: string; close: () => void; children: ReactNode}) {
   return <ModalSurface labelId="order-task-title" initialFocus="#order-task-title" className="ord-deliver-dialog yk-sheet" onDismiss={close}>
@@ -109,7 +147,7 @@ export function OrdersWorkspace() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [audit, setAudit] = useState<Observer[]>();
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [task, setTask] = useState<Task | null>(null);
   const operation = useDurableOperation<object>([context?.businessId, context?.roleAssignmentId, "staff-orders"].join(":"));
 
@@ -161,26 +199,18 @@ export function OrdersWorkspace() {
     if (id) await finish(id, await (replay ? operation.replay() : operation.recover()));
   }
 
-  async function showHistory() {
-    if (!selected) return;
-    try {
-      const all = await api<Observer[]>("/v1/audit?limit=100");
-      setAudit(all.filter((event) => event.resourceId === selected.id));
-    } catch { setError("No pudimos leer el historial del pedido."); }
-  }
-
   function act(action: Action) {
     if (action === "confirm" || action === "prepare") void submit(action);
     else setTask(action);
   }
 
-  const canAudit = capabilities.includes("audit.read");
+  const canReadHistory = capabilities.includes("orders.read");
   const action = selected ? primary[selected.status] : undefined;
   const statusLabels = Object.entries(orderStatusLabels);
 
   return <section className="ord-workspace" aria-label="Pedidos de productos">
     <header className="ord-header"><h2>Pedidos de productos</h2>
-      <Field label="Estado"><select disabled={operation.locked} value={status} onChange={(event) => {setStatus(event.target.value);setSelected(null);setAudit(undefined);}}>
+      <Field label="Estado"><select disabled={operation.locked} value={status} onChange={(event) => {setStatus(event.target.value);setSelected(null);setHistoryOpen(false);}}>
         <option value="ALL">Todos los estados</option>{statusLabels.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select></Field>
     </header>
@@ -194,7 +224,7 @@ export function OrdersWorkspace() {
       <section className="ord-list" aria-label="Bandeja de pedidos">
         {items.map((order) => <EntityRow key={order.id} className={`ord-row ${selected?.id===order.id ? "is-active" : ""}`}
           label={order.lines[0]?.name ?? "Pedido"} subtitle={[`#${order.id.slice(0,8)}`, order.lines[0]?.sku, timestamp(order.createdAt)].filter(Boolean).join(" · ")}
-          onSelect={() => {setSelected(order);setAudit(undefined);setNotice("");}} trailing={<><span className={`ord-badge ord-${order.status.toLowerCase()}`}>{orderStatusLabels[order.status]}</span><ChevronRight size={16} aria-hidden="true" /></>} />)}
+          onSelect={() => {setSelected(order);setHistoryOpen(false);setNotice("");}} trailing={<><span className={`ord-badge ord-${order.status.toLowerCase()}`}>{orderStatusLabels[order.status]}</span><ChevronRight size={16} aria-hidden="true" /></>} />)}
         {!loading && !items.length && <p className="ord-muted" role="status">No hay pedidos con este filtro.</p>}
         {nextCursor && <Button variant="ghost" loading={loading} onClick={() => void load(status,nextCursor)}>Ver más pedidos</Button>}
       </section>
@@ -212,11 +242,9 @@ export function OrdersWorkspace() {
         <div className="ord-secondary">
           {capabilities.includes("orders.cancel") && mayCancel.includes(selected.status) && <Button variant="secondary" disabled={operation.locked} onClick={() => act("cancel")}>Cancelar pedido</Button>}
           {capabilities.includes("orders.reject") && selected.status === "REQUESTED" && <Button variant="secondary" disabled={operation.locked} onClick={() => act("reject")}>Rechazar</Button>}
-          {canAudit && <Button variant="ghost" onClick={() => void showHistory()}>Historial e incidencias</Button>}
+          {canReadHistory && <Button variant="ghost" aria-expanded={historyOpen} onClick={() => setHistoryOpen((open) => !open)}>Historial e incidencias</Button>}
         </div>
-        {audit && <section className="ord-audit" aria-live="polite"><h4>Historial</h4>{audit.length
-          ? <ul>{audit.map((entry,index) => <li key={index}>{auditLabels[entry.action] ?? "Actualización del pedido"} · {timestamp(entry.occurredAt)}</li>)}</ul>
-          : <p>Sin movimientos en el registro consultado.</p>}</section>}
+        {canReadHistory && historyOpen && <OrderHistory key={`${context?.businessId}:${context?.roleAssignmentId}:${selected.id}`} orderId={selected.id} revision={selected.revision} />}
       </article>}
     </div>
     {task && selected && <OrderTask title={{ready:"Verificar preparación",deliver:"Registrar retiro",cancel:"Cancelar pedido",reject:"Rechazar pedido"}[task]} close={() => setTask(null)}>

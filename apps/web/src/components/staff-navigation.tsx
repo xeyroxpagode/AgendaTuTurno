@@ -8,7 +8,7 @@ export { matchesRoute } from "@/lib/staff-routes";
 
 export type StaffContext = { businessId: string; staffMemberId: string; roleAssignmentId: string; role: string; capabilities: string[] };
 export type StaffAccess = { context: StaffContext; contextCount: number };
-type Group = "overview" | "team" | "agenda" | "inventory" | "money" | "more";
+type Group = "overview" | "team" | "agenda" | "inventory" | "clients" | "money" | "more";
 type StaffLink = { href: string; label: string; icon: React.ReactNode; group: Group };
 
 export function roleName(role: string) {
@@ -49,7 +49,7 @@ export function staffLinks({ context, contextCount }: StaffAccess): StaffLink[] 
   add(true, "money", "/cobro-incierto", "Cobro incierto", CircleHelp);
   add(true, "money", "/correcciones", "Correcciones", RotateCcw);
   add(owner || barber, owner ? "overview" : "more", "/historial", barber ? "Mi historial" : "Historial", History);
-  add(has("clients.read"), "more", "/clients", "Clientes", Users);
+  add(has("clients.read"), context.role === "RECEPTIONIST" ? "clients" : "more", "/clients", "Clientes", Users);
   add(has("absence.read"), "more", "/absences", "Ausencias", CalendarX2);
   add(has("catalog.read"), "more", "/services", "Servicios", BriefcaseBusiness);
   add(has("courses.read"), "more", "/cursos", "Cursos", CalendarDays);
@@ -69,7 +69,7 @@ export function staffRoots(links: StaffLink[], role: string) {
     ? ["overview", "team", "inventory", "money"]
     : role === "BARBER"
     ? ["agenda", "inventory"]
-    : ["agenda", "money", "inventory"];
+    : ["agenda", "money", "inventory", "clients"];
   const more: StaffLink = { href: "/mas", label: "Más", icon: <MoreHorizontal size={20} aria-hidden="true" />, group: "more" };
   return [...groups.flatMap((group) => {
     const cash = group === "money" && role !== "OWNER" && links.find((link) => link.href === "/caja");

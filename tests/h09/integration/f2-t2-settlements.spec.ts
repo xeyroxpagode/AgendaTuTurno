@@ -8,8 +8,8 @@
 import { afterAll, describe, expect, it, beforeAll } from "vitest";
 import { commercial, operational } from "../../../apps/api/src/modules/reporting/blocks.js";
 import {
-  ACCOUNT_OWNER, B1, B2, QA_EMAILS, STAFF_BARBER, STAFF_OWNER,
-  authenticateQaActor, qaSql, seedAttempt
+  ACCOUNT_OWNER, B1, B2, QA_EMAILS, STAFF_BARBER, STAFF_D01, STAFF_D02, STAFF_OWNER,
+  authenticateQaActor, qaSql, seedAttempt, seedScopeStaff
 } from "../support/f2.js";
 
 const FROM = "2026-10-31";
@@ -22,11 +22,9 @@ const AFTER = "2026-12-03T03:00:00.000Z";
 const BEFORE = "2026-10-30T03:00:00.000Z";
 const EXACT_START = "2026-10-31T03:00:00.000Z";
 const STAFF_RECEPTION = "bbbbbbb2-2222-4222-8222-222222222222";
-const STAFF_D01 = "dddddd01-0000-4000-8000-000000000001";
-const STAFF_D02 = "dddddd02-0000-4000-8000-000000000002";
 const STAFF_B2 = "bbbbbbb4-4444-4444-8444-444444444444";
 const OWNER_B2 = "66666666-6666-4666-8666-666666666666";
-/** Settlement canónico del BARBER ya presente en el clon QA (período amplio). */
+/** Liquidación propia del Barber para la comparación de alcance. */
 const S_BARBER_BASE = "358e958f-a89c-462f-aebc-de8dd395697f";
 
 const S_INCLUDED = "f2200000-0000-4000-8000-000000000101";
@@ -72,6 +70,7 @@ describe("F2/T2 · M12/M16 snapshots contenidos, deuda real y estados", () => {
 
   beforeAll(async () => {
     sql = await qaSql();
+    await seedScopeStaff(sql);
     owner = await authenticateQaActor(QA_EMAILS.owner);
     barber = await authenticateQaActor(QA_EMAILS.barber);
 
@@ -91,13 +90,15 @@ describe("F2/T2 · M12/M16 snapshots contenidos, deuda real y estados", () => {
       [S_PARTIAL_START, B1, STAFF_D01, BEFORE, MID, OP_SETTLEMENT_PSTART],
       [S_PARTIAL_END, B1, STAFF_D02, MID, AFTER, OP_SETTLEMENT_PEND],
       [S_CONSEC_2, B1, STAFF_OWNER, MID, NEXT, OP_SETTLEMENT_C2],
+      [S_BARBER_BASE, B1, STAFF_BARBER, START, NEXT, OP_OBLIG_BARBER],
       [S_B2, B2, STAFF_B2, START, MID, OP_SETTLEMENT_B2]
     ] as const) {
       await sql`insert into econ.settlements
         (id,business_id,staff_member_id,period_start,period_end,status,terms_hash,source_fingerprint,
          total_payable_minor,total_receivable_minor,snapshot,closed_by_account_id,operation_id,closed_at)
         values (${id},${business},${staff},${start}::timestamptz,${end}::timestamptz,'CLOSED_SNAPSHOT',
-                'f2-terms','f2-fingerprint',10000,4000,'{"fixture":"F2"}'::jsonb,
+                'f2-terms','f2-fingerprint',${id === S_BARBER_BASE ? 6000 : 10000},
+                ${id === S_BARBER_BASE ? 0 : 4000},'{"fixture":"F2"}'::jsonb,
                 ${business === B1 ? ACCOUNT_OWNER : OWNER_B2},${op},${MID}::timestamptz)
         on conflict (id) do nothing`;
     }

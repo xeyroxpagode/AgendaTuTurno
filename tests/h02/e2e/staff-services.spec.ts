@@ -38,9 +38,9 @@ async function addServices() {
 async function login(page: import("@playwright/test").Page) {
   await page.goto("/login");
   await page.getByLabel("Correo").fill(ctx.email);
-  await page.getByLabel("Contraseña").fill("YoungKingz-E2E!26");
+  await page.getByLabel("Contraseña", { exact: true }).fill("YoungKingz-E2E!26");
   await page.getByRole("button", { name: "Ingresar" }).click();
-  await expect(page).toHaveURL(/\/team/);
+  await expect(page).toHaveURL(/\/resumen/);
 }
 
 test("H02.U04 E2E Owner manages staff services and persists on reopen", async ({ page }) => {
@@ -81,9 +81,9 @@ test("H02.U04 E2E Receptionist can read but not manage", async ({ page }) => {
 
   await page.goto("/login");
   await page.getByLabel("Correo").fill(email);
-  await page.getByLabel("Contraseña").fill(password);
+  await page.getByLabel("Contraseña", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Ingresar" }).click();
-  await expect(page).toHaveURL(/\/team/);
+  await expect(page).toHaveURL(/\/(resumen|team|account|agenda|caja)/);
 
   await page.goto(`/team/${staffId}/services`);
   await expect(page.getByText("Servicios que realiza")).toBeVisible();
@@ -114,9 +114,9 @@ test("H02.U04 E2E Barber self-reads assigned services without ProfessionalProfil
 
   await page.goto("/login");
   await page.getByLabel("Correo").fill(barberEmail);
-  await page.getByLabel("Contraseña").fill("YoungKingz-E2E!26");
+  await page.getByLabel("Contraseña", { exact: true }).fill("YoungKingz-E2E!26");
   await page.getByRole("button", { name: "Ingresar" }).click();
-  await expect(page).toHaveURL(/\/account/);
+  await expect(page).toHaveURL(/\/agenda/);
 
   await page.goto("/account/services");
   await expect(page.getByRole("heading", { name: /Servicios asignados/ })).toBeVisible();

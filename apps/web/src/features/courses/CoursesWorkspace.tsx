@@ -96,6 +96,8 @@ export function CoursesWorkspace() {
       {canManage && <Button disabled={busy !== null} onClick={() => edit()}><Plus size={17} aria-hidden="true" />Crear curso</Button>}
     </header>
     <Field label="Buscar cursos" type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+    {/* TP36 · REV-O10.05: la visibilidad pública está apagada; publicar es administrativo. */}
+    <p className="notice" role="note">La visibilidad pública de cursos está deshabilitada en esta versión. Publicar cambia el estado administrativo y las sesiones siguen ocupando agenda.</p>
     {!draft && !cancelTarget && error && <ErrorState title="Error de cursos" message={error} onRetry={() => void load()} />}
     {notice && <SuccessState title={notice} />}
     {loading ? <LoadingState label="Cargando cursos…" /> : !error || courses.length > 0 ? (

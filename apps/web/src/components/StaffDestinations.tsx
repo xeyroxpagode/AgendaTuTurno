@@ -49,7 +49,8 @@ export function StaffMore() {
       const link = links.find((candidate) => candidate.href === entry.href);
       return link ? [{ ...link, ...entry }] : [];
     });
-    const extra = links.filter((link) => link.group === "more" && !main.some((entry) => entry.href === link.href));
+    const barberRootHrefs = new Set(staffRoots(links, role).map((link) => link.href));
+    const extra = links.filter((link) => !barberRootHrefs.has(link.href) && !main.some((entry) => entry.href === link.href));
     return (
       <section className="content staff-more barber-more">
         <h1 className="page-title">Más</h1>
@@ -71,11 +72,17 @@ export function StaffMore() {
     );
   }
 
-  const tools = links.filter(({ group, href }) => group === "more" && href !== "/account/professional");
+  // Todo destino que no es raíz debe seguir alcanzable desde "Más": filtrar por
+  // grupo dejaba Caja/Ventas/Cobro/etc. sin entrada en la IA de raíces.
+  const rootHrefs = new Set(staffRoots(links, role).map((link) => link.href));
+  const tools = links.filter(({ href }) => !rootHrefs.has(href) && href !== "/account/professional");
+  // TP36 · REV-O09.01 · agrupación por responsabilidad: cuenta personal,
+  // operación del negocio y configuración/accesos; cada destino una sola vez.
   const sections = [
-    { id: "cuenta", title: "Cuenta y acceso", links: tools.filter(({ href }) => personalLinks.includes(href)) },
+    { id: "cuenta", title: "Cuenta personal", links: tools.filter(({ href }) => personalLinks.includes(href)) },
+    { id: "operacion", title: "Operación", links: tools.filter(({ href }) => ["/agenda", "/attendance", "/clients", "/caja", "/ventas", "/cobro"].includes(href)) },
     { id: "profesional", title: "Actividad profesional", links: tools.filter(({ href }) => professionalLinks.includes(href)) },
-    { id: "administracion", title: "Administración", links: tools.filter(({ href }) => !personalLinks.includes(href) && !professionalLinks.includes(href)) },
+    { id: "configuracion", title: "Configuración y accesos", links: tools.filter(({ href }) => !personalLinks.includes(href) && !professionalLinks.includes(href) && !["/agenda", "/attendance", "/clients", "/caja", "/ventas", "/cobro"].includes(href)) },
   ];
   return (
     <div className="content staff-more">

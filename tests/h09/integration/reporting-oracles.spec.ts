@@ -1,4 +1,5 @@
 import postgres from "postgres";
+import { mirrorLocalAuthSession, requireLocalAuthFixture } from "../../support/local-auth-fixture";
 import { createClient } from "@supabase/supabase-js";
 import type { FastifyRequest } from "fastify";
 import { beforeAll, afterAll, describe, expect, it } from "vitest";
@@ -20,9 +21,17 @@ async function assertQaDatabase(sql: postgres.Sql): Promise<void> {
 
 /** Autenticación REAL contra GoTrue local, sin fabricar Actors. */
 async function authenticateQaActor(email: string) {
+  requireLocalAuthFixture(process.env.DATABASE_URL!, process.env.SUPABASE_URL ?? "http://127.0.0.1:55321");
   const supabase = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_ANON_KEY!);
   const { data, error } = await supabase.auth.signInWithPassword({ email, password: QA_PASSWORD });
   if (error || !data.session?.access_token) throw new Error(`No se pudo autenticar a ${email}`);
+  const databaseUrl = process.env.DATABASE_URL!;
+  const mirror = postgres(databaseUrl, { max: 1 });
+  try {
+    await mirrorLocalAuthSession(mirror, databaseUrl, data.session);
+  } finally {
+    await mirror.end();
+  }
   const request = { headers: { authorization: `Bearer ${data.session.access_token}` } } as unknown as FastifyRequest;
   return authorizationService.authenticate(request);
 }

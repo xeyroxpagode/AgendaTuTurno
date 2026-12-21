@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, MapPin, Phone } from "lucide-react";
 import { ordersApi } from "@/features/orders/api";
+import { mediaApi } from "@/features/media/api";
 import { BusinessDirectory } from "./BusinessDirectory";
 import { businessHref, formatPrice, publicStore, type PublicProfessional, type PublicService } from "./api";
 import { Media } from "@youngkingz/ui";
@@ -8,19 +9,21 @@ import { CommercialHero, ProductPreview, ProfessionalPreview, ServicePreview } f
 import "./client-store.css";
 import "./commercial-components.css";
 
-export async function Storefront({ businessId, signedIn = false }: { businessId: string; signedIn?: boolean }) {
-  const directory = await publicStore.businesses().catch(() => null);
-  // La raíz nunca auto-selecciona una barbería: sin businessId explícito se
-  // muestra la landing con directorio, aunque exista una sola barbería pública.
+export async function Storefront({ businessId, directory, signedIn = false }: {
+  businessId: string; directory: Awaited<ReturnType<typeof publicStore.businesses>> | null; signedIn?: boolean;
+}) {
   const business = directory?.businesses.find((entry) => entry.id === businessId);
   const id = business?.id ?? "";
-  const [catalog, team, products] = business
+  // TP27 · sin fetch de cursos: la superficie oculta no consulta la API.
+  const [catalog, team, products, publicWorks] = business
     ? await Promise.all([
       publicStore.services(id).catch(() => null),
       publicStore.professionals(id).catch(() => null),
       ordersApi.publicCatalog(id).then((response) => response.data.items).catch(() => null),
+      // Portfolio publicado (H10): URLs firmadas breves; fallback a legacy si no hay.
+      mediaApi.publicPortfolio(id).then((response) => response.items).catch(() => null),
     ])
-    : [null, null, null];
+    : [null, null, null, null];
   const works = team?.professionals.filter((professional) => Boolean(professional.workUrl)) ?? [];
   const bookingOpen = Boolean(catalog?.services.length) && catalog?.bookingWindow !== null;
   const accountPath = signedIn ? "/cliente/mis-cosas" : "/cliente/ingresar";
@@ -28,6 +31,7 @@ export async function Storefront({ businessId, signedIn = false }: { businessId:
 
   return (
     <main className="store-content store-home">
+      {/* REV-S07.02 · Ninguna entrada Staff desde la experiencia pública. */}
       <header className="store-header">
         <Link href={businessHref("/", id, { tienda: "1" })} className="store-wordmark">
           <span className="prime-mark" aria-hidden="true" />{business?.tagline ? business.name : "AgendaTuTurno"}
@@ -58,7 +62,13 @@ export async function Storefront({ businessId, signedIn = false }: { businessId:
                 <h2 id="store-work">Trabajos</h2>
                 {works.length > 0 && <Link href={businessHref("/catalogo/trabajos", id)}>Ver trabajos <ArrowRight size={16} aria-hidden="true" /></Link>}
               </div>
-              {!team ? <p role="status">No pudimos cargar los trabajos.</p> : works.length === 0 ? <p className="muted">Este local todavía no publicó trabajos.</p> : (
+              {publicWorks && publicWorks.length > 0 && <ul className="store-works-grid">{publicWorks.slice(0, 6).map((work) => <li key={work.workId}>
+                <figure>
+                  <img src={work.url} alt={work.altText} width={work.width} height={work.height} loading="lazy" />
+                  <figcaption><strong>{work.title}</strong><span>{work.professionalName}</span></figcaption>
+                </figure>
+              </li>)}</ul>}
+              {!team ? <p role="status">No pudimos cargar los trabajos.</p> : publicWorks && publicWorks.length > 0 ? null : works.length === 0 ? <p className="muted">Este local todavía no publicó trabajos.</p> : (
                 <ul className="store-works-grid">{works.map((professional) => <li key={professional.id}>
                   <Link className="store-work-link" href={businessHref(`/catalogo/trabajos/${professional.id}`, id)}>
                   <figure>
@@ -101,6 +111,7 @@ export async function Storefront({ businessId, signedIn = false }: { businessId:
               </ul>}
             </section>
 
+            {/* TP27 · REV-C08.01: cursos fuera de la portada comercial (discovery apagada). */}
             {(business.location || business.phone) && <section className="store-section store-location" aria-labelledby="store-location">
               <h2 id="store-location">El local</h2>
               {business.location && <p><MapPin size={16} aria-hidden="true" />{business.location}</p>}
@@ -116,28 +127,14 @@ export async function Storefront({ businessId, signedIn = false }: { businessId:
               <p>{businessId && directory && "La barbería de este enlace no está disponible. "}Elegí una barbería para ver sus servicios y horarios.</p>
             </div>
           </section>
-          {directory && directory.businesses.some((entry) => entry.slug) && (
-            <nav className="store-section" aria-label="Barberías disponibles">
-              <ul className="store-business-list">
-                {directory.businesses.filter((entry) => entry.slug).map((entry) => (
-                  <li key={entry.id}>
-                    <Link href={`/barberias/${entry.slug}`}>
-                      <strong>{entry.name}</strong>
-                      {entry.location && <span>{entry.location}</span>}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-          )}
           <BusinessDirectory action="/" directory={directory} />
         </>
       )}
 
+      {/* REV-S07.03 · "Mis turnos" público: login Client y gestión de invitado separados. */}
       <footer className="store-footer">
         <Link href={businessHref("/mis-reservas", id)}>Buscar una reserva de invitado</Link>
         <Link href={businessHref(accountPath, id)}>{signedIn ? "Mis turnos y solicitudes" : "Ingresar a mi cuenta"}</Link>
-        {localInfo && <Link href="/login" className="store-staff">Acceso del equipo</Link>}
       </footer>
     </main>
   );

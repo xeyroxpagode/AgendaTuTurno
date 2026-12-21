@@ -1,8 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
-  assertG01Database, createG01Context, createSellableItem, g01Count,
-  openG01Cash, g01Scalar, type G01Context
-} from "../g01/runtime.js";
+  assertG01Database, createG01Context, createSellableItem, g01Api, g01Count,
+  openG01Cash, g01Scalar, type G01Context, mirrorBrowserSession } from "../g01/runtime.js";
 
 /**
  * G01 — QA funcional real en navegador.
@@ -36,9 +35,13 @@ test.describe.serial("G01 browser journeys", () => {
     });
     await page.goto("/login");
     await page.getByLabel("Correo").fill(ctx.email);
-    await page.getByLabel("Contraseña").fill(ctx.password);
+    await page.getByLabel("Contraseña", { exact: true }).fill(ctx.password);
+    const signed = page.waitForResponse((response) => new URL(response.url()).pathname.endsWith("/auth/v1/token") && response.request().method() === "POST");
     await page.getByRole("button", { name: "Ingresar" }).click();
-    await expect(page).toHaveURL(/\/team/);
+    expect((await signed).status()).toBe(200);
+    await mirrorBrowserSession(page, ctx.db);
+    await page.goto("/inicio-equipo");
+    await page.waitForURL((url) => /^\/(resumen|agenda|caja)$/.test(url.pathname), { timeout: 20000 });
     await expect(page.getByText("Ruta no encontrada")).toHaveCount(0);
   }
 
@@ -46,7 +49,7 @@ test.describe.serial("G01 browser journeys", () => {
     await page.goto("/inventario");
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
     await page.getByRole("button", { name: "Más opciones de inventario" }).click();
-    await page.getByRole("button", { name: "Pedidos" }).click();
+    await page.getByRole("button", { name: "Pedidos" }).first().click();
     await expect(page.getByRole("heading", { name: "Pedidos de productos" })).toBeVisible();
   }
 
@@ -54,30 +57,29 @@ test.describe.serial("G01 browser journeys", () => {
     const requests: string[] = [];
     page.on("request", (request) => { if (request.url().includes("/v1/")) requests.push(`${request.method()} ${new URL(request.url()).pathname}`); });
     page.on("requestfailed", (request) => { consoleErrors.push(`REQUEST_FAILED ${request.url()} ${request.failure()?.errorText}`); });
-    const health = await page.request.get("http://127.0.0.1:4100/health");
+    const health = await page.request.get(`${g01Api}/health`);
     expect(health.status(), `API health desde navegador: ${consoleErrors.join(" | ")}`).toBe(200);
     await page.goto(`/productos?businessId=${owner.businessId}`);
-    await expect(page.getByRole("heading", { name: "Productos para retiro" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Productos", exact: true })).toBeVisible();
     try {
       await expect(page.getByText("Cargando catálogo…")).toHaveCount(0, { timeout: 20000 });
     } catch (error) {
       throw new Error(`Catálogo no resolvió. businessId=${owner.businessId} sku=${sku} requests=${requests.join(",")} errores=${consoleErrors.join(" | ")} :: ${String(error)}`);
     }
-    await expect(page.getByText(/producto\(s\) disponible\(s\)/)).toBeVisible({ timeout: 20000 });
     const body = await page.locator("body").innerText();
     expect(body).not.toContain("Ruta no encontrada");
     expect(body).not.toContain("sourceReference");
     expect(body).not.toContain("reuseCommitments");
 
-    const card = page.locator(".ord-row").filter({ hasText: sku });
+    const card = page.locator(".store-catalog-card").filter({ has: page.locator(`a[href*="${encodeURIComponent(sku)}"]`) });
     await expect(card).toBeVisible();
-    await card.getByRole("button", { name: "Agregar" }).click();
+    await card.getByRole("button", { name: /Agregar/ }).click();
     await expect(page.getByRole("button", { name: "Enviar solicitud" })).toBeVisible();
     expect(await g01Count("select count(*)::int n from orders.product_orders where business_id=$1", [owner.businessId])).toBe(0);
 
     await page.getByRole("button", { name: "Enviar solicitud" }).click();
-    await expect(page.getByText(/Solicitud/)).toBeVisible({ timeout: 15000 });
-    const link = page.getByRole("link", { name: "Seguir mi pedido" });
+    await expect(page.getByRole("heading", { name: "Solicitud enviada" })).toBeVisible({ timeout: 15000 });
+    const link = page.getByRole("link", { name: /Ver estado del retiro/ });
     await expect(link).toBeVisible();
     const href = await link.getAttribute("href");
     const orderId = String(href?.split("/")[2]?.split("?")[0]);
@@ -88,13 +90,13 @@ test.describe.serial("G01 browser journeys", () => {
     expect(await g01Count("select count(*)::int n from sales.sales where business_id=$1", [owner.businessId])).toBe(0);
 
     await link.click();
-    await expect(page.getByRole("heading", { name: "Seguimiento de pedido" })).toBeVisible();
-    await expect(page.getByText("Estado: REQUESTED")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Estado de tu solicitud" })).toBeVisible();
+    await expect(page.getByText("Solicitado", { exact: true })).toBeVisible();
     await page.reload();
-    await expect(page.getByText("Estado: REQUESTED")).toBeVisible();
+    await expect(page.getByText("Solicitado", { exact: true })).toBeVisible();
 
     expect(requests.some((entry) => entry.includes("/v1/public/orders"))).toBe(true);
-    await page.screenshot({ path: `test-results/g01/J1-client-${testInfo.project.name}.png`, fullPage: true });
+    await page.screenshot({ path: testInfo.outputPath("J1-client.png"), fullPage: true });
   });
 
   test("J2 Recepción · sesión real → confirmar → preparar → READY → entrega durable", async ({ page }, testInfo) => {
@@ -145,7 +147,7 @@ test.describe.serial("G01 browser journeys", () => {
     expect(await g01Count("select status='DELIVERED' n from orders.product_orders where id=$1", [orderId])).toBe(1);
     expect(await g01Count("select count(*)::int n from inventory.movements where kind='DELIVERY' and source_reference=$1", [`order:${orderId}`])).toBe(1);
     expect(await g01Count("select count(*)::int n from orders.order_delivery_receipts where \"orderId\"=$1", [orderId])).toBe(1);
-    await page.screenshot({ path: `test-results/g01/J2-reception-${testInfo.project.name}.png`, fullPage: true });
+    await page.screenshot({ path: testInfo.outputPath("J2-reception.png"), fullPage: true });
   });
 
   test("J3 Owner · sesión real → supervisión, historial y sin sexta pestaña", async ({ page }, testInfo) => {
@@ -156,19 +158,19 @@ test.describe.serial("G01 browser journeys", () => {
     const rows = await page.locator(".ord-row").count();
     expect(rows).toBeGreaterThan(0);
     await page.locator(".ord-row").first().click();
-    await page.getByRole("button", { name: "Historial y incidencias" }).click();
+    await page.getByRole("button", { name: "Historial e incidencias" }).click();
     await expect(page.getByRole("heading", { name: "Historial" })).toBeVisible({ timeout: 15000 });
     const tabs = await page.locator('[role="tab"]').count();
     expect(tabs).toBe(0);
     const body = await page.locator("body").innerText();
     expect(body).not.toContain("Ruta no encontrada");
-    await page.screenshot({ path: `test-results/g01/J3-owner-${testInfo.project.name}.png`, fullPage: true });
+    await page.screenshot({ path: testInfo.outputPath("J3-owner.png"), fullPage: true });
   });
 
   test("J4 seguridad real · invitado sin credencial y cross-business no filtran datos", async ({ page }) => {
     const unknownId = "00000000-4000-4000-8000-000000000001";
     const response = await page.request.get(
-      `http://127.0.0.1:4100/v1/public/orders/${unknownId}?businessId=${reception.businessId}`
+      `${g01Api}/v1/public/orders/${unknownId}?businessId=${reception.businessId}`
     );
     expect(response.status()).toBe(404);
     const body = (await response.json()) as { error: { code: string } };

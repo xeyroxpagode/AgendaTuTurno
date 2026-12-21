@@ -1,6 +1,6 @@
 "use client";
 
-import { cloneElement, isValidElement, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type AriaAttributes, type ButtonHTMLAttributes, type CSSProperties, type InputHTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
+import { cloneElement, isValidElement, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type AriaAttributes, type ButtonHTMLAttributes, type CSSProperties, type InputHTMLAttributes, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { ModalSurface } from "./interaction";
 export { ModalSurface, QuantityStepper } from "./interaction";
 export { useViewTransition } from "./view-transition";
@@ -89,6 +89,44 @@ export function Field({ label, error, hint, children, id, className = "", ...pro
   );
 }
 
+/* ─── REV-S03.01 · SearchField: búsqueda de una línea con lupa y limpieza ─── */
+export interface SearchFieldProps {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  onClear?: () => void;
+  placeholder?: string;
+  disabled?: boolean;
+  className?: string;
+  inputRef?: RefObject<HTMLInputElement | null>;
+}
+export function SearchField({ label, value, onChange, onClear, placeholder, disabled = false, className = "", inputRef }: SearchFieldProps) {
+  const id = useId();
+  return (
+    <div className={`yk-search ${className}`.trim()} role="search">
+      <svg className="yk-search-icon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+      <label className="sr-only" htmlFor={id}>{label}</label>
+      <input
+        ref={inputRef}
+        id={id}
+        type="search"
+        value={value}
+        placeholder={placeholder}
+        disabled={disabled}
+        autoComplete="off"
+        enterKeyHint="search"
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {value ? (
+        <button type="button" className="yk-search-clear" aria-label="Limpiar búsqueda"
+          onClick={() => { onChange(""); onClear?.(); inputRef?.current?.focus(); }}>
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 export interface StatusPillProps {
   children: ReactNode;
   tone?: "neutral" | "positive" | "warning" | "danger";
@@ -159,6 +197,17 @@ export function SegmentedControl({ options, value, onValueChange, label, mode = 
   const [thumb, setThumb] = useState<{ x: number; width: number } | null>(null);
   const [settled, setSettled] = useState(false);
   const [focusedValue, setFocusedValue] = useState<string | null>(null);
+  // REV-S02.02 · Indicador de contenido oculto cuando el selector excede el ancho.
+  const [overflow, setOverflow] = useState({ start: false, end: false });
+
+  const updateOverflow = useCallback(() => {
+    const container = viewport.current;
+    if (!container) return;
+    const max = container.scrollWidth - container.clientWidth;
+    const start = container.scrollLeft > 1;
+    const end = max > 1 && container.scrollLeft < max - 1;
+    setOverflow((current) => current.start === start && current.end === end ? current : { start, end });
+  }, []);
 
   function reveal(button: HTMLButtonElement) {
     const container = viewport.current;
@@ -181,16 +230,16 @@ export function SegmentedControl({ options, value, onValueChange, label, mode = 
     setThumb((current) => current && Math.abs(current.x - next.x) < 0.5 && Math.abs(current.width - next.width) < 0.5 ? current : next);
   }, [value]);
 
-  useLayoutEffect(measure, [measure, options]);
+  useLayoutEffect(() => { measure(); updateOverflow(); }, [measure, options, updateOverflow]);
   useEffect(() => {
     const root = track.current;
     if (!root || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
+    const observer = new ResizeObserver(() => { measure(); updateOverflow(); });
     observer.observe(root);
     if (viewport.current) observer.observe(viewport.current);
     buttons.current.forEach((button) => observer.observe(button));
     return () => observer.disconnect();
-  }, [measure, options]);
+  }, [measure, options, updateOverflow]);
   useEffect(() => {
     if (thumb && !settled) setSettled(true);
   }, [settled, thumb]);
@@ -220,9 +269,13 @@ export function SegmentedControl({ options, value, onValueChange, label, mode = 
     ?? options.find((option) => !option.disabled)?.value;
 
   return (
-    <div ref={viewport} className="yk-segmented-control" onBlur={(event) => {
-      if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setFocusedValue(null);
-    }}>
+    <div ref={viewport} className="yk-segmented-control"
+      data-overflow-start={overflow.start}
+      data-overflow-end={overflow.end}
+      onScroll={updateOverflow}
+      onBlur={(event) => {
+        if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setFocusedValue(null);
+      }}>
     <div ref={track} className="yk-segment-track" role={mode === "tabs" ? "tablist" : "radiogroup"} aria-label={label} onKeyDown={onKeyDown}
       style={thumb ? { "--seg-x": `${thumb.x}px`, "--seg-w": `${thumb.width}px` } as CSSProperties : undefined}>
       {thumb ? <span className="yk-segment-thumb" data-settled={settled} aria-hidden="true" /> : null}
@@ -552,9 +605,12 @@ export interface MediaProps {
 }
 export function Media({ src, alt, fallback, className = "" }: MediaProps) {
   const classes = ["yk-media", className].filter(Boolean).join(" ");
+  const [unavailable, setUnavailable] = useState<string>();
   return (
     <div className={classes}>
-      {src ? <img src={src} alt={alt} loading="lazy" /> : fallback ?? <span className="yk-media-placeholder">{alt}</span>}
+      {src && unavailable !== src
+        ? <img src={src} alt={alt} loading="lazy" referrerPolicy="no-referrer" onError={() => setUnavailable(src)} />
+        : fallback ?? <span className="yk-media-placeholder">{alt}</span>}
     </div>
   );
 }
@@ -929,9 +985,8 @@ export function BookingStep({ step, total, label, completed, active, className =
   const classes = ["yk-booking-step", completed ? "yk-booking-step--completed" : "", active ? "yk-booking-step--active" : "", className].filter(Boolean).join(" ");
   return (
     <div className={classes}>
-      <span className="yk-booking-step-number">{step}</span>
-      <span className="yk-booking-step-label">{label}</span>
-      <span className="yk-booking-step-progress">{step} de {total}</span>
+      <span className="yk-booking-step-number">{completed ? "✓" : step}</span>
+      {active && <><span className="yk-booking-step-label">{label}</span><span className="yk-booking-step-progress">{step} de {total}</span></>}
     </div>
   );
 }

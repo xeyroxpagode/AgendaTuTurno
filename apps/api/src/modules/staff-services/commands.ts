@@ -1,5 +1,6 @@
 import { DomainError, replaceStaffServicesSchema } from "@youngkingz/contracts";
 import type { Actor } from "../iam/authorization.js";
+import { assertActorStillAuthorized } from "../iam/staff-authority.js";
 import { audit, executeOperation, type Tx } from "../system/operations.js";
 import { canonicalizeServiceIds, diffSets } from "./domain.js";
 import { lockAvailabilityGuard } from "../availability/guard.js";
@@ -61,12 +62,14 @@ export async function replaceStaffServices(actor: Actor, staffMemberId: string, 
   const { expectedRevision, serviceIds } = input;
   const target = canonicalizeServiceIds(serviceIds);
 
+  const authorize = (tx: Tx) => assertActorStillAuthorized(tx, actor, "staff-services.manage", { staffMemberId });
   return executeOperation(
-    { operationId, command: "staff.services.replace", actor, payload: { staffMemberId, expectedRevision, serviceIds: target } },
+    { operationId, command: "staff.services.replace", actor, authorizeReplay: authorize, payload: { staffMemberId, expectedRevision, serviceIds: target } },
     async (tx) => {
       // H03.U03: guard before StaffMember/StaffServiceSet locks prevents an
       // eligibility change from racing an Allocation claim.
       await lockAvailabilityGuard(tx, actor.businessId);
+      await authorize(tx);
       // 5. Lock StaffMember first, per lock order U04 §44.
       await lockStaffMember(tx, actor, staffMemberId);
 

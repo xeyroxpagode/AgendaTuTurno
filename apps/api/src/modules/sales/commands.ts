@@ -1,11 +1,11 @@
 import {
   cancelSaleSchema, confirmSaleSchema, correctSaleSchema, createSaleSchema, DomainError,
-  saleTotal, type SaleLineInput
+  saleTotal, type Capability, type SaleLineInput
 } from "@youngkingz/contracts";
 import type { Actor } from "../iam/authorization.js";
-import { audit, executeOperation, type Tx } from "../system/operations.js";
+import { audit, type Tx } from "../system/operations.js";
 import { assertDiscountAuthority, assertProductLines, loadSale, currentLines, resolveSaleLines, saleSnapshot, settledMinor } from "./domain.js";
-import { checkRevision, conflict, lockBusiness, requireCapability } from "../h05/domain.js";
+import { checkRevision, conflict, executeFinancialCommand, requireCapability } from "../h05/domain.js";
 
 /**
  * H05 · CAP-05-01 Sales · comandos.
@@ -26,13 +26,12 @@ export async function createSale(actor: Actor, body: unknown, operationId: strin
   const input = createSaleSchema.parse(body);
   assertDiscountAuthority(actor, input.lines);
 
-  return executeOperation({
+  return executeFinancialCommand({
     actor,
     operationId,
     command: "sale.create",
     payload: { ...input, internal: internal ?? null }
-  }, async (tx) => {
-    await lockBusiness(tx, actor.businessId);
+  }, input.lines.some((line) => line.discountMinor > 0) ? ["sales.create", "sales.discount"] : ["sales.create"], async (tx) => {
     if (input.attendanceId) {
       const [existing] = await tx`select id from sales.sales where business_id=${actor.businessId}
         and attendance_id=${input.attendanceId} and status<>'CANCELLED'`;
@@ -74,13 +73,12 @@ export async function confirmSale(actor: Actor, saleId: string, body: unknown, o
   requireCapability(actor, "sales.confirm");
   const input = confirmSaleSchema.parse(body);
 
-  return executeOperation({
+  return executeFinancialCommand({
     actor,
     operationId,
     command: "sale.confirm",
     payload: { saleId, ...input }
-  }, async (tx) => {
-    await lockBusiness(tx, actor.businessId);
+  }, ["sales.confirm"], async (tx) => {
     const sale = await loadSale(tx, actor.businessId, saleId, true);
     if (sale.status === "CONFIRMED") {
       throw new DomainError("SALE_ALREADY_CONFIRMED", "La venta ya está confirmada", 409);
@@ -133,13 +131,12 @@ export async function cancelSale(actor: Actor, saleId: string, body: unknown, op
   requireCapability(actor, "sales.cancel");
   const input = cancelSaleSchema.parse(body);
 
-  return executeOperation({
+  return executeFinancialCommand({
     actor,
     operationId,
     command: "sale.cancel",
     payload: { saleId, ...input }
-  }, async (tx) => {
-    await lockBusiness(tx, actor.businessId);
+  }, ["sales.cancel"], async (tx) => {
     const sale = await loadSale(tx, actor.businessId, saleId, true);
     if (sale.status === "CANCELLED") throw new DomainError("SALE_ALREADY_CANCELLED", "La venta ya está anulada", 409);
     checkRevision(sale.revision, input.expectedRevision);
@@ -169,17 +166,19 @@ export async function cancelSale(actor: Actor, saleId: string, body: unknown, op
  * de la nueva revisión. El before/after íntegro queda en
  * `corrections.corrections`.
  */
-export async function correctSale(actor: Actor, saleId: string, body: unknown, operationId: string) {
+export async function correctSale(actor: Actor, saleId: string, body: unknown, operationId: string, assisted = false) {
   requireCapability(actor, "sales.correct");
   const input = correctSaleSchema.parse(body);
+  const capabilities: Capability[] = ["sales.correct"];
+  if (assisted) capabilities.push("corrections.create");
+  if (input.lines?.some((line) => line.discountMinor > 0)) capabilities.push("sales.discount");
 
-  return executeOperation({
+  return executeFinancialCommand({
     actor,
     operationId,
     command: "sale.correct",
     payload: { saleId, ...input }
-  }, async (tx) => {
-    await lockBusiness(tx, actor.businessId);
+  }, capabilities, async (tx) => {
     const sale = await loadSale(tx, actor.businessId, saleId, true);
     if (sale.status === "CANCELLED") throw new DomainError("SALE_ALREADY_CANCELLED", "La venta está anulada", 409);
     checkRevision(sale.revision, input.expectedRevision);

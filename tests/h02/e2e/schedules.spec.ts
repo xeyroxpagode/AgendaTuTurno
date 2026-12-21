@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { randomUUID } from "node:crypto";
-import { cleanupContext, createOwnerContext } from "../../h01/e2e/helpers";
+import { cleanupContext, createOwnerContext, mirrorBrowserSession } from "../../h01/e2e/helpers";
 
 let ctx: Awaited<ReturnType<typeof createOwnerContext>>;
 test.setTimeout(90_000);
@@ -26,9 +26,15 @@ async function createStaff(label: string) {
 async function login(page: import("@playwright/test").Page) {
   await page.goto("/login");
   await page.getByLabel("Correo").fill(ctx.email);
-  await page.getByLabel("Contraseña").fill(ctx.password);
+  await page.getByLabel("Contraseña", { exact: true }).fill(ctx.password);
+  const signed = page.waitForResponse((response) =>
+    new URL(response.url()).pathname.endsWith("/auth/v1/token") && response.request().method() === "POST");
   await page.getByRole("button", { name: "Ingresar" }).click();
-  await expect(page).toHaveURL(/\/team/);
+  expect((await signed).status()).toBe(200);
+  await expect.poll(async () => (await page.context().cookies()).some((cookie) => cookie.name.endsWith("-auth-token"))).toBe(true);
+  await mirrorBrowserSession(page);
+  await page.goto("/inicio-equipo");
+  await expect(page).toHaveURL(/\/resumen$/);
 }
 
 async function openSchedule(page: import("@playwright/test").Page, staffId: string) {
@@ -88,14 +94,26 @@ test("H02.U03 editor blocks overlapping blocks before saving", async ({ page }) 
   await expect(page.getByRole("button", { name: "Guardar horarios" })).toBeDisabled();
 });
 
-test("H02.U03 team list shows a daily schedule summary per member", async ({ page }) => {
+test("H02.U03 team list shows every member and the schedule is consulted in the member editor", async ({ page }) => {
+  const staffId = await createStaff("Jornada");
   await login(page);
-  const row = page.locator(".staff-row", { hasText: "Barbero Horario" });
-  await expect(row).toBeAttached();
-  const backToTeam=page.getByRole("button",{name:"Volver al equipo",exact:true});
-  if(await backToTeam.isVisible())await backToTeam.click();
+  await page.goto("/team");
+  const row = page.locator(".staff-row", { hasText: "Barbero Jornada" });
   await expect(row).toBeVisible();
-  await expect(row.locator(".schedule-today")).toBeVisible();
+  await row.click();
+  const schedule = page.getByRole("link", { name: /^Jornada habitual/ });
+  await expect(schedule).toHaveAttribute("href", `/team/${staffId}/schedule`);
+  await schedule.click();
+  await expect(page.getByRole("heading", { name: "Semana", exact: true })).toBeVisible();
+  const monday = page.locator(".day-block", { has: page.getByRole("heading", { name: "Lunes", exact: true }) });
+  await monday.getByRole("button", { name: "Agregar bloque", exact: true }).click();
+  await monday.getByLabel("Lunes inicio", { exact: true }).fill("10:00");
+  await monday.getByLabel("Lunes fin", { exact: true }).fill("18:00");
+  await page.getByRole("button", { name: "Guardar horarios", exact: true }).click();
+  await expect(page.getByText("El horario semanal fue guardado.", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(monday.getByLabel("Lunes inicio", { exact: true })).toHaveValue("10:00");
+  await expect(monday.getByLabel("Lunes fin", { exact: true })).toHaveValue("18:00");
 });
 
 test("H02.U03 weekly editor meets accessibility baseline and reconciles a lost save response", async ({ page }) => {

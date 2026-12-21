@@ -18,7 +18,7 @@ const SCHEDULE = "courses.sessions.manage" as const;
 export async function createCourse(actor: Actor, raw: unknown, operationId: string) {
   authorizationService.require(actor, MANAGE);
   const input = createCourseSchema.parse(raw);
-  return executeOperation({ operationId, command: "course.create", actor, payload: input }, async (tx) => {
+  return executeOperation({ operationId, command: "course.create", actor, payload: input, authorizeReplay: (tx) => revalidateAuthority(tx, actor, MANAGE) }, async (tx) => {
     const [course] = await tx`
       insert into courses.courses(business_id, title, summary, description, contact_channel, contact_value, created_by_account_id, operation_id)
       values (${actor.businessId}, ${input.title}, ${input.summary ?? null}, ${input.description ?? null},
@@ -34,7 +34,7 @@ export async function createCourse(actor: Actor, raw: unknown, operationId: stri
 export async function updateCourse(actor: Actor, courseId: string, raw: unknown, operationId: string) {
   authorizationService.require(actor, MANAGE);
   const input = updateCourseSchema.parse(raw);
-  return executeOperation({ operationId, command: "course.update", actor, payload: { courseId, ...input } }, async (tx) => {
+  return executeOperation({ operationId, command: "course.update", actor, payload: { courseId, ...input }, authorizeReplay: (tx) => revalidateAuthority(tx, actor, MANAGE) }, async (tx) => {
     const course = await requireCourse(actor.businessId, courseId, tx);
     if (Number(course.revision) !== input.revision) throw new DomainError("STALE_REVISION", "Course revision is stale", 409);
     if (course.status === "CANCELLED") throw new DomainError("SESSION_STATE_INVALID", "A cancelled course cannot be edited", 409);
@@ -59,7 +59,7 @@ export async function updateCourse(actor: Actor, courseId: string, raw: unknown,
 
 async function changePublication(actor: Actor, courseId: string, operationId: string, target: "PUBLISHED" | "UNPUBLISHED") {
   authorizationService.require(actor, PUBLISH);
-  return executeOperation({ operationId, command: `course.${target.toLowerCase()}`, actor, payload: { courseId } }, async (tx) => {
+  return executeOperation({ operationId, command: `course.${target.toLowerCase()}`, actor, payload: { courseId }, authorizeReplay: (tx) => revalidateAuthority(tx, actor, PUBLISH) }, async (tx) => {
     const course = await requireCourse(actor.businessId, courseId, tx);
     if (target === "PUBLISHED" && !["DRAFT", "UNPUBLISHED"].includes(String(course.status))) throw new DomainError("SESSION_STATE_INVALID", "Course cannot be published from this state", 409);
     if (target === "UNPUBLISHED" && String(course.status) !== "PUBLISHED") throw new DomainError("SESSION_STATE_INVALID", "Course is not published", 409);
@@ -85,7 +85,10 @@ export function unpublishCourse(actor: Actor, courseId: string, operationId: str
 export async function scheduleSession(actor: Actor, raw: unknown, operationId: string) {
   const parsed = scheduleCourseSessionSchema.parse(raw);
   authorizationService.require(actor, SCHEDULE, { staffMemberId: parsed.instructorStaffMemberId });
-  return executeOperation({ operationId, command: "session.schedule", actor, payload: parsed }, async (tx) => {
+  return executeOperation({
+    operationId, command: "session.schedule", actor, payload: parsed,
+    authorizeReplay: (tx) => revalidateAuthority(tx, actor, SCHEDULE, { staffMemberId: parsed.instructorStaffMemberId }),
+  }, async (tx) => {
     const course = await requireCourse(actor.businessId, parsed.courseId, tx);
     if (course.status === "CANCELLED") throw new DomainError("SESSION_STATE_INVALID", "No se pueden programar sesiones de un curso cancelado", 409);
     await assertInstructorEligible(tx, actor.businessId, parsed.instructorStaffMemberId);
@@ -109,7 +112,7 @@ export async function scheduleSession(actor: Actor, raw: unknown, operationId: s
 
 export async function cancelCourse(actor: Actor, courseId: string, operationId: string) {
   authorizationService.require(actor, MANAGE);
-  return executeOperation({ operationId, command: "course.cancel", actor, payload: { courseId } }, async (tx) => {
+  return executeOperation({ operationId, command: "course.cancel", actor, payload: { courseId }, authorizeReplay: (tx) => revalidateAuthority(tx, actor, MANAGE) }, async (tx) => {
     await lockAvailabilityGuard(tx, actor.businessId);
     const course = await requireCourse(actor.businessId, courseId, tx);
     if (String(course.status) === "CANCELLED") throw new DomainError("SESSION_STATE_INVALID", "Course is already cancelled", 409);

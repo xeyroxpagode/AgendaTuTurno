@@ -13,7 +13,7 @@ import { resolveSlot } from "../../availability/queries.js";
 import { claimAllocation } from "../../availability/allocation.js";
 import { verifyQuote } from "../domain/quote.js";
 import { computeReservationSnapshot, toPolicySnapshot } from "../domain/reservation.js";
-import { issueGuestToken, intentProofDigest, encryptEnvelope, CURRENT_KEY_VERSION } from "../security/guest-access.js";
+import { issueGuestToken, intentProofDigest, safeEqualBase64Url, encryptEnvelope, CURRENT_KEY_VERSION } from "../security/guest-access.js";
 
 const CONFIRM_COMMAND = "booking.reservation.confirm";
 const ENVELOPE_TTL_HOURS = 24;
@@ -33,6 +33,7 @@ export type ConfirmClientInput = {
   quoteToken: string;
   contact: { name: string; phone: string; email?: string | null };
   operationId: string;
+  authorize?: (tx: Tx) => Promise<void>;
 };
 
 export type ConfirmResult = {
@@ -106,12 +107,14 @@ type ConfirmContext = {
   principalType: "GUEST_INTENT" | "CLIENT";
   actorAccountId: string | null;
   guestDelivery: { intentId: string; intentProof: string } | null;
+  authorize?: (tx: Tx) => Promise<void>;
 };
 
 /** Núcleo transaccional único Reservation + Allocation (U03/U04). */
 async function performConfirm(tx: Tx, ctx: ConfirmContext): Promise<ConfirmResult> {
   const { businessId, quote, operationId } = ctx;
   await lockAvailabilityGuard(tx, businessId);
+  await ctx.authorize?.(tx);
 
   const currentTerms = await loadTerms(tx, businessId, quote.serviceIds);
   if (currentTerms.length !== quote.items.length) throw new DomainError("COMMERCIAL_TERMS_CHANGED", "Terms changed since quote; re-quote required", 409);
@@ -226,6 +229,13 @@ export async function confirmGuestBooking(input: ConfirmGuestInput): Promise<Con
     command: CONFIRM_COMMAND,
     principal,
     payload: { quoteToken: input.quoteToken, intentId: input.intentId, contact: input.contact },
+    authorizeReplay: async (tx) => {
+      const [stored] = await tx`select intent_proof_digest digest from booking.guest_delivery_envelopes
+        where business_id=${input.businessId} and operation_id=${input.operationId} and consumed_at is null`;
+      if (!stored || !safeEqualBase64Url(principal.proofDigest, String(stored.digest))) {
+        throw new DomainError("GUEST_ACCESS_INVALID", "Intent proof mismatch", 403);
+      }
+    },
   }, async (tx) => performConfirm(tx, {
     businessId: input.businessId,
     quote,
@@ -255,6 +265,7 @@ export async function confirmClientBooking(input: ConfirmClientInput): Promise<C
     command: CONFIRM_COMMAND,
     principal,
     payload: { quoteToken: input.quoteToken, accountId: input.accountId },
+    authorizeReplay: input.authorize,
   }, async (tx) => performConfirm(tx, {
     businessId: quote.businessId,
     quote,
@@ -265,6 +276,7 @@ export async function confirmClientBooking(input: ConfirmClientInput): Promise<C
     principalType: "CLIENT",
     actorAccountId: input.accountId,
     guestDelivery: null,
+    authorize: input.authorize,
   }));
 
   return { ...result.data, replayed: result.replayed };

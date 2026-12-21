@@ -10,11 +10,21 @@ export function BusinessPicker({ businesses, label }: { businesses: PublicBusine
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState("");
   const search = normalized(query.trim());
-  const filtered = businesses.filter(({ name }) => !search || normalized(name).includes(search));
+  const nameCounts = new Map<string, number>();
+  for (const { name } of businesses) {
+    const key = normalized(name.trim());
+    nameCounts.set(key, (nameCounts.get(key) ?? 0) + 1);
+  }
+  const options = businesses.map(({ id, name, location, tagline }) => {
+    const duplicate = (nameCounts.get(normalized(name.trim())) ?? 0) > 1;
+    const detail = duplicate ? location?.trim() || tagline?.trim() : "";
+    return { id, name: detail ? `${name} · ${detail}` : name, location };
+  });
+  const filtered = options.filter(({ name, location }) => !search || normalized(`${name} ${location ?? ""}`).includes(search));
   const selectedVisible = filtered.some(({ id }) => id === selected);
 
   return <div className="store-picker">
-    {businesses.length > 8 && <Field type="search" label="Buscar por nombre" value={query}
+    {businesses.length > 8 && <Field type="search" label="Buscar por nombre o ubicación" value={query}
       onChange={(event) => setQuery(event.target.value)} />}
     <label className="yk-field">
       <span>{label}</span>

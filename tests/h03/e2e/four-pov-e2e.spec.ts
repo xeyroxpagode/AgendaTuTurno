@@ -56,7 +56,7 @@ test.afterAll(async () => {
 async function login(page: Page, email: string, password = "YoungKingz-E2E!26") {
   await page.goto("/login");
   await page.getByLabel("Correo").fill(email);
-  await page.getByLabel("Contraseña").fill(password);
+  await page.getByLabel("Contraseña", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Ingresar" }).click();
   await expect(page).toHaveURL(/\/(resumen|team|agenda|account)(\?|$)/);
 }

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import postgres, { type Sql } from "postgres";
-import { mirrorLocalProviderToken, readLocalBrowserAccessToken, requireLocalAuthFixture } from "../../support/local-auth-fixture";
+import { mirrorLocalAuthUser, mirrorLocalProviderToken, readLocalBrowserAccessToken, requireLocalAuthFixture } from "../../support/local-auth-fixture";
 
 export interface H01Ctx {
   admin: SupabaseClient;
@@ -43,6 +43,7 @@ export async function createOwnerContext(): Promise<H01Ctx> {
     await db`create table auth.users (id uuid primary key, email text, phone text)`;
     await db`insert into auth.users(id,email) values (${authUserId},${email})`;
   }
+  if (authUsers) await mirrorLocalAuthUser(db, dbUrl, authUserId, email);
   const [biz] = await db`insert into business.businesses(provisioning_key,display_name,timezone,status) values (${`e2e-${suffix}`},'Young Kingz E2E','America/Argentina/Buenos_Aires','ACTIVE') returning id`;
   const [person] = await db`insert into iam.persons(first_name,last_name) values ('Owner','H01 Test') returning id`;
   const [staff] = await db`insert into team.staff_members(business_id,person_id,employment_status,access_status) values (${biz.id},${person.id},'ACTIVE','ACTIVE') returning id`;

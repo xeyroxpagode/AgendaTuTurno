@@ -20,6 +20,7 @@ export type CancelInput = {
   reason?: string;
   operationId: string;
   bypassCutoff?: boolean;
+  authorize?: (tx: Tx) => Promise<void>;
   now?: Date;
 };
 
@@ -37,8 +38,10 @@ export async function cancelBooking(input: CancelInput): Promise<{ reservationId
     command: CANCEL_COMMAND,
     principal: principalOp,
     payload: { reservationId: input.reservationId, expectedRevision: input.expectedRevision, reason: input.reason },
+    authorizeReplay: input.authorize,
   }, async (tx) => {
     await lockAvailabilityGuard(tx, input.businessId);
+    await input.authorize?.(tx);
 
     const [reservation] = await tx`select id,status,revision,staff_member_id "staffMemberId",starts_at "startsAt",current_allocation_id "currentAllocationId",policy_snapshot "policySnapshot",owner_type "ownerType",owner_account_id "ownerAccountId" from booking.reservations where business_id=${input.businessId} and id=${input.reservationId} for update`;
     if (!reservation) throw new DomainError("BOOKING_NOT_FOUND", "Reservation not found", 404);
@@ -66,6 +69,12 @@ export async function cancelBooking(input: CancelInput): Promise<{ reservationId
 
     await tx`insert into booking.reservation_events(business_id,reservation_id,sequence,event_type,operation_id,principal_type,changes,reason_code)
       values (${input.businessId},${input.reservationId},${await nextSeq(tx, input.businessId, input.reservationId)},'RESERVATION_CANCELLED',${input.operationId},${input.principal === "STAFF" ? "STAFF" : input.principal === "CLIENT" ? "CLIENT" : "GUEST_RESERVATION"},${JSON.stringify({ status: { before: "CONFIRMED", after: "CANCELLED" } })}::jsonb,${input.reason ?? null})`;
+
+    if (input.principal === "STAFF" && input.bypassCutoff) {
+      await tx`insert into booking.reservation_events(business_id,reservation_id,sequence,event_type,operation_id,principal_type,changes,reason_code)
+        values (${input.businessId},${input.reservationId},${await nextSeq(tx, input.businessId, input.reservationId)},'STAFF_EXCEPTION_APPLIED',${input.operationId},'STAFF',
+          ${JSON.stringify({ overrideType: "cancel", reason: input.reason, actorAccountId: input.accountId })}::jsonb,${input.reason ?? null})`;
+    }
 
     await tx`insert into system.audit_events(business_id,actor_account_id,operation_id,action,capability,scope,resource_type,resource_id,outcome,changes)
       values (${input.businessId},${input.accountId ?? null},${input.operationId},'booking.reservation.cancelled','bookings.read',${JSON.stringify({ type: "BUSINESS", businessId: input.businessId })}::jsonb,'RESERVATION',${input.reservationId},'SUCCEEDED',${JSON.stringify({ reason: input.reason ?? null })}::jsonb)`;

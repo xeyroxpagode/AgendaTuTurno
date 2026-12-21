@@ -34,9 +34,9 @@ test.afterAll(async () => {
 async function login(page: import("@playwright/test").Page) {
   await page.goto("/login");
   await page.getByLabel("Correo").fill(ctx.email);
-  await page.getByLabel("Contraseña").fill(ctx.password);
+  await page.getByLabel("Contraseña", { exact: true }).fill(ctx.password);
   await page.getByRole("button", { name: "Ingresar" }).click();
-  await expect(page).toHaveURL(/\/team/);
+  await expect(page).toHaveURL(/\/resumen/);
 }
 
 test("H03.U01 E2E Owner: leer cliente en listado y abrir detalle", async ({ page }) => {
@@ -44,6 +44,7 @@ test("H03.U01 E2E Owner: leer cliente en listado y abrir detalle", async ({ page
   await login(page);
 
   // Navegar a Clientes
+  await page.getByRole("link", { name: "Más" }).first().click();
   await page.getByRole("link", { name: "Clientes" }).click();
   await expect(page.locator("h1.page-title")).toHaveText("Clientes");
 
@@ -51,8 +52,10 @@ test("H03.U01 E2E Owner: leer cliente en listado y abrir detalle", async ({ page
   await expect(page.locator(".staff-name", { hasText: "Cliente E2E Inicial" })).toBeVisible();
 
   // Abrir detalle
-  await page.locator(".staff-name", { hasText: "Cliente E2E Inicial" }).first().click();
+  await page.locator("a.staff-row", { hasText: "Cliente E2E Inicial" }).first().click();
+  await expect(page).toHaveURL(/ficha=/);
   await expect(page.getByRole("heading", { name: "Cliente E2E Inicial", exact: false })).toBeVisible();
+  await page.locator("summary", { hasText: "Más información de la ficha" }).click();
   await expect(page.getByText("Juan Pérez")).toBeVisible();
 });
 
@@ -72,15 +75,15 @@ test("H03.U01 E2E Barbero no accede a Clientes", async ({ page }) => {
 
   await page.goto("/login");
   await page.getByLabel("Correo").fill(barberEmail);
-  await page.getByLabel("Contraseña").fill(barberPassword);
+  await page.getByLabel("Contraseña", { exact: true }).fill(barberPassword);
   await page.getByRole("button", { name: "Ingresar" }).click();
-  await expect(page).toHaveURL(/\/team/);
+  await expect(page).toHaveURL(/\/agenda/);
 
   // El barbero no debe ver el enlace Clientes
   await expect(page.getByRole("link", { name: "Clientes" })).toHaveCount(0);
 
   // Acceso directo a /clients debe denegar y redirigir a /account
   await page.goto("/clients");
-  await expect(page).toHaveURL(/\/account/);
-  await expect(page.getByRole("heading", { name: "Mi cuenta" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Acceso restringido" })).toBeVisible();
+  await expect(page.locator(".directory-list")).toHaveCount(0);
 });

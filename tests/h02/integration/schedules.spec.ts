@@ -4,13 +4,14 @@ import postgres from "postgres";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../../../apps/api/src/app";
+import { mirrorLocalAuthSession, mirrorLocalAuthUser, requireLocalAuthFixture } from "../../support/local-auth-fixture";
 
 const databaseUrl = process.env.DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:55322/postgres";
 const supabaseUrl = process.env.SUPABASE_URL ?? "http://127.0.0.1:55321";
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
 const anonKey = process.env.SUPABASE_ANON_KEY ?? process.env.SUPABASE_PUBLISHABLE_KEY ?? serviceKey;
 const db = postgres(databaseUrl, { prepare: false, max: 10 });
-const password = "YoungKingz-U03!26";
+const password = `Qa-${randomUUID()}!x`;
 const suffix = randomUUID().slice(0, 8);
 const authUserIds: string[] = [];
 let admin: SupabaseClient;
@@ -34,24 +35,17 @@ async function signIn(email: string) {
   const client = createClient(supabaseUrl, anonKey, { auth: { persistSession: false } });
   const result = await client.auth.signInWithPassword({ email, password });
   if (result.error) throw result.error;
-  return result.data.session!.access_token;
-}
-// Purge orphaned throwaway identities from any previously aborted run so createUser
-// never collides on a claimable email.
-async function purgeTestUsers() {
-  for (let page = 1; page < 50; page += 1) {
-    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
-    if (error || !data?.users) return;
-    const victims = data.users.filter((user) => (user.email ?? "").endsWith("@example.test"));
-    for (const victim of victims) await admin.auth.admin.deleteUser(victim.id).catch(() => undefined);
-    if (data.users.length < 200) return;
-  }
+  const session = result.data.session;
+  if (!session) throw new Error("GoTrue sign-in did not return a session");
+  await mirrorLocalAuthSession(db, databaseUrl, session);
+  return session.access_token;
 }
 async function createActor(businessId: string, role: "OWNER" | "RECEPTIONIST" | "BARBER") {
   const email = `${role.toLowerCase()}-${suffix}-${randomUUID().slice(0, 6)}@example.test`;
   const created = await admin.auth.admin.createUser({ email, password, email_confirm: true });
   if (created.error) throw created.error;
   authUserIds.push(created.data.user.id);
+  await mirrorLocalAuthUser(db, databaseUrl, created.data.user.id, email);
   const [person] = await db`insert into iam.persons(first_name, last_name) values (${role}, ${suffix}) returning id`;
   const [staff] = await db`insert into team.staff_members(business_id, person_id, employment_status, access_status) values (${businessId}, ${person!.id}, 'ACTIVE', 'ACTIVE') returning id`;
   const [account] = await db`insert into iam.user_accounts(person_id, auth_user_id, verified_email, status) values (${person!.id}, ${created.data.user.id}, ${email}, 'ACTIVE') returning id`;
@@ -78,9 +72,9 @@ const day = (pairs: [string, string][]) => pairs.map(([start, end]) => ({ start,
 const week = (MONDAY: [string, string][] = [], TUESDAY: [string, string][] = []) => ({ MONDAY: day(MONDAY), TUESDAY: day(TUESDAY) });
 
 beforeAll(async () => {
+  requireLocalAuthFixture(databaseUrl, supabaseUrl);
   if (!serviceKey) throw new Error("SUPABASE_SERVICE_ROLE_KEY is required");
   admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  await purgeTestUsers();
   const [a] = await db`insert into business.businesses(provisioning_key, display_name, timezone, status) values (${`u03-a-${suffix}`}, 'U03 A', 'America/Argentina/Buenos_Aires', 'ACTIVE') returning id`;
   const [b] = await db`insert into business.businesses(provisioning_key, display_name, timezone, status) values (${`u03-b-${suffix}`}, 'U03 B', 'UTC', 'ACTIVE') returning id`;
   businessA = a!.id;
@@ -255,6 +249,7 @@ describe("H02.U03 authorization, delegation, and multi-role context", () => {
     const created = await admin.auth.admin.createUser({ email, password, email_confirm: true });
     if (created.error) throw created.error;
     authUserIds.push(created.data.user.id);
+  await mirrorLocalAuthUser(db, databaseUrl, created.data.user.id, email);
     const [person] = await db`insert into iam.persons(first_name, last_name) values ('Multi', ${suffix}) returning id`;
     const [staff] = await db`insert into team.staff_members(business_id, person_id, employment_status, access_status) values (${businessA}, ${person!.id}, 'ACTIVE', 'ACTIVE') returning id`;
     const [account] = await db`insert into iam.user_accounts(person_id, auth_user_id, verified_email, status) values (${person!.id}, ${created.data.user.id}, ${email}, 'ACTIVE') returning id`;

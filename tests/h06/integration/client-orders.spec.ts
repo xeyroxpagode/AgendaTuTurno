@@ -141,4 +141,49 @@ describe("H010 V5 — pedidos privados Client H06", () => {
       .rejects.toMatchObject({ code: "ORDER_NOT_OWNED", statusCode: 404 });
     expect(await staffOrderDetail(qa.owner, own)).toMatchObject({ status: "CANCELLED", revision: 2 });
   });
+
+  it("TP28 · solicitud Client: DTO propio, una intención, sin CRM automático", async () => {
+    const qa = await fixture();
+    const [item] = await database.client`select sku from inventory.items where business_id=${qa.businessId} limit 1`;
+    const body = { businessId: qa.businessId, lines: [{ sku: String(item!.sku), quantity: 1 }] };
+
+    // Vínculo verificado → pedido con DTO Client acotado (sin campos Staff).
+    const operationId = op();
+    const created = await orderRequest({ kind: "CLIENT", businessId: qa.businessId, accountId: qa.accountId }, body, operationId);
+    const client = created.data as Record<string, unknown>;
+    for (const forbidden of ["locationId", "saleId", "checkoutId", "sourceReference", "requestedSnapshot", "confirmedSnapshot"]) {
+      expect(client).not.toHaveProperty(forbidden);
+      expect(JSON.stringify(client.lines)).not.toContain(forbidden);
+    }
+    expect(client).toMatchObject({ businessId: qa.businessId, status: "REQUESTED" });
+    // Replay: mismo operationId devuelve el mismo pedido, sin duplicar.
+    const replay = await orderRequest({ kind: "CLIENT", businessId: qa.businessId, accountId: qa.accountId }, body, operationId);
+    expect(replay.replayed).toBe(true);
+    expect(replay.data).toEqual(created.data);
+    // Reuso del operationId con otro payload: conflicto de idempotencia.
+    await expect(orderRequest({ kind: "CLIENT", businessId: qa.businessId, accountId: qa.accountId }, { ...body, lines: [{ sku: String(item!.sku), quantity: 2 }] }, operationId))
+      .rejects.toMatchObject({ code: "IDEMPOTENCY_CONFLICT" });
+
+    // Cuenta sin vínculo: se rechaza y NO se crea ficha CRM ni pedido.
+    const unlinked = await clientAccount();
+    const profilesBefore = await sqlCount("select count(*)::int n from clients.client_profiles where business_id=$1", [qa.businessId]);
+    await expect(orderRequest({ kind: "CLIENT", businessId: qa.businessId, accountId: unlinked }, body, op()))
+      .rejects.toMatchObject({ code: "ORDER_NOT_OWNED", statusCode: 404 });
+    expect(await sqlCount("select count(*)::int n from clients.client_profiles where business_id=$1", [qa.businessId])).toBe(profilesBefore);
+    // Tampoco se fusiona por teléfono: la cuenta sin vínculo no hereda el perfil de otra.
+    expect(await sqlCount("select count(*)::int n from clients.client_account_links where account_id=$1", [unlinked])).toBe(0);
+
+    // Perfil forjado: el clientProfileId del body debe ser el del vínculo.
+    await expect(orderRequest({ kind: "CLIENT", businessId: qa.businessId, accountId: qa.accountId }, { ...body, clientProfileId: crypto.randomUUID() }, op()))
+      .rejects.toMatchObject({ code: "ORDER_NOT_OWNED" });
+
+    // Otro negocio/otra cuenta: no accede al pedido ajeno.
+    await expect(orderCancel({ kind: "CLIENT", businessId: qa.businessId, accountId: qa.otherAccountId }, String(client.id), { expectedRevision: 1, reason: "Prueba ajena" }, op()))
+      .rejects.toMatchObject({ code: "ORDER_NOT_FOUND" });
+
+    // Vínculo revocado: el replay vuelve a autorizar y se deniega.
+    await database.client`update clients.client_account_links set revoked_at=now() where business_id=${qa.businessId} and account_id=${qa.accountId}`;
+    await expect(orderRequest({ kind: "CLIENT", businessId: qa.businessId, accountId: qa.accountId }, body, operationId))
+      .rejects.toMatchObject({ code: "ORDER_NOT_OWNED", statusCode: 404 });
+  });
 });

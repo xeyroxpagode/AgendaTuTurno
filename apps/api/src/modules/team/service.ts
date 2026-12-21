@@ -1,9 +1,10 @@
+import { businessOrigin } from "../../lib/commercial.js";
 import { createStaffSchema, delegableCapabilities, DomainError, grantSchema, isGrantCompatibleWithRole, lifecycleSchema, roles, updateRolesSchema, updateStaffSchema, type RoleCode } from "@youngkingz/contracts";
 import type { Actor } from "../iam/authorization.js";
 import { assertActorStillAuthorized } from "../iam/staff-authority.js";
 import { audit, executeOperation, type Tx } from "../system/operations.js";
 import { createOpaqueToken } from "../../lib/crypto.js";
-import { database, runtime, supabaseAdmin } from "../../lib/runtime.js";
+import { database, supabaseAdmin } from "../../lib/runtime.js";
 import { rows, sql } from "../../lib/sql.js";
 import { lockAvailabilityGuard } from "../availability/guard.js";
 
@@ -62,7 +63,7 @@ export async function createStaff(actor: Actor, raw: unknown, id: string) {
     return { id: staff!.id as string, revision: Number(staff!.revision), invitationId };
   });
   if (input.inviteNow && input.email && result.data.invitationId && !result.replayed) {
-    const { error } = await supabaseAdmin.auth.admin.inviteUserByEmail(input.email, { redirectTo: `${runtime.webOrigin}/activate?invitation=${result.data.invitationId}` });
+    const { error } = await supabaseAdmin.auth.admin.inviteUserByEmail(input.email, { redirectTo: `${await businessOrigin(actor.businessId)}/activate?invitation=${result.data.invitationId}` });
     await database.client`update iam.account_invitations set delivery_status=${error ? "FAILED" : "SENT"},delivery_error_code=${error?.code ?? null},updated_at=now() where id=${result.data.invitationId}`;
   }
   return result;

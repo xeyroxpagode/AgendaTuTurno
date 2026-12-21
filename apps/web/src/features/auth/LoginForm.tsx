@@ -52,7 +52,7 @@ export function LoginForm({ reason }: { reason?: string }) {
     <form className="auth-card stack" onSubmit={submit}>
       <div>
         <span className="eyebrow">Acceso Staff</span>
-        <h2>Volvé a tu equipo.</h2>
+        <h1>Ingresá a tu equipo</h1>
       </div>
       {reason === "expired" && <p className="notice" role="status">Tu sesión venció. Iniciá sesión nuevamente.</p>}
       {reason === "restricted" && <ErrorState title="Acceso restringido" message="Tu acceso está restringido. Contactá a un Dueño." />}

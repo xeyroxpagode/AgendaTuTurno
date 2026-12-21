@@ -44,7 +44,7 @@ async function createStaff(role: "OWNER" | "RECEPTIONIST" | "BARBER", label: str
 async function login(page: Page, email: string) {
   await page.goto("/login");
   await page.getByLabel("Correo").fill(email);
-  await page.getByLabel("Contraseña").fill(password);
+  await page.getByLabel("Contraseña", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Ingresar", exact: true }).click();
   await expect(page).not.toHaveURL(/\/login/);
 }

@@ -113,6 +113,43 @@ describe("H03.U06 · Attendance desde una reserva legítima (PostgreSQL real)", 
     expect(Number(attendances[0]!.c)).toBe(1);
   });
 
+  it("IT-ATT-01c · TP18 · una atención EN CURSO se retoma, no se duplica", async () => {
+    const reservation = await seedLocalReservation(seed, { staffMemberId: seed.barberStaff, localDate: ABSENCE_DATE_2, startMinute: 540 });
+
+    const first = await registerAttendance({
+      actor: actorFor("BARBER"), reservationId: reservation.reservationId, operationId: randomUUID()
+    });
+    expect(first.status).toBe("IN_PROGRESS");
+
+    // Segunda apertura desde el mismo turno: devuelve la MISMA atención.
+    const second = await registerAttendance({
+      actor: actorFor("BARBER"), reservationId: reservation.reservationId, operationId: randomUUID()
+    });
+    expect(second.attendanceId).toBe(first.attendanceId);
+    expect(second.status).toBe("IN_PROGRESS");
+    expect(second.revision).toBe(first.revision);
+
+    const rows = await database.client`
+      select count(*)::int c from attendance.attendances where reservation_id=${reservation.reservationId}`;
+    expect(Number(rows[0]!.c)).toBe(1);
+
+    // Reception (ámbito compartido) también retoma la misma atención ajena en curso.
+    const shared = await registerAttendance({
+      actor: actorFor("RECEPTIONIST"), reservationId: reservation.reservationId, operationId: randomUUID()
+    });
+    expect(shared.attendanceId).toBe(first.attendanceId);
+
+    // Finalizada la atención, una nueva apertura ya no se permite (terminal única).
+    await setAttendanceState({
+      actor: actorFor("BARBER"), attendanceId: first.attendanceId, status: "COMPLETED",
+      servicesPerformedSnapshot: [{ serviceId: seed.serviceCut, name: "Corte U05", durationMinutes: 30, priceMinor: 10000, currency: "ARS" }],
+      expectedRevision: first.revision, operationId: randomUUID()
+    });
+    await expect(registerAttendance({
+      actor: actorFor("BARBER"), reservationId: reservation.reservationId, operationId: randomUUID()
+    })).rejects.toMatchObject({ code: "CONFLICT" });
+  });
+
   it("CN-10 · una reserva cancelada NO admite atención", async () => {
     const reservation = await seedLocalReservation(seed, { staffMemberId: seed.barberStaff, localDate: ABSENCE_DATE_2, startMinute: 600 });
     // Cancelación coherente: la reserva terminal no conserva allocations ACTIVE.

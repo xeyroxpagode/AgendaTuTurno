@@ -1,3 +1,4 @@
+import { mirrorLocalAuthUser } from "../../support/local-auth-fixture";
 import { expect, test } from "@playwright/test";
 import { createOwnerContext, cleanupContext, signIn, apiRequest, type H01Ctx } from "./helpers";
 
@@ -12,6 +13,8 @@ import { createOwnerContext, cleanupContext, signIn, apiRequest, type H01Ctx } f
  *  - API directa no eleva permisos ni cruza tenants.
  */
 
+let origin: string;
+test.use({trace:"off"});
 let owner: H01Ctx;
 let otherOwner: H01Ctx;
 let barberAuthUserId: string;
@@ -19,12 +22,19 @@ const barberEmail = () => `barber-e2e-${owner.suffix}@example.com`;
 const barberPassword = "YoungKingz-E2E!26";
 
 test.beforeAll(async () => {
+  if (!new URL(process.env.DATABASE_URL!).pathname.endsWith("_rc1")) throw Error("RC1 fixtures only");
   owner = await createOwnerContext();
   otherOwner = await createOwnerContext();
+  const [biz] = await owner.db`select public_slug from business.businesses where id=${owner.businessId}`;
+  origin = `http://${biz!.public_slug}.localhost:${process.env.E2E_WEB_PORT ?? 3100}`;
+  const [policy] = await owner.db`insert into business.booking_policy_versions(business_id,version_number,public_booking_enabled,horizon_calendar_dates,min_lead_minutes,start_step_minutes,cancel_cutoff_minutes,reschedule_cutoff_minutes,created_by)
+    values (${owner.businessId},1,true,30,0,30,120,120,${owner.accountId}) returning id`;
+  await owner.db`insert into business.booking_policy_states(business_id,current_version_id) values (${owner.businessId},${policy!.id})`;
   // Segundo Staff (Barber) en el mismo negocio: identidad real con rol propio.
   const created = await owner.admin.auth.admin.createUser({ email: barberEmail(), password: barberPassword, email_confirm: true });
   if (created.error) throw created.error;
   barberAuthUserId = created.data.user.id;
+  await mirrorLocalAuthUser(owner.db, process.env.DATABASE_URL!, barberAuthUserId, barberEmail());
   const [person] = await owner.db`insert into iam.persons(first_name,last_name) values ('Barber','H01 Test') returning id`;
   const [staff] = await owner.db`insert into team.staff_members(business_id,person_id,employment_status,access_status) values (${owner.businessId},${person.id},'ACTIVE','ACTIVE') returning id`;
   const [account] = await owner.db`insert into iam.user_accounts(person_id,auth_user_id,verified_email,status) values (${person.id},${barberAuthUserId},${barberEmail()},'ACTIVE') returning id`;
@@ -36,39 +46,48 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  if (owner) await cleanupContext(owner);
+  if (owner) {
+    await owner.db`delete from business.booking_policy_states where business_id=${owner.businessId}`;
+    // Policy history is immutable. Unpublish this isolated fixture and
+    // remove only the provider identities we created in this run.
+    for (const id of owner.authUserIds) {
+      const { error } = await owner.admin.auth.admin.deleteUser(id);
+      if (error) throw error;
+    }
+    await owner.db.end();
+  }
   if (otherOwner) await cleanupContext(otherOwner);
 });
 
 test("guest: raíz comercial sin acceso Staff; /login independiente; privadas redirigen", async ({ request }) => {
-  const home = await request.get("/", { maxRedirects: 0 });
+  const home = await request.get("/", { maxRedirects: 0, headers: {host:new URL(origin).host} });
   expect(home.status()).toBe(200);
   const html = await home.text();
   expect(html).not.toContain('href="/login"');
   expect(html).not.toContain("Acceso del equipo");
   expect(html).not.toContain("¿Dónde querés trabajar?");
 
-  const login = await request.get("/login", { maxRedirects: 0 });
+  const login = await request.get("/login", { maxRedirects: 0, headers: {host:new URL(origin).host} });
   expect(login.status()).toBe(200);
 
-  for (const path of ["/agenda", "/finanzas", "/team", "/context"]) {
-    const response = await request.get(path, { maxRedirects: 0 });
+  for (const path of ["/staff/agenda", "/staff/finanzas", "/staff/equipo", "/staff/context"]) {
+    const response = await request.get(path, { maxRedirects: 0, headers: {host:new URL(origin).host} });
     expect(response.status(), path).toBe(307);
     expect(new URL(response.headers()["location"], "http://localhost").pathname, path).toBe("/login");
   }
-  const clientPrivate = await request.get("/cliente/mis-cosas", { maxRedirects: 0 });
+  const clientPrivate = await request.get("/mispedidos", { maxRedirects: 0, headers: {host:new URL(origin).host} });
   expect(clientPrivate.status()).toBe(307);
-  expect(new URL(clientPrivate.headers()["location"], "http://localhost").pathname).toBe("/cliente/ingresar");
+  expect(new URL(clientPrivate.headers()["location"], "http://localhost").pathname).toBe("/ingresar");
 });
 
 test("Staff y dual: la raíz no redirige ni ofrece chooser; entrada Staff por URL directa", async ({ page }) => {
-  await page.goto("/login");
+  await page.goto(origin + "/login");
   await page.getByLabel("Correo", { exact: true }).fill(owner.email);
   await page.getByLabel("Contraseña", { exact: true }).fill(owner.password);
   await page.getByRole("button", { name: "Ingresar", exact: true }).click();
-  await expect(page).toHaveURL(/\/inicio-equipo/);
+  await expect(page).toHaveURL(/\/staff(?:$|[?]|\/(?:agenda|resumen)(?:$|[?]))/);
 
-  await page.goto("/");
+  await page.goto(origin + "/");
   await expect(page).toHaveURL((url) => url.pathname === "/");
   await expect(page.getByRole("heading", { name: "¿Dónde querés trabajar?" })).toHaveCount(0);
   await expect(page.locator('a[href="/login"]')).toHaveCount(0);
@@ -78,7 +97,7 @@ test("Staff y dual: la raíz no redirige ni ofrece chooser; entrada Staff por UR
   const token = await signIn(owner.email, owner.password);
   const bootstrap = await apiRequest(token, "POST", "/v1/client-auth/bootstrap", { firstName: "Owner", lastName: "Dual" });
   test.info().annotations.push({ type: "dual-bootstrap", description: `status ${bootstrap.status}` });
-  await page.goto("/");
+  await page.goto(origin + "/");
   await expect(page).toHaveURL((url) => url.pathname === "/");
   await expect(page.getByRole("heading", { name: "¿Dónde querés trabajar?" })).toHaveCount(0);
   if (bootstrap.status === 200) {
@@ -87,29 +106,29 @@ test("Staff y dual: la raíz no redirige ni ofrece chooser; entrada Staff por UR
   }
 
   // URL Staff directa sigue siendo la entrada independiente.
-  await page.goto("/inicio-equipo");
-  await expect(page).toHaveURL(/\/inicio-equipo/);
+  await page.goto(origin + "/inicio-equipo");
+  await expect(page).toHaveURL(/\/staff(?:$|[?]|\/(?:agenda|resumen)(?:$|[?]))/);
 });
 
 test("Barber: superficies de negocio denegadas server-side; las propias abren", async ({ page }) => {
-  await page.goto("/login");
+  await page.goto(origin + "/login");
   await page.getByLabel("Correo", { exact: true }).fill(barberEmail());
   await page.getByLabel("Contraseña", { exact: true }).fill(barberPassword);
   await page.getByRole("button", { name: "Ingresar", exact: true }).click();
-  await expect(page).toHaveURL(/\/inicio-equipo/);
+  await expect(page).toHaveURL(/\/staff(?:$|[?]|\/(?:agenda|resumen)(?:$|[?]))/);
 
-  await page.goto("/finanzas");
+  await page.goto(origin + "/finanzas");
   await expect(page.getByRole("heading", { name: "Acceso restringido" })).toBeVisible();
-  await page.goto("/team");
+  await page.goto(origin + "/team");
   await expect(page.getByRole("heading", { name: "Acceso restringido" })).toBeVisible();
 
-  await page.goto("/agenda");
+  await page.goto(origin + "/agenda");
   await expect(page.getByRole("heading", { name: "Acceso restringido" })).toHaveCount(0);
   await expect(page.locator("#staff-content")).toBeVisible();
 });
 
 test("Login: error recuperable, mostrar/ocultar contraseña y returnTo validado", async ({ page }) => {
-  await page.goto("/login");
+  await page.goto(origin + "/login");
   await page.getByLabel("Correo", { exact: true }).fill(owner.email);
   await page.getByLabel("Contraseña", { exact: true }).fill("incorrecta!");
   await page.getByRole("button", { name: "Ingresar", exact: true }).click();
@@ -136,16 +155,17 @@ test("Login: error recuperable, mostrar/ocultar contraseña y returnTo validado"
 
   // returnTo externo o de Client: rechazado, aterriza en Staff.
   for (const malicious of ["https://evil.example", "/cliente/mis-cosas", "//evil.example"]) {
-    await page.goto(`/login?returnTo=${encodeURIComponent(malicious)}`);
+    await page.goto(origin + `/login?returnTo=${encodeURIComponent(malicious)}`);
     await page.getByLabel("Correo", { exact: true }).fill(owner.email);
     await page.getByLabel("Contraseña", { exact: true }).fill(owner.password);
     await page.getByRole("button", { name: "Ingresar", exact: true }).click();
-    await expect(page).toHaveURL((url) => url.hostname === "localhost" && !url.pathname.startsWith("/cliente"), { timeout: 15000 });
-    await page.goto("/login");
+    await expect(page).toHaveURL((url) => url.origin === origin && /^\/staff(?:\/|$)/.test(url.pathname), { timeout: 15000 });
+    await page.context().clearCookies();
+    await page.goto(origin + "/login");
   }
 
   // returnTo Staff válido: vuelve al destino original.
-  await page.goto("/agenda");
+  await page.goto(origin + "/agenda");
   await expect(page).toHaveURL(/\/login\?.*returnTo=%2Fagenda/);
   await page.getByLabel("Correo", { exact: true }).fill(owner.email);
   await page.getByLabel("Contraseña", { exact: true }).fill(owner.password);
@@ -154,14 +174,14 @@ test("Login: error recuperable, mostrar/ocultar contraseña y returnTo validado"
 });
 
 test("Navegación: deep link, recarga y back/forward conservan el origen tipado", async ({ page }) => {
-  await page.goto("/login");
+  await page.goto(origin + "/login");
   await page.getByLabel("Correo", { exact: true }).fill(owner.email);
   await page.getByLabel("Contraseña", { exact: true }).fill(owner.password);
   await page.getByRole("button", { name: "Ingresar", exact: true }).click();
   await expect(page).toHaveURL(/\/resumen|\/inicio-equipo/, { timeout: 15000 });
 
   const deepLink = "/historial?returnTo=" + encodeURIComponent("/team?vista=equipo");
-  await page.goto(deepLink);
+  await page.goto(origin + deepLink);
   const back = page.getByRole("link", { name: "Volver al origen" });
   await expect(back).toHaveAttribute("href", "/team?vista=equipo");
 
@@ -171,12 +191,12 @@ test("Navegación: deep link, recarga y back/forward conservan el origen tipado"
 
   // Ida y vuelta con el historial del navegador.
   await page.getByRole("link", { name: "Volver al origen" }).click();
-  await expect(page).toHaveURL(/\/team/);
+  await expect(page).toHaveURL(/\/staff\/equipo/);
   await page.goBack();
   await expect(page).toHaveURL(/\/historial\?returnTo=/);
 
   // returnTo externo: fallback canónico, nunca salida del sitio.
-  await page.goto("/historial?returnTo=" + encodeURIComponent("https://evil.example"));
+  await page.goto(origin + "/historial?returnTo=" + encodeURIComponent("https://evil.example"));
   await expect(page.getByRole("link", { name: "Volver al origen" })).toHaveAttribute("href", "/resumen");
 });
 
@@ -198,6 +218,6 @@ test("API directa: sin UI no eleva permiso ni cruza tenant", async () => {
   expect(own.status).toBe(200);
 
   // Sin sesión, endpoint privado responde 401.
-  const anonymous = await fetch("http://127.0.0.1:4100/v1/staff");
+  const anonymous = await fetch(`http://127.0.0.1:${process.env.E2E_API_PORT ?? 4100}/v1/staff`);
   expect(anonymous.status).toBe(401);
 });

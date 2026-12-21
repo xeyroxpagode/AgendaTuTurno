@@ -13,6 +13,7 @@ import { useStaffAccess } from "@/components/AppShell";
 import { HistoryWorkspace } from "@/features/reporting/HistoryWorkspace";
 import { BlockView } from "@/features/reporting/BlockView";
 import { formatInstant, formatMinor, periodLabel } from "@/features/reporting/format";
+import { civilPeriod } from "@/lib/civil-date";
 import { classifyFailure, type Failure } from "@/features/reporting/failure";
 import { reportingApi, validatePeriod, type Block, type CommercialResponse, type Interval, type MoneyBlockData } from "@/features/reporting/api";
 import { FinanceWorkspace, type ObligationFilter } from "./FinanceWorkspace";
@@ -139,10 +140,14 @@ function PeriodSheet({ period, interval, onDismiss }: { period: Period; interval
 
   return <ModalSurface labelId="finance-period-title" initialFocus="#finance-period-title" className="yk-sheet finance-review" onDismiss={onDismiss}>
     <h2 id="finance-period-title" tabIndex={-1}>Período</h2>
+    {/* TP34 · REV-O01.01: períodos civiles canónicos del negocio (mitad abierta). */}
     <div className="owner-finance-presets">
-      <Button type="button" variant="secondary" onClick={() => apply({ from: "", to: "" })}>Hoy</Button>
-      {today && <Button type="button" variant="secondary" onClick={() => apply({ from: offsetDate(today, -1), to: today })}>Ayer</Button>}
-      {today && <Button type="button" variant="secondary" onClick={() => apply({ from: offsetDate(today, -6), to: offsetDate(today, 1) })}>Últimos 7 días</Button>}
+      {today && <>
+        <Button type="button" variant="secondary" onClick={() => apply(civilPeriod("TODAY", today))}>Hoy</Button>
+        <Button type="button" variant="secondary" onClick={() => apply(civilPeriod("WEEK", today))}>Esta semana</Button>
+        <Button type="button" variant="secondary" onClick={() => apply(civilPeriod("MONTH", today))}>Este mes</Button>
+      </>}
+      {!today && <Button type="button" variant="secondary" onClick={() => apply({ from: "", to: "" })}>Hoy</Button>}
     </div>
     <form className="finance-review" onSubmit={(event) => {
       event.preventDefault();

@@ -17,6 +17,7 @@ const changedPhone = "+5491100000003";
 const staffPhone = "+5491100000001";
 const db = postgres(databaseUrl, { prepare: false, max: 4 });
 const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+const fixtureUsers = new Set<string>();
 
 function base32(value: string): Buffer {
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -47,14 +48,21 @@ async function api(app: Awaited<ReturnType<typeof buildApp>>, method: string, ur
   return { status: response.statusCode, body: response.json() };
 }
 
-async function removePhoneUsers() {
+async function assertFixturePhonesAvailable() {
   for (let page = 1; page <= 10; page += 1) {
     const result = await admin.auth.admin.listUsers({ page, perPage: 200 });
     if (result.error) throw result.error;
     const fixturePhones = [phone, changedPhone, staffPhone].map((value) => value.replace(/^\+/, ""));
-    for (const user of result.data.users.filter((item) => fixturePhones.includes((item.phone ?? "").replace(/^\+/, "")))) await admin.auth.admin.deleteUser(user.id);
+    if (result.data.users.some((item) => fixturePhones.includes((item.phone ?? "").replace(/^\+/, "")))) {
+      throw new Error("El proveedor local ya tiene una identidad con un teléfono reservado para esta prueba");
+    }
     if (result.data.users.length < 200) break;
   }
+}
+
+async function registerFixtureUser(id: string, phone: string, email: string) {
+  fixtureUsers.add(id);
+  await db`insert into auth.users(id,phone,email) values (${id},${phone},${email}) on conflict (id) do nothing`;
 }
 
 interface TestContext {
@@ -94,6 +102,7 @@ async function createTestContext(usePhone: string = phone): Promise<TestContext>
   });
   if (createdUser.error) throw createdUser.error;
   const authUserId = createdUser.data.user.id;
+  await registerFixtureUser(authUserId, usePhone, email);
 
   // Sign in with password to get AAL1 session
   const signed = await client.auth.signInWithPassword({ phone: usePhone, password });
@@ -150,6 +159,7 @@ async function createTestContextPreMfa(usePhone: string = phone): Promise<TestCo
   });
   if (createdUser.error) throw createdUser.error;
   const authUserId = createdUser.data.user.id;
+  await registerFixtureUser(authUserId, usePhone, email);
 
   const signed = await client.auth.signInWithPassword({ phone: usePhone, password });
   if (signed.error) throw signed.error;
@@ -200,6 +210,8 @@ async function cleanupContext(ctx: TestContext) {
   if (ctx.personId) await db`delete from iam.persons where id=${ctx.personId}`;
   // Delete auth user
   await admin.auth.admin.deleteUser(ctx.authUserId);
+  await db`delete from auth.users where id=${ctx.authUserId}`;
+  fixtureUsers.delete(ctx.authUserId);
   await ctx.app?.close();
 }
 
@@ -208,12 +220,17 @@ describe("H03.U02 identidad global Cliente", () => {
 
   beforeAll(async () => {
     if (!serviceKey) throw new Error("SUPABASE_SERVICE_ROLE_KEY is required");
-    await removePhoneUsers();
+    const target = new URL(databaseUrl);
+    const loopback = ["localhost", "127.0.0.1"];
+    const ciDatabase = process.env.CI === "true" && target.port === "5432" && target.pathname === "/postgres";
+    if (!loopback.includes(target.hostname) || (!target.pathname.startsWith("/youngkingz_h03_qa_") && !ciDatabase) ||
+        !loopback.includes(new URL(supabaseUrl).hostname)) throw new Error("Auth Client requiere DB y proveedor QA locales");
+    await assertFixturePhonesAvailable();
     globalApp = await buildApp();
   }, 60_000);
 
   afterAll(async () => {
-    await removePhoneUsers();
+    for (const id of fixtureUsers) await admin.auth.admin.deleteUser(id);
     await globalApp?.close();
     await db.end();
   });
@@ -226,6 +243,7 @@ describe("H03.U02 identidad global Cliente", () => {
     expect(signup.error).toBeNull();
     expect(signup.data.session).toBeNull();
     const authUserId = signup.data.user!.id;
+    fixtureUsers.add(authUserId);
 
     const invalid = await client.auth.verifyOtp({ phone, token: "999999", type: "sms" });
     expect(invalid.error).not.toBeNull();
@@ -235,6 +253,7 @@ describe("H03.U02 identidad global Cliente", () => {
     expect(user.data.user?.phone_confirmed_at).toBeTruthy();
 
     await admin.auth.admin.deleteUser(authUserId);
+    fixtureUsers.delete(authUserId);
   });
 
   it("A01-A04 y C01: OTP solo no hace bootstrap ni accede a recursos privados", async () => {
@@ -399,6 +418,53 @@ describe("H03.U02 identidad global Cliente", () => {
     }
   });
 
+  it("rechaza la recuperación restringida y liga el intento fallido a la sesión y el payload", async () => {
+    const ctx = await createTestContext();
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 4_100));
+      const requested = await ctx.recoveryClient.auth.signInWithOtp({ phone, options: { shouldCreateUser: false } });
+      expect(requested.error).toBeNull();
+      expect((await ctx.recoveryClient.auth.verifyOtp({ phone, token: "222222", type: "sms" })).error).toBeNull();
+      const token = await tokenFor(ctx.recoveryClient);
+      const path = "/v1/client-auth/recovery/complete";
+      const operationId = randomUUID();
+      await db`update iam.user_accounts set status='LOCKED' where id=${ctx.accountId}`;
+      const restricted = await api(ctx.app, "POST", path, {
+        recoveryCode: ctx.recoveryCodes[0], newPassword: changedPassword,
+      }, token, operationId);
+      expect(restricted).toMatchObject({ status: 403, body: { error: { code: "ACCOUNT_RESTRICTED" } } });
+      const issue = await api(ctx.app, "POST", "/v1/client-auth/recovery-codes/issue", { expectedRevision: ctx.identityRevision }, ctx.accessToken);
+      const acknowledge = await api(ctx.app, "POST", "/v1/client-auth/recovery-codes/ack", {
+        expectedRevision: ctx.identityRevision, batchVersion: 1,
+      }, ctx.accessToken);
+      for (const result of [issue, acknowledge]) {
+        expect(result).toMatchObject({ status: 403, body: { error: { code: "ACCOUNT_RESTRICTED" } } });
+      }
+      expect(await db`select id from iam.client_recovery_operations where account_id=${ctx.accountId}`).toHaveLength(0);
+
+      await db`update iam.user_accounts set status='ACTIVE' where id=${ctx.accountId}`;
+      const invalid = { recoveryCode: `YKZ-${randomUUID().replaceAll("-", "")}`, newPassword: changedPassword };
+      for (let i = 0; i < 2; i++) {
+        const denied = await api(ctx.app, "POST", path, invalid, token, operationId);
+        expect(denied).toMatchObject({ status: 403, body: { error: { code: "RECOVERY_CODE_INVALID" } } });
+      }
+      const changed = await api(ctx.app, "POST", path, { ...invalid, newPassword: finalPassword }, token, operationId);
+      expect(changed).toMatchObject({ status: 409, body: { error: { code: "IDEMPOTENCY_CONFLICT" } } });
+      const [attempt] = await db`select status::text status, safe_result_code, request_mac, resolved_at
+        from iam.client_recovery_operations where id=${operationId} and account_id=${ctx.accountId}`;
+      expect(attempt).toMatchObject({
+        status: "FAILED", safe_result_code: "INVALID_PROOF", request_mac: expect.stringMatching(/^[0-9a-f]{64}$/),
+        resolved_at: expect.any(Date),
+      });
+      const [used] = await db`select count(*)::int n from iam.client_recovery_codes where account_id=${ctx.accountId} and used_at is not null`;
+      expect(used?.n).toBe(0);
+      const me = await api(ctx.app, "GET", "/v1/client/me", undefined, ctx.accessToken);
+      expect(me.status).toBe(200);
+    } finally {
+      await cleanupContext(ctx);
+    }
+  });
+
   it("E09 y C10 reactiva con nuevo TOTP y lote nuevo, sin restaurar el anterior", async () => {
     const ctx = await createTestContext();
     try {
@@ -471,6 +537,9 @@ describe("H03.U02 identidad global Cliente", () => {
     const ctx = await createTestContext();
     try {
       const createdUser = await admin.auth.admin.createUser({ phone: staffPhone, password, phone_confirm: true, email: `multi-${randomUUID()}@example.test`, email_confirm: true });
+      if (!createdUser.error) {
+        await registerFixtureUser(createdUser.data.user.id, staffPhone, createdUser.data.user.email!);
+      }
       expect(createdUser.error).toBeNull();
       const [business] = await db`insert into business.businesses(provisioning_key,display_name,timezone,status) values (${`multi-${randomUUID()}`},'Multirol','UTC','ACTIVE') returning id`;
       ctx.staffBusinessId = business!.id;

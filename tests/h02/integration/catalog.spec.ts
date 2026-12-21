@@ -4,13 +4,14 @@ import postgres from "postgres";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../../../apps/api/src/app";
+import { mirrorLocalAuthSession, mirrorLocalAuthUser, requireLocalAuthFixture } from "../../support/local-auth-fixture";
 
 const databaseUrl = process.env.DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:55322/postgres";
 const supabaseUrl = process.env.SUPABASE_URL ?? "http://127.0.0.1:55321";
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
 const anonKey = process.env.SUPABASE_ANON_KEY ?? process.env.SUPABASE_PUBLISHABLE_KEY ?? serviceKey;
 const db = postgres(databaseUrl, { prepare: false, max: 10 });
-const password = "YoungKingz-H02!26";
+const password = `Qa-${randomUUID()}!x`;
 const suffix = randomUUID().slice(0, 8);
 const authUserIds: string[] = [];
 let admin: SupabaseClient;
@@ -32,7 +33,10 @@ async function signIn(email: string) {
   const client = createClient(supabaseUrl, anonKey, { auth: { persistSession: false } });
   const result = await client.auth.signInWithPassword({ email, password });
   if (result.error) throw result.error;
-  return result.data.session!.access_token;
+  const session = result.data.session;
+  if (!session) throw new Error("GoTrue sign-in did not return a session");
+  await mirrorLocalAuthSession(db, databaseUrl, session);
+  return session.access_token;
 }
 
 async function createActor(businessId: string, role: "OWNER" | "RECEPTIONIST" | "BARBER", label: string) {
@@ -40,6 +44,7 @@ async function createActor(businessId: string, role: "OWNER" | "RECEPTIONIST" | 
   const created = await admin.auth.admin.createUser({ email, password, email_confirm: true });
   if (created.error) throw created.error;
   authUserIds.push(created.data.user.id);
+  await mirrorLocalAuthUser(db, databaseUrl, created.data.user.id, email);
   const [person] = await db`insert into iam.persons(first_name,last_name) values (${role},'H02') returning id`;
   const [staff] = await db`insert into team.staff_members(business_id,person_id,employment_status,access_status) values (${businessId},${person!.id},'ACTIVE','ACTIVE') returning id`;
   const [account] = await db`insert into iam.user_accounts(person_id,auth_user_id,verified_email,status) values (${person!.id},${created.data.user.id},${email},'ACTIVE') returning id`;
@@ -74,6 +79,7 @@ async function grantReceptionist(capability: string) {
 }
 
 beforeAll(async () => {
+  requireLocalAuthFixture(databaseUrl, supabaseUrl);
   if (!serviceKey) throw new Error("SUPABASE_SERVICE_ROLE_KEY is required for integration tests");
   admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const [businessRowA] = await db`insert into business.businesses(provisioning_key,display_name,timezone,status) values (${`h02-a-${suffix}`},'H02 A','America/Argentina/Buenos_Aires','ACTIVE') returning id`;

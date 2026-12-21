@@ -26,7 +26,9 @@ export async function createAgreementVersion(actor: Actor, raw: unknown, operati
     fixedAmountMinor: input.fixedAmountMinor ?? null, rentAmountMinor: input.rentAmountMinor ?? null,
     periodCadence: input.periodCadence ?? null, validFrom: input.validFrom, validTo: input.validTo
   });
-  return executeOperation({ operationId, command: "agreement.createVersion", actor, payload: { ...input, termsHash: hash } }, async (tx) => {
+  return executeOperation({ operationId, command: "agreement.createVersion", actor, payload: { ...input, termsHash: hash },
+    authorizeReplay: (tx) => revalidateAuthority(tx, actor, AGREEMENT_CAPABILITY, { staffMemberId: input.staffMemberId }),
+  }, async (tx) => {
     await lockAgreementTerms(tx, actor.businessId, input.staffMemberId, true);
     const agreement = await tx`select id from econ.agreements where business_id=${actor.businessId} and staff_member_id=${input.staffMemberId} and status='ACTIVE' order by created_at limit 1`;
     let agreementId: string;

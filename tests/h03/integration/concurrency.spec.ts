@@ -89,7 +89,20 @@ describe("H03.U06 · concurrencia", () => {
   });
 
   it("IT-CON-03 · aplicar una ausencia y crear una reserva simultáneas no producen doble ocupación", async () => {
-    const date = "2026-12-23";
+    // Fecha determinista y aislada: la primera Wednesday futura dentro del
+    // horizonte sin allocations activas de este profesional. La base local
+    // persiste entre corridas; una fecha fija acumulaba residuos.
+    const [clean] = await database.client`
+      select to_char(candidate,'YYYY-MM-DD') d
+        from generate_series((current_date + 3)::timestamp, (current_date + 25)::timestamp, interval '1 day') candidate
+       where extract(dow from candidate) = 3
+         and not exists (
+           select 1 from availability.resource_allocations a
+            where a.business_id = ${seed.business} and a.staff_member_id = ${seed.barberStaff}
+              and a.local_date = candidate::date and a.status = 'ACTIVE')
+       order by candidate limit 1`;
+    if (!clean) throw new Error("No hay fecha aislada disponible para IT-CON-03");
+    const date = String(clean.d);
     const created = await requestAbsence({
       actor: actorFor("OWNER"), staffMemberId: seed.barberStaff, localDate: date,
       startMinute: 480, endMinute: 720, reason: "Ausencia concurrente", operationId: randomUUID()

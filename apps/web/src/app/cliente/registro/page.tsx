@@ -1,2 +1,4 @@
+import { connection } from "next/server";
 import { Registration } from "@/features/client-auth/flows";
-export default function Page(){return <Registration />;}
+export default async function Page() {
+  await connection();return <Registration />;}

@@ -18,9 +18,9 @@ test("E2E stress create 100 staff members", async () => {
 test("E2E stress 30 sessions pagination", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("Correo").fill(ctx.email);
-  await page.getByLabel("Contraseña").fill(ctx.password);
+  await page.getByLabel("Contraseña", { exact: true }).fill(ctx.password);
   await page.getByRole("button", { name: "Ingresar" }).click();
-  await expect(page).toHaveURL(/\/team/);
+  await expect(page).toHaveURL(/\/resumen/);
   await page.goto("/account");
   await page.getByRole("button", { name: "Mis sesiones" }).click();
   await expect(page.getByText("Esta sesión").first()).toBeVisible();

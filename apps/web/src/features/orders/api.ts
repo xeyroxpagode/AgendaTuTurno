@@ -51,6 +51,7 @@ export type ClientOrder = Pick<OrderView, "id" | "businessId" | "status" | "revi
 export type GuestOrder = Pick<ClientOrder, "id" | "status" | "revision" | "totalRequestedMinor" | "totalConfirmedMinor"> & {
   lines: Array<Pick<ClientOrder["lines"][number], "sku" | "name" | "quantity" | "confirmedQuantity">>;
 };
+export type OrderHistoryEntry = { id: string; action: string; occurredAt: string };
 
 export const orderStatusLabels: Record<OrderStatus, string> = {
   REQUESTED: "Solicitado", CONFIRMED: "Confirmado", PREPARING: "En preparación", READY: "Listo para retirar",
@@ -58,6 +59,7 @@ export const orderStatusLabels: Record<OrderStatus, string> = {
 };
 
 type Envelope<T> = { data: T; replayed?: boolean };
+export type PublicOrderRequest = { businessId: string; lines: Array<{ sku: string; quantity: number; expectedUnitPriceMinor: number }> };
 
 const publicBase = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:4100";
 
@@ -95,10 +97,13 @@ export const ordersApi = {
   publicProduct: (businessId: string, sku: string) =>
     publicFetch<Envelope<PublicProduct>>(`/v1/public/businesses/${businessId}/products/${encodeURIComponent(sku)}`),
 
-  /** Solicitud invitada. La credencial se devuelve UNA sola vez. */
-  requestGuest: (input: { businessId: string; lines: Array<{ sku: string; quantity: number }>; contact?: { name: string } }, operationId: string) =>
-    publicFetch<Envelope<OrderView & { credential?: { token: string } }>>("/v1/public/orders", {
-      method: "POST", operationId, body: JSON.stringify(input)
+  requestGuest: (input: PublicOrderRequest, operationId: string, proof: string) =>
+    publicFetch<Envelope<GuestOrder & { credential?: { token: string } }>>("/v1/public/orders", {
+      method: "POST", operationId, headers: { "x-intent-proof": proof }, body: JSON.stringify(input)
+    }),
+  requestClient: (input: PublicOrderRequest, operationId: string, expectedAuthUserId: string) =>
+    api<Envelope<ClientOrder>>("/v1/client/orders", {
+      method: "POST", operationId, expectedAuthUserId, body: JSON.stringify(input)
     }),
   requestStaff: (input: { businessId: string; lines: Array<{ sku: string; quantity: number }> }) =>
     withOperation(`order.staff:${input.businessId}:${input.lines.map((l) => l.sku).join(",")}`, (operationId) =>
@@ -119,6 +124,11 @@ export const ordersApi = {
     api<Envelope<ClientOrder>>(`/v1/orders/${encodeURIComponent(orderId)}/cancel?businessId=${encodeURIComponent(businessId)}`, {
       method: "POST", operationId, body: JSON.stringify({ expectedRevision, reason })
     }),
+  /** Cancelación del invitado: la credencial viaja por header privado, nunca en la URL. */
+  cancelGuest: (businessId: string, orderId: string, credential: string, expectedRevision: number, reason: string, operationId: string) =>
+    publicFetch<Envelope<GuestOrder>>(`/v1/orders/${encodeURIComponent(orderId)}/cancel?businessId=${encodeURIComponent(businessId)}`, {
+      method: "POST", operationId, credential, body: JSON.stringify({ expectedRevision, reason })
+    }),
 
   list: (query: { status?: string; limit?: number; cursor?: string } = {}, signal?: AbortSignal) => {
     const params = new URLSearchParams({ status: query.status ?? "ALL", limit: String(query.limit ?? 30) });
@@ -126,6 +136,10 @@ export const ordersApi = {
     return api<Envelope<{ items: OrderView[]; nextCursor: string | null }>>(`/v1/orders?${params}`, { signal });
   },
   detail: (id: string) => api<Envelope<OrderView>>(`/v1/orders/${id}`),
+  history: (id: string, cursor?: string, signal?: AbortSignal) => {
+    const search = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+    return api<Envelope<{ items: OrderHistoryEntry[]; nextCursor: string | null }>>(`/v1/orders/${id}/history${search}`, { signal });
+  },
 
   confirm: (id: string, expectedRevision: number) =>
     withOperation(`order.confirm:${id}`, (operationId) =>

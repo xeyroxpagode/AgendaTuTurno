@@ -92,8 +92,33 @@ export function AttendanceWorkspace() {
   const [catalogAttempt, setCatalogAttempt] = useState(0);
   const listRevision = useRef(0);
   type AttendanceTerminalStatus = "COMPLETED" | "PARTIAL" | "INTERRUPTED";
-  const [form, setForm] = useState({ reservationId: "", staffMemberId: "", name: "", phone: "", service: "", minutes: "30", notes: "", status: "COMPLETED" as AttendanceTerminalStatus });
+  const [form, setForm] = useState({
+    reservationId: "", staffMemberId: "", name: "", phone: "", service: "", minutes: "30", notes: "",
+    status: "COMPLETED" as AttendanceTerminalStatus,
+  });
+  // TP20 · el ticket compartido transfiere el borrador por sessionStorage
+  // (clave opaca de un solo uso en la URL), nunca datos personales en la URL.
+  const intakeKey = params.get("intake");
+  useEffect(() => {
+    if (!intakeKey || !intakeKey.startsWith("ykz-attendance-intake:")) return;
+    try {
+      const raw = sessionStorage.getItem(intakeKey);
+      sessionStorage.removeItem(intakeKey); // un solo uso
+      if (!raw) return;
+      const value = JSON.parse(raw) as { name?: unknown; phone?: unknown; serviceNames?: unknown; note?: unknown; professional?: unknown };
+      const text = (input: unknown, max: number) => typeof input === "string" ? input.slice(0, max) : "";
+      const services = Array.isArray(value.serviceNames) ? value.serviceNames.filter((name): name is string => typeof name === "string").join(", ") : "";
+      setForm((current) => ({
+        ...current,
+        name: text(value.name, 120), phone: text(value.phone, 40),
+        service: services.slice(0, 300), notes: text(value.note, 1000),
+        staffMemberId: text(value.professional, 36),
+      }));
+    } catch { /* borrador ilegible: el editor queda vacío, sin exponer nada */ }
+  }, [intakeKey]);
   const [correction, setCorrection] = useState({ reason: "", service: "", minutes: "", notes: "", status: "COMPLETED" as AttendanceTerminalStatus });
+  // TP19 · finalización de una atención EN CURSO: servicios reales, duración y resultado.
+  const [finish, setFinish] = useState<{ names: string[]; minutes: string; status: AttendanceTerminalStatus }>({ names: [], minutes: "", status: "COMPLETED" });
   const registration = useDurableOperation<{ attendanceId: string }>(`${context?.businessId}:${context?.roleAssignmentId}:attendance:${entryReservation ?? "walk-in"}`);
   const can = useCallback((capability: string) => capabilities?.includes(capability) ?? false, [capabilities]);
   const canRegister = can("attendance.register");
@@ -164,6 +189,11 @@ export function AttendanceWorkspace() {
       const result = await getAttendance(id);
       setDetail(result);
       setCorrection({ reason: "", service: "", minutes: "", notes: "", status: result.attendance.status === "IN_PROGRESS" ? "COMPLETED" : result.attendance.status });
+      setFinish({
+        names: result.reservedServices.map((service) => service.name),
+        minutes: String(result.reservedServices.reduce((sum, service) => sum + service.durationMinutes, 0) || ""),
+        status: "COMPLETED",
+      });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo abrir la atención.");
     } finally {
@@ -426,21 +456,49 @@ export function AttendanceWorkspace() {
 
           {detail.attendance.status === "IN_PROGRESS" && canRegister && (
             <div className="agenda-actions">
-              <label className="agenda-reason">Servicios realizados
-                <input value={correction.service} onChange={(event) => setCorrection((value) => ({ ...value, service: event.target.value }))} placeholder="Ej: Corte, Barba" />
-              </label>
+              {/* REV-B02.04 · servicios REALMENTE realizados: reservados editables o texto libre. */}
+              {detail.reservedServices.length > 0 ? (
+                <fieldset className="attendance-intake-services">
+                  <legend>Servicios realizados</legend>
+                  {detail.reservedServices.map((service) => (
+                    <label className="check-row" key={service.name}>
+                      <input type="checkbox" checked={finish.names.includes(service.name)} onChange={(event) => {
+                        const checked = event.target.checked;
+                        setFinish((value) => ({ ...value, names: checked ? [...value.names, service.name] : value.names.filter((name) => name !== service.name) }));
+                      }} />
+                      <span>{service.name} <small>{service.durationMinutes} min</small></span>
+                    </label>
+                  ))}
+                </fieldset>
+              ) : (
+                <label className="agenda-reason">Servicios realizados
+                  <input value={correction.service} onChange={(event) => setCorrection((value) => ({ ...value, service: event.target.value }))} placeholder="Ej: Corte, Barba" />
+                </label>
+              )}
               <label className="agenda-reason">Duración total (min)
-                <input type="number" min="1" max="1440" value={correction.minutes} onChange={(event) => setCorrection((value) => ({ ...value, minutes: event.target.value }))} />
+                <input type="number" min="1" max="1440" value={finish.minutes} onChange={(event) => setFinish((value) => ({ ...value, minutes: event.target.value }))} />
               </label>
-              <Button disabled={busy || !correction.service.trim()} onClick={() => run(async () => {
+              <label className="agenda-reason">Resultado
+                <select value={finish.status} onChange={(event) => setFinish((value) => ({ ...value, status: event.target.value as AttendanceTerminalStatus }))}>
+                  <option value="COMPLETED">Completada</option>
+                  <option value="PARTIAL">Parcial</option>
+                  <option value="INTERRUPTED">Interrumpida</option>
+                </select>
+              </label>
+              <Button disabled={busy || !(detail.reservedServices.length > 0 ? finish.names.length > 0 : correction.service.trim())} onClick={() => run(async () => {
+                const names = detail.reservedServices.length > 0
+                  ? finish.names
+                  : correction.service.split(",").map((name) => name.trim()).filter(Boolean);
+                const totalMinutes = Number(finish.minutes) || 0;
+                const perService = Math.max(0, Math.round(totalMinutes / Math.max(names.length, 1)));
                 await setAttendanceState(detail.attendance.id, {
-                  status: correction.status,
-                  servicesPerformedSnapshot: [{ name: correction.service.trim(), durationMinutes: Number(correction.minutes) || 0 }],
+                  status: finish.status,
+                  servicesPerformedSnapshot: names.map((name) => ({ name, durationMinutes: perService })),
                   expectedRevision: detail.attendance.revision
                 });
-                setCorrection((value) => ({ ...value, service: "", minutes: "" }));
-              }, "Atención completada.")}>
-                Marcar como completada
+                setCorrection((value) => ({ ...value, service: "" }));
+              }, finish.status === "COMPLETED" ? "Atención completada." : finish.status === "PARTIAL" ? "Atención marcada como parcial." : "Atención marcada como interrumpida.")}>
+                {finish.status === "COMPLETED" ? "Marcar como completada" : finish.status === "PARTIAL" ? "Marcar como parcial" : "Marcar como interrumpida"}
               </Button>
             </div>
           )}

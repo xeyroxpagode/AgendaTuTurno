@@ -15,22 +15,23 @@ import {
 } from "@youngkingz/contracts";
 import type { Actor } from "../iam/authorization.js";
 import {
-  durableAttemptState, executeOperation, executePrincipalOperation,
+  executeOperation, executePrincipalOperation,
   prepareDurableOperation, settleDurableOperation,
   type OperationPrincipal, type Tx
 } from "../system/operations.js";
 import { database } from "../../lib/runtime.js";
 import { assertActorStillAuthorized, requireCapability } from "../h05/domain.js";
 import { confirmStockCommitments, releaseStockCommitments, type OrderAuthority } from "../inventory/commitments.js";
-import { issueOpaqueToken } from "../../lib/security/opaque-token.js";
-import { issueOrderCredentialTx, reissueOrderCredentialTx } from "../client-auth/order-credential.js";
+import { intentProofDigest, issueOpaqueToken } from "../../lib/security/opaque-token.js";
+import { CURRENT_KEY_VERSION, decryptEnvelope, encryptEnvelope } from "../booking/security/guest-access.js";
+import { issueOrderCredentialTx, reissueOrderCredentialTx, validateOrderCredentialInTx } from "../client-auth/order-credential.js";
 import { createSale } from "../sales/commands.js";
 import { createCheckout } from "../checkout/commands.js";
 import {
-  assertOrderAccess, auditOrderEvent, auditWithActor, checkRevision, clientOrderView, confirmedSnapshotOf,
+  assertOrderAccess, auditOrderEvent, auditWithActor, authorizedOrderClientProfile, checkRevision, clientOrderView, confirmedSnapshotOf, guestOrderView,
   insertOrder, insertOrderLines, loadOrder, loadOrderLines, lockOrderBusiness,
   orderView, requestedSnapshotOf, resolvePublicLines, resolveVendibleLocation,
-  sourceReferenceOf, stateInvalid, verifiedClientProfile,
+  sourceReferenceOf, stateInvalid,
   type OrderPrincipal
 } from "./domain.js";
 
@@ -66,26 +67,46 @@ async function withDeniedAudit<T>(actor: Actor, operationId: string, capability:
 export async function orderRequest(
   principal: OrderPrincipal,
   body: unknown,
-  operationId: string
+  operationId: string,
+  guestProof?: string
 ): Promise<{ data: Record<string, unknown>; replayed: boolean }> {
   const input = orderRequestInput.parse(body);
-  // El borrador vive en el frontend: aquí ya hay envío confirmado (Q10).
-  const tokenPair = principal.kind === "GUEST" ? issueOpaqueToken() : null;
+  const proof = principal.kind === "GUEST" && guestProof ? intentProofDigest(guestProof) : null;
+  let deliveryToken: string | undefined;
 
   const operationPrincipal: OperationPrincipal =
     principal.kind === "STAFF"
       ? { kind: "STAFF", businessId: principal.actor.businessId, accountId: principal.actor.accountId }
       : principal.kind === "CLIENT"
         ? { kind: "CLIENT", businessId: principal.businessId, accountId: principal.accountId }
-        : { kind: "GUEST_INTENT", businessId: principal.businessId, intentId: randomUUID(), proofDigest: tokenPair!.digest };
+        : { kind: "GUEST_INTENT", businessId: principal.businessId, intentId: proof ? operationId : randomUUID(), proofDigest: proof ?? "" };
 
   const result = await executePrincipalOperation({
-    operationId, command: "order.request", principal: operationPrincipal, payload: input
+    operationId, command: "order.request", principal: operationPrincipal,
+    payload: proof ? { ...input, proofDigest: proof } : input,
+    authorizeReplay: async (tx) => {
+      if (principal.kind === "STAFF") return assertStaff(tx, principal.actor, "orders.create");
+      if (principal.kind === "CLIENT") {
+        const profileId = await authorizedOrderClientProfile(tx, principal);
+        const [order] = await tx`select id from orders.product_orders
+          where business_id=${principal.businessId} and operation_id=${operationId}
+            and customer_account_id=${principal.accountId} and client_profile_id=${profileId}`;
+        if (!order) throw new DomainError("ORDER_NOT_OWNED", "El pedido no pertenece al vínculo activo", 404);
+        return;
+      }
+      const [envelope] = await tx`select order_id "orderId", encrypted_token "token", key_version "keyVersion"
+        from orders.guest_delivery_envelopes where business_id=${principal.businessId} and operation_id=${operationId}
+          and expires_at > clock_timestamp()`;
+      if (!envelope) throw new DomainError("ORDER_CREDENTIAL_REVOKED", "La entrega de la credencial venció", 410);
+      const token = decryptEnvelope(envelope.token as Buffer, String(envelope.keyVersion));
+      await validateOrderCredentialInTx(tx, principal.businessId, String(envelope.orderId), token);
+      deliveryToken = token;
+    },
   }, async (tx) => {
     if (principal.kind === "STAFF") await assertStaff(tx, principal.actor, "orders.create");
     const businessId = operationPrincipal.businessId;
     const clientProfileId = principal.kind === "CLIENT"
-      ? await verifiedClientProfile(tx, businessId, principal.accountId)
+      ? await authorizedOrderClientProfile(tx, principal)
       : null;
     if (principal.kind === "CLIENT" && input.clientProfileId && input.clientProfileId !== clientProfileId) {
       throw new DomainError("ORDER_NOT_OWNED", "El perfil indicado no pertenece al cliente autenticado", 404);
@@ -93,6 +114,7 @@ export async function orderRequest(
 
     const resolved = await resolvePublicLines(tx, businessId, input.lines);
     const total = resolved.reduce((sum, line) => sum + line.unitPriceMinor * line.quantity, 0);
+    if (total > 2_147_483_647) throw new DomainError("VALIDATION_ERROR", "El total de la solicitud excede el importe permitido", 400);
     const order = await insertOrder(tx, {
       businessId, operationId,
       customerKind: principal.kind === "CLIENT" ? "CLIENT" : "GUEST",
@@ -106,23 +128,28 @@ export async function orderRequest(
 
     let credentialId: string | null = null;
     if (principal.kind === "GUEST") {
-      const credential = await issueOrderCredentialTx(tx, businessId, order.id, tokenPair!);
+      const credential = await issueOrderCredentialTx(tx, businessId, order.id);
       credentialId = credential.credentialId;
       await tx`update orders.product_orders set credential_id=${credentialId} where business_id=${businessId} and id=${order.id}`;
+      if (proof) {
+        await tx`insert into orders.guest_delivery_envelopes (operation_id, business_id, order_id, encrypted_token, key_version, expires_at)
+          values (${operationId},${businessId},${order.id},${encryptEnvelope(credential.token)},${CURRENT_KEY_VERSION},clock_timestamp() + interval '24 hours')`;
+      }
+      deliveryToken = credential.token;
     }
     await auditOrderEvent(tx, {
       businessId, actorAccountId: principal.kind === "STAFF" ? principal.actor.accountId : null,
       operationId, action: "order.requested", capability: "orders.create",
       orderId: order.id, changes: { customerKind: order.customerKind, lines: resolved.length, credentialId }
     });
-    return await orderView(tx, businessId, order.id);
+    // TP28 · REV-C06.04: el Client recibe SU DTO acotado, nunca el objeto Staff
+    // (sin locationId, saleId, checkoutId ni referencias internas).
+    if (principal.kind === "CLIENT") return await clientOrderView(tx, businessId, order.id) as unknown as Record<string, unknown>;
+    const view = await orderView(tx, businessId, order.id);
+    return principal.kind === "GUEST" ? guestOrderView(view) : view;
   });
 
-  // El token de invitado NO se persiste en `operation_attempts.response_body`;
-  // en un replay no se re-emite (el cliente ya lo recibió en la primera respuesta).
-  const credential = tokenPair && !result.replayed
-    ? { token: tokenPair.token, proofDigest: tokenPair.digest }
-    : undefined;
+  const credential = deliveryToken ? { token: deliveryToken } : undefined;
   return { data: { ...result.data, ...(credential ? { credential } : {}) }, replayed: result.replayed };
 }
 
@@ -132,10 +159,11 @@ export async function orderConfirm(actor: Actor, orderId: string, body: unknown,
   const input = orderRevisionInput.parse(body);
   return await withDeniedAudit(actor, operationId, "orders.confirm", orderId, async () => {
   const result = await executeOperation({
-    actor, operationId, command: "order.confirm", payload: { orderId, ...input }
+    actor, operationId, command: "order.confirm", payload: { orderId, ...input },
+    authorizeReplay: (tx) => assertStaff(tx, actor, "orders.confirm"),
   }, async (tx) => {
-    await assertStaff(tx, actor, "orders.confirm");
     await lockOrderBusiness(tx, actor.businessId);
+    await assertStaff(tx, actor, "orders.confirm");
     const order = await loadOrder(tx, actor.businessId, orderId, true);
     checkRevision(order.revision, input.expectedRevision);
     if (order.status !== "REQUESTED") throw stateInvalid("Sólo se puede confirmar un pedido REQUESTED", { status: order.status });
@@ -208,10 +236,11 @@ async function simpleTransition(
   rejectionReason?: string
 ): Promise<{ data: Record<string, unknown>; replayed: boolean }> {
   return executeOperation({
-    actor, operationId, command: `order.${action.replace("order.", "")}`, payload: { orderId, ...input }
+    actor, operationId, command: `order.${action.replace("order.", "")}`, payload: { orderId, ...input },
+    authorizeReplay: (tx) => assertStaff(tx, actor, capability),
   }, async (tx) => {
-    await assertStaff(tx, actor, capability);
     await lockOrderBusiness(tx, actor.businessId);
+    await assertStaff(tx, actor, capability);
     const order = await loadOrder(tx, actor.businessId, orderId, true);
     checkRevision(order.revision, input.expectedRevision);
     if (order.status !== from) throw stateInvalid(`El pedido debe estar en ${from}`, { status: order.status });
@@ -282,10 +311,20 @@ export async function orderCancel(principal: OrderPrincipal, orderId: string, bo
       : { kind: "GUEST_INTENT", businessId: principal.businessId, intentId: orderId, proofDigest: "" };
   const result = await executePrincipalOperation({
     operationId, command: "order.cancel", principal: operationPrincipal,
-    payload: { orderId, ...input }
+    payload: { orderId, ...input },
+    authorizeReplay: async (tx) => {
+      if (actor) {
+        await assertStaff(tx, actor, capability);
+        const [event] = await tx`select capability from system.audit_events
+          where business_id=${businessId} and resource_type='PRODUCT_ORDER' and resource_id=${orderId}
+            and operation_id=${operationId} and action='order.cancelled' and outcome='SUCCEEDED'`;
+        if (event?.capability === "orders.cancel_confirmed") await assertStaff(tx, actor, "orders.cancel_confirmed");
+      }
+      await assertOrderAccess(tx, principal, orderId);
+    },
   }, async (tx) => {
-    if (actor) await assertStaff(tx, actor, capability);
     await lockOrderBusiness(tx, businessId);
+    if (actor) await assertStaff(tx, actor, capability);
     const order = await assertOrderAccess(tx, principal, orderId);
     checkRevision(order.revision, input.expectedRevision);
     const postConfirmed = ["CONFIRMED", "PREPARING", "READY"].includes(order.status);
@@ -314,12 +353,12 @@ export async function orderCancel(principal: OrderPrincipal, orderId: string, bo
       action: "order.cancelled", capability: postConfirmed ? "orders.cancel_confirmed" : "orders.cancel",
       orderId, changes: { fromStatus: order.status, toStatus: "CANCELLED", reason: input.reason }
     });
-    return principal.kind === "CLIENT"
-      ? await clientOrderView(tx, businessId, orderId)
-      : await orderView(tx, businessId, orderId);
+    if (principal.kind === "CLIENT") return await clientOrderView(tx, businessId, orderId);
+    const view = await orderView(tx, businessId, orderId);
+    return principal.kind === "GUEST" ? guestOrderView(view) : view;
   });
-  if (result.replayed && principal.kind === "CLIENT") {
-    await database.client.begin((tx) => assertOrderAccess(tx, principal, orderId));
+  if (principal.kind === "GUEST") {
+    return { replayed: result.replayed, data: guestOrderView(result.data) };
   }
   return result;
 }
@@ -374,28 +413,24 @@ export async function orderDeliver(actor: Actor, orderId: string, body: unknown,
   requireCapability(actor, "orders.deliver");
   requireCapability(actor, "checkout.create");
 
-  // Replay: si la operación ya terminó, devolver el resultado durable.
-  try {
-    const previous = await durableAttemptState(operationId, actor);
-    if (previous.semantic === "SUCCEEDED" && previous.responseBody) {
-      return { data: previous.responseBody as Record<string, unknown>, replayed: true };
-    }
-  } catch (error) {
-    if (!(error instanceof DomainError && error.code === "NOT_FOUND")) throw error;
-  }
+  const authorize = async (tx: Tx) => {
+    await assertStaff(tx, actor, "orders.deliver");
+    await assertStaff(tx, actor, "checkout.create");
+  };
 
   const phaseIds = {
     sale: randomUUID(), checkout: randomUUID(), delivery: randomUUID()
   };
-  const deliverPayload = { orderId, expectedRevision: input.expectedRevision, receiver: input.receiver };
+  const deliverPayload = { orderId, ...input };
   // Frontera de preparación: el intento durable existe ANTES del primer
   // evento de auditoría (FK `audit_events_operation_id_fkey`) y antes de
   // invocar a H05. Un crash posterior deja un intento recuperable.
-  await prepareDurableOperation({
-    operationId, command: "order.deliver", actor, payload: deliverPayload
+  const prepared = await prepareDurableOperation({
+    operationId, command: "order.deliver", actor, payload: deliverPayload, authorize
   });
+  if (prepared.completed) return { data: prepared.completed.data as Record<string, unknown>, replayed: true };
   const current = await database.client.begin(async (tx) => {
-    await assertStaff(tx, actor, "orders.deliver");
+    await authorize(tx);
     return await loadOrder(tx, actor.businessId, orderId);
   });
   checkRevision(current.revision, input.expectedRevision);
@@ -486,10 +521,10 @@ export async function orderDeliver(actor: Actor, orderId: string, body: unknown,
 
   // Transición final durable sobre el intento ya preparado.
   const result = await settleDurableOperation({
-    actor, operationId, command: "order.deliver", payload: deliverPayload,
+    actor, operationId, command: "order.deliver", payload: deliverPayload, authorizeReplay: authorize,
     handler: async (tx) => {
-    await assertStaff(tx, actor, "orders.deliver");
     await lockOrderBusiness(tx, actor.businessId);
+    await authorize(tx);
     const order = await loadOrder(tx, actor.businessId, orderId, true);
     checkRevision(order.revision, input.expectedRevision);
     if (order.status !== "READY") throw stateInvalid("El pedido ya no está READY", { status: order.status });
@@ -534,13 +569,17 @@ export async function resolveD22Exception(actor: Actor, orderId: string, body: u
   if (actor.role !== "OWNER") throw new DomainError("ORDER_EXCEPTION_NOT_AUTHORIZED", "La excepción D22 exige autoridad OWNER", 403);
   requireCapability(actor, "orders.exception.resolve");
   requireCapability(actor, "operations.resolve");
+  const authorize = async (tx: Tx) => {
+    await assertStaff(tx, actor, "orders.exception.resolve");
+    await assertStaff(tx, actor, "operations.resolve");
+  };
 
   return executeOperation({
     actor, operationId, command: "order.incident.exception_d22",
-    payload: { orderId, ...input }
+    payload: { orderId, ...input }, authorizeReplay: authorize,
   }, async (tx) => {
-    await assertStaff(tx, actor, "orders.exception.resolve");
     await lockOrderBusiness(tx, actor.businessId);
+    await authorize(tx);
     const order = await loadOrder(tx, actor.businessId, orderId, true);
     checkRevision(order.revision, input.expectedRevision);
     if (order.status !== "READY") throw stateInvalid("La excepción D22 exige un pedido READY", { status: order.status });
@@ -584,7 +623,8 @@ export async function reissueCredential(actor: Actor, orderId: string, body: unk
   // `operation_attempts.response_body` ni se registra en auditoría.
   const tokenPair = issueOpaqueToken();
   const result = await executeOperation({
-    actor, operationId, command: "order.credential.reissue", payload: { orderId, ...input }
+    actor, operationId, command: "order.credential.reissue", payload: { orderId, ...input },
+    authorizeReplay: (tx) => assertStaff(tx, actor, "orders.credential.reissue"),
   }, async (tx) => {
     await assertStaff(tx, actor, "orders.credential.reissue");
     const order = await loadOrder(tx, actor.businessId, orderId);

@@ -662,8 +662,3 @@
 .store-catalog-work-media { width: 100%; max-height: 560px; object-fit: contain; border-radius: var(--radius-md); background: var(--panel); }
 .store-work-link { display: block; border-radius: var(--radius-md); }
 .store-work-link figure { margin: 0; }
-
-/* Landing general: enlaces individuales por barberia. */
-.store-business-list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
-.store-business-list a { display: grid; gap: 2px; padding: var(--space-3); border: 1px solid var(--line-subtle); border-radius: var(--radius-md); background: var(--panel); }
-.store-business-list span { color: var(--muted); font-size: .875rem; }

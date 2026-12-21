@@ -1,9 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import {
-  assertG01Database, createG01Context, createSellableItem, g01Count, g01Scalar,
-  type G01Context
-} from "../g01/runtime.js";
+  assertG01Database, createG01Context, createSellableItem, g01Api, g01Count, g01Scalar,
+  type G01Context, mirrorBrowserSession } from "../g01/runtime.js";
 
 /** FC-01 — estados terminales ejecutados en navegador real con sesiones reales. */
 test.describe.serial("G01 terminal states (REJECTED / CANCELLED)", () => {
@@ -19,7 +18,7 @@ test.describe.serial("G01 terminal states (REJECTED / CANCELLED)", () => {
   test.afterAll(async () => { await owner?.db.end(); });
 
   async function createGuestOrder(page: Page): Promise<string> {
-    const response = await page.request.post("http://127.0.0.1:4100/v1/public/orders", {
+    const response = await page.request.post(`${g01Api}/v1/public/orders`, {
       headers: { "content-type": "application/json", "x-operation-id": randomUUID() },
       data: { businessId: owner.businessId, lines: [{ sku, quantity: 1 }] }
     });
@@ -32,9 +31,13 @@ test.describe.serial("G01 terminal states (REJECTED / CANCELLED)", () => {
   async function loginAndOpen(page: Page) {
     await page.goto("/login");
     await page.getByLabel("Correo").fill(owner.email);
-    await page.getByLabel("Contraseña").fill(owner.password);
+    await page.getByLabel("Contraseña", { exact: true }).fill(owner.password);
+    const signed = page.waitForResponse((response) => new URL(response.url()).pathname.endsWith("/auth/v1/token") && response.request().method() === "POST");
     await page.getByRole("button", { name: "Ingresar" }).click();
-    await expect(page).toHaveURL(/\/team/);
+    expect((await signed).status()).toBe(200);
+    await mirrorBrowserSession(page, owner.db);
+    await page.goto("/inicio-equipo");
+    await page.waitForURL(/\/resumen/, { timeout: 20000 });
     await page.goto("/inventario");
     await page.getByRole("button", { name: "Más opciones de inventario" }).click();
     await page.getByRole("button", { name: "Pedidos" }).click();
@@ -48,8 +51,9 @@ test.describe.serial("G01 terminal states (REJECTED / CANCELLED)", () => {
     const row = page.locator(".ord-row").filter({ hasText: orderId.slice(0, 8) });
     await expect(row).toBeVisible();
     await row.click();
-    page.once("dialog", (dialog) => dialog.accept("Producto sin stock permanente - QA"));
     await page.getByRole("button", { name: "Rechazar" }).click();
+    await page.getByLabel("Motivo").fill("Producto sin stock permanente - QA");
+    await page.getByRole("button", { name: "Confirmar", exact: true }).click();
     await expect(page.getByText("Operación registrada.")).toBeVisible({ timeout: 15000 });
     await expect(page.locator(".ord-detail .ord-badge").filter({ hasText: "Rechazado" })).toBeVisible();
 
@@ -61,7 +65,7 @@ test.describe.serial("G01 terminal states (REJECTED / CANCELLED)", () => {
     await page.getByRole("button", { name: "Más opciones de inventario" }).click();
     await page.getByRole("button", { name: "Pedidos" }).click();
     await expect(page.locator(".ord-row").filter({ hasText: orderId.slice(0, 8) }).locator(".ord-badge").filter({ hasText: "Rechazado" })).toBeVisible();
-    await page.screenshot({ path: `test-results/g01/REJECTED-${info.project.name}.png`, fullPage: true });
+    await page.screenshot({ path: info.outputPath("REJECTED.png"), fullPage: true });
   });
 
   test("FC-01b CONFIRMED → CANCELLED con liberación de commitments y refresh", async ({ page }, info) => {
@@ -80,14 +84,14 @@ test.describe.serial("G01 terminal states (REJECTED / CANCELLED)", () => {
         apiErrors.push(`${response.status()} ${new URL(response.url()).pathname} ${(await response.text().catch(() => "")).slice(0, 400)}`);
       }
     });
-    page.once("dialog", (dialog) => dialog.accept("Cancelación autorizada QA"));
-    await page.getByRole("button", { name: "Cancelar" }).click();
+    await page.getByRole("button", { name: "Cancelar pedido" }).click();
+    await page.getByLabel("Motivo").fill("Cancelación autorizada QA");
+    await page.getByRole("button", { name: "Confirmar", exact: true }).click();
     try {
-      await expect(page.getByText("Operación registrada.")).toBeVisible({ timeout: 15000 });
+      await expect(page.locator(".ord-detail .ord-badge").filter({ hasText: "Cancelado" })).toBeVisible({ timeout: 15000 });
     } catch (error) {
       throw new Error(`Cancel UI error: ${apiErrors.join(" | ")} :: ${String(error)}`);
     }
-    await expect(page.locator(".ord-detail .ord-badge").filter({ hasText: "Cancelado" })).toBeVisible();
 
     expect(await g01Count("select status='CANCELLED' n from orders.product_orders where id=$1", [orderId])).toBe(1);
     expect(await g01Count("select count(*)::int n from inventory.commitments where source_reference=$1 and state='ACTIVE'", [`order:${orderId}`])).toBe(0);
@@ -98,7 +102,7 @@ test.describe.serial("G01 terminal states (REJECTED / CANCELLED)", () => {
     await page.getByRole("button", { name: "Más opciones de inventario" }).click();
     await page.getByRole("button", { name: "Pedidos" }).click();
     await expect(page.locator(".ord-row").filter({ hasText: orderId.slice(0, 8) }).locator(".ord-badge").filter({ hasText: "Cancelado" })).toBeVisible();
-    await page.screenshot({ path: `test-results/g01/CANCELLED-${info.project.name}.png`, fullPage: true });
+    await page.screenshot({ path: info.outputPath("CANCELLED.png"), fullPage: true });
     void g01Scalar;
   });
 });

@@ -88,8 +88,10 @@ export function SummaryBlocks({
       <div className="c02-summary-primary">
         <BlockView className="c02-summary-money" title="Cobrado" block={collected} businessTimezone={timezone} onRetry={onRetry} discloseMetadata render={(data) => (
           <div className="c02-summary-body">
-            <strong className="report-hero-amount">{formatMinor(data.totalMinor, data.currency, false)}</strong>
-            {!data.currency && data.totalMinor !== null && <small>Moneda sin identificar</small>}
+            {Number(data.totalMinor) === 0 && !data.currency
+              ? <strong className="report-hero-amount">Sin cobros</strong>
+              : <><strong className="report-hero-amount">{formatMinor(data.totalMinor, data.currency, false)}</strong>
+                {!data.currency && data.totalMinor !== null && Number(data.totalMinor) !== 0 && <small>Moneda sin identificar</small>}</>}
             <Link className="link-button" href={link("/resumen", { view: "COMERCIAL" })} prefetch={false}>Ver desglose comercial <ChevronRight size={15} aria-hidden="true" /></Link>
           </div>
         )} />

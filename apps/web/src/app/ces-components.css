@@ -270,20 +270,39 @@
   background: var(--brand-soft);
 }
 
-/* DayRail */
+/* DayRail · REV-S04.01–03 */
 .agenda-day-rail {
   display: flex;
   align-items: center;
   gap: 6px;
-  overflow-x: auto;
   padding-block: 3px;
-  scrollbar-width: thin;
+  min-width: 0;
 }
+.agenda-day-rail-window { display: grid; gap: 4px; min-width: 0; flex: 1; }
+.agenda-month-trigger {
+  display: inline-flex; align-items: center; gap: 6px; justify-self: start;
+  border: 0; background: transparent; color: var(--muted);
+  font-size: .78rem; font-weight: 700; text-transform: capitalize; padding: 2px 4px; border-radius: var(--radius-sm);
+}
+.agenda-month-trigger:hover { color: var(--text); background: var(--raised); }
+.agenda-month-trigger:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.agenda-today { border: 1px solid var(--line); background: var(--surface); color: var(--muted); border-radius: 999px; padding: 4px 10px; font-size: .74rem; font-weight: 700; flex: none; }
+.agenda-today:hover { color: var(--text); }
 
 .agenda-day-rail-inner {
+  position: relative;
   display: flex;
   gap: 6px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  min-width: 0;
 }
+.agenda-day { scroll-snap-align: center; }
+.agenda-day.is-today { border-color: var(--brand); }
+.agenda-day.is-today::after { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--brand); justify-self: center; }
+.agenda-day[aria-pressed="true"] { scroll-snap-align: center; }
 
 .agenda-day {
   display: grid;

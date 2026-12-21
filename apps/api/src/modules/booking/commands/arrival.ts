@@ -25,6 +25,7 @@ export type StaffArrivalInput = {
   /** Ámbito propio: sólo reservas asignadas al profesional actor. */
   selfScopeOnly: boolean;
   operationId: string;
+  authorize?: (tx: Tx) => Promise<void>;
   now?: Date;
 };
 
@@ -44,8 +45,10 @@ export async function registerStaffArrival(input: StaffArrivalInput): Promise<St
     command: ARRIVAL_COMMAND,
     principal: { kind: "STAFF", businessId: input.businessId, accountId: input.actorAccountId },
     payload: { reservationId: input.reservationId, expectedRevision: input.expectedRevision, arrivalMethod: input.arrivalMethod ?? null },
+    authorizeReplay: input.authorize,
   }, async (tx) => {
     await lockAvailabilityGuard(tx, input.businessId);
+    await input.authorize?.(tx);
 
     const [reservation] = await tx`select id,status,revision,staff_member_id "staffMemberId" from booking.reservations where business_id=${input.businessId} and id=${input.reservationId} for update`;
     if (!reservation) throw new DomainError("BOOKING_NOT_FOUND", "Reservation not found", 404);

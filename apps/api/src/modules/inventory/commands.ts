@@ -4,13 +4,16 @@ import { DomainError, MAX_STOCK, inventoryItemSchema, inventoryItemUpdateSchema,
   inventoryCountSchema, inventoryCountAdjustSchema, inventoryMinimumSchema, inventoryCorrectionSchema,
   type Capability, type InventoryLine, type StockPurpose } from "@youngkingz/contracts";
 import type { Actor } from "../iam/authorization.js";
+import { assertActorStillAuthorized } from "../h05/domain.js";
 import { executeOperation, audit, type Tx } from "../system/operations.js";
 import { checkVersion, conflict, item, location, lockInventory, missing, professional, requireInventory } from "./domain.js";
 
 export async function inventoryOperation<T>(actor: Actor, operationId: string, command: string, capability: Capability, payload: unknown, handler: (tx: Tx) => Promise<T>) {
   requireInventory(actor, capability);
-  return executeOperation({ actor, operationId, command: `inventory.${command}`, payload }, async tx => {
+  const authorize = (tx: Tx) => assertActorStillAuthorized(tx, actor, capability);
+  return executeOperation({ actor, operationId, command: `inventory.${command}`, payload, authorizeReplay: authorize }, async tx => {
     await lockInventory(tx, actor.businessId);
+    await authorize(tx);
     const data = await handler(tx);
     await audit(tx, { actor, operationId, action: `inventory.${command}`, capability, resourceType: "INVENTORY", changes: { result: data } });
     return data;
@@ -42,8 +45,15 @@ export async function updateItem(actor: Actor, id: string, body: unknown, operat
       const partitions = await tx`select purpose,physical total from inventory.positions where business_id=${actor.businessId} and sku=${old.sku}`;
       if (partitions.some(p => p.total !== 0 && v.use !== "MIXED" && p.purpose !== v.use)) throw conflict("Cambiá primero el destino de las unidades existentes");
     }
+    // TP26 · la foto de venta es un asset SKU READY del mismo negocio; nunca
+    // concede publicación ni convierte un artículo interno en vendible.
+    if (v.imageAssetId) {
+      const [photo] = await tx`select id,kind::text kind,status::text status from media.assets where business_id=${actor.businessId} and id=${v.imageAssetId}`;
+      if (!photo) throw missing();
+      if (photo.kind !== "SKU" || photo.status !== "READY") throw new DomainError("MEDIA_ASSET_INVALID", "La foto debe ser un asset SKU finalizado", 400);
+    }
     const cost=actor.capabilities.has('inventory.cost.read')?v.costMinor:old.cost_minor;
-    const [row] = await tx`update inventory.items set name=${v.name},description=${v.description},category=${v.category},use=${v.use},price_minor=${v.priceMinor},cost_minor=${cost},image_url=${v.imageUrl},published=case when ${v.use}='INTERNAL' then false else published end,revision=revision+1 where id=${id} returning id,revision::int revision`;
+    const [row] = await tx`update inventory.items set name=${v.name},description=${v.description},category=${v.category},use=${v.use},price_minor=${v.priceMinor},cost_minor=${cost},image_url=${v.imageUrl},image_asset_id=${v.imageAssetId === undefined ? tx`image_asset_id` : v.imageAssetId},published=case when ${v.use}='INTERNAL' then false else published end,revision=revision+1 where id=${id} returning id,revision::int revision`;
     return row!;
   });
 }
@@ -63,7 +73,8 @@ export async function publishItem(actor:Actor,id:string,body:unknown,operationId
   return inventoryOperation(actor,operationId,"item.publish","inventory.manage",{id,...v},async tx=>{
     const [old]=await tx`select * from inventory.items where business_id=${actor.businessId} and id=${id}`;
     if(!old)throw missing();checkVersion(Number(old.revision),v.expectedRevision);
-    if(v.published&&(!old.active||old.use==='INTERNAL'))throw conflict("Sólo se publican artículos activos para venta");
+    // TP26 · publicación explícita exige activo, SALE/MIXED y precio válido.
+    if(v.published&&(!old.active||old.use==='INTERNAL'||old.price_minor===null))throw conflict("Sólo se publican artículos activos para venta con precio válido");
     const [row]=await tx`update inventory.items set published=${v.published},revision=revision+1 where id=${id} returning id,published,revision::int revision`;return row!;
   });
 }
@@ -133,8 +144,8 @@ export async function createMovement(actor:Actor,body:unknown,operationId:string
 }
 export async function consume(actor:Actor,body:unknown,operationId:string){
   const v=inventoryConsumptionSchema.parse(body);
+  if(actor.role==='BARBER'&&v.usedByStaffMemberId!==actor.staffMemberId)throw new DomainError("FORBIDDEN","Sólo podés registrar tu consumo real",403);
   return inventoryOperation(actor,operationId,"consumption.create","inventory.consume",v,async tx=>{
-    if(actor.role==='BARBER'&&v.usedByStaffMemberId!==actor.staffMemberId)throw new DomainError("FORBIDDEN","Sólo podés registrar tu consumo real",403);
     if(v.purpose!=='INTERNAL')throw conflict("Asigná las unidades a uso interno antes de consumir");
     await professional(tx,actor,v.usedByStaffMemberId);
     let attendanceRevision:number|null=null;

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { internalPath } from "@/lib/commercial-routes";
 import { usePathname, useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 import {
@@ -8,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { api, ApiError } from "@/lib/api/client";
-import { canOpenStaffRoute } from "@/lib/staff-routes";
+import { canOpenStaffRoute, classifyRoute, staffRootFor } from "@/lib/staff-routes";
 import { createClient } from "@/lib/supabase/client";
 import { BottomNavigation } from "./BottomNavigation";
 import { StaffHeader } from "./StaffHeader";
@@ -35,7 +36,7 @@ type AccessState = { status: "loading" | "error" | "forbidden" } | { status: "re
 export function AppShell({ children }: { children: ReactNode }) {
   const [access, setAccess] = useState<AccessState>({ status: "loading" });
   const [revision, setRevision] = useState(0);
-  const pathname = usePathname();
+  const pathname = internalPath(usePathname());
   const router = useRouter();
 
   useEffect(() => {
@@ -104,7 +105,7 @@ function StaffSurface({ access, pathname, children }: { access: StaffAccess; pat
   const restoringScroll = useRef(false);
   const isLateralNav = access.context.role === "OWNER" || access.context.role === "BARBER";
   function restoreHref(href: string) {
-    const path = window.location.pathname;
+    const path = internalPath(window.location.pathname);
     const url = path + window.location.search;
     lastUrlByRoute.current.set(path, url);
     scrollByRoute.current.set(url, window.scrollY);
@@ -141,7 +142,7 @@ function StaffSurface({ access, pathname, children }: { access: StaffAccess; pat
 
   useEffect(() => {
     function remember() {
-      if (restoringScroll.current || window.location.pathname !== pathname) return;
+      if (restoringScroll.current || internalPath(window.location.pathname) !== pathname) return;
       const url = pathname + window.location.search;
       lastUrlByRoute.current.set(pathname, url);
       scrollByRoute.current.set(url, window.scrollY);
@@ -165,6 +166,9 @@ function StaffSurface({ access, pathname, children }: { access: StaffAccess; pat
 
   const onRoot = roots.some((link) => link.href === pathname);
   const showRelated = access.context.role === "OWNER" && root?.group === "team" && related.length > 1;
+  // REV-S01.02 · regreso del detalle: raíz exacta del manifest, no heurística de tabs.
+  const manifestRoot = staffRootFor(pathname);
+  const manifestRootLabel = links.find((link) => link.href === manifestRoot)?.label;
   return (
     <div className="app-shell staff-shell" data-role={access.context.role}
       data-lateral-nav={isLateralNav} data-root={onRoot}>
@@ -189,7 +193,8 @@ function StaffSurface({ access, pathname, children }: { access: StaffAccess; pat
         </aside>
       )}
       <div className="staff-workspace">
-        <StaffHeader access={access} />
+        {/* REV-S01.02 · variante de superficie: raíz (identidad) vs detalle (regreso). */}
+        <StaffHeader access={access} variant={classifyRoute(pathname) === "STAFF_DETAIL" ? "detail" : "root"} rootHref={manifestRoot ?? undefined} rootLabel={manifestRootLabel} />
         <main className="shell-main" ref={contentRef} id="staff-content">
           {showRelated && <nav className="context-row" aria-label="Secciones de Equipo">
             <div className="context-segments">

@@ -74,7 +74,7 @@ export type AttendanceQuery = {
   limit?: number;
 };
 
-export const listAttendances = (query: AttendanceQuery = {}) => {
+export const listAttendances = (query: AttendanceQuery = {}, signal?: AbortSignal) => {
   const params = new URLSearchParams();
   if (query.unbilled !== undefined) params.set("unbilled", String(query.unbilled));
   if (query.before) params.set("before", query.before);
@@ -85,7 +85,7 @@ export const listAttendances = (query: AttendanceQuery = {}) => {
   if (query.fromDate) params.set("fromDate", query.fromDate);
   if (query.toDate) params.set("toDate", query.toDate);
   params.set("limit", String(query.limit ?? 50));
-  return api<{ items: AttendanceSummary[] }>(`/v1/attendance?${params.toString()}`);
+  return api<{ items: AttendanceSummary[] }>(`/v1/attendance?${params.toString()}`, signal ? { signal } : undefined);
 };
 
 export const getAttendance = (id: string) => api<AttendanceDetail>(`/v1/attendance/${id}`);

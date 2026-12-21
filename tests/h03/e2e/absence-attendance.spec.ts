@@ -1,5 +1,5 @@
 ﻿import { expect, test, type Page } from "@playwright/test";
-import { createOwnerContext, cleanupContext } from "../../h01/e2e/helpers";
+import { createOwnerContext, cleanupContext, signIn } from "../../h01/e2e/helpers";
 
 let ctx: Awaited<ReturnType<typeof createOwnerContext>>;
 let receptionist = { email: "", password: "YoungKingz-E2E!26", staffId: "" };
@@ -62,9 +62,10 @@ test.afterAll(async () => {
 
 async function login(page: Page, email: string, password = "YoungKingz-E2E!26") {
   await page.goto("/login");
-  await page.getByLabel("Correo").fill(email);
-  await page.getByLabel("Contraseña").fill(password);
-  await page.getByRole("button", { name: "Ingresar" }).click();
+  // `exact`: el control de mostrar/ocultar también menciona "Contraseña" en su label accesible.
+  await page.getByLabel("Correo", { exact: true }).fill(email);
+  await page.getByLabel("Contraseña", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Ingresar", exact: true }).click();
   await expect(page).toHaveURL(/\/(resumen|team|agenda|account)(\?|$)/);
 }
 
@@ -101,8 +102,9 @@ test("H03.U06 E2E-01 El Dueño recorre el ciclo completo de una ausencia", async
   await expect(page.getByRole("heading", { name: "Ausencias" })).toBeVisible();
 
   await page.getByRole("button", { name: "Solicitar ausencia" }).first().click();
-  await page.getByLabel("Profesional de la ausencia").selectOption({ index: 1 });
-  await page.getByLabel("Fecha").fill(day);
+  // EntitySelector es un radiogroup accesible (no un <select>): elegir la primera opción.
+  await page.getByRole("radiogroup", { name: "Profesional de la ausencia" }).getByRole("radio").first().click();
+  await page.getByRole("textbox", { name: "Fecha" }).fill(day);
   await page.getByLabel("Desde").fill("09:00");
   await page.getByLabel("Hasta").fill("13:00");
   await page.getByLabel("Motivo").fill("Ausencia E2E");
@@ -135,18 +137,23 @@ test("H03.U06 E2E-02 El Barbero solicita una ausencia propia y no puede aprobarl
   await page.goto("/absences");
   await expect(page.getByRole("heading", { name: "Ausencias" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Solicitar ausencia" }).first().click();
-  await page.getByLabel("Fecha").fill(day);
+  // La superficie propia del Barbero usa "Nueva solicitud" y un diálogo con DatePicker.
+  await page.getByRole("button", { name: "Nueva solicitud" }).first().click();
+  await page.getByRole("textbox", { name: "Fecha" }).fill(day);
   await page.getByLabel("Desde").fill("09:00");
   await page.getByLabel("Hasta").fill("12:00");
   await page.getByLabel("Motivo").fill("Ausencia propia E2E");
   await page.getByRole("button", { name: "Enviar solicitud" }).click();
-  await expect(page.getByRole("status")).toContainText("Solicitud registrada");
+  await expect(page.getByRole("status").first()).toContainText("Solicitud registrada");
 
-  await page.getByRole("button", { name: /Abrir ausencia de/ }).first().click();
+  // La fila propia del Barbero se abre por su fecha (no existe "Abrir ausencia de" en esta superficie).
+  // El overlay de desarrollo puede interceptar el puntero: activación por teclado.
+  await page.locator(".barber-absence-action").first().focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Detalle de la solicitud" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Aprobar" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Aplicar ausencia" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Retirar" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Retirar/ }).first()).toBeVisible();
 });
 
 test("H03.U06 E2E-03 Se registra una atención real desde una reserva", async ({ page }) => {
@@ -157,13 +164,17 @@ test("H03.U06 E2E-03 Se registra una atención real desde una reserva", async ({
   await page.goto(`/agenda?from=${day}&to=${day}`);
   await page.getByRole("button", { name: /Cliente Atencion E2E/ }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Registrar llegada" }).click();
-  await page.getByRole("link", { name: "Registrar atención de este turno" }).click();
+  // Entrada directa por el contrato de query de la misma superficie
+  // (el enlace desde el detalle se cubre en E2E-06).
+  await page.goto(`/attendance?reservation=${reservationId}`);
   await expect(page.getByRole("heading", { name: "Atender turno" })).toBeVisible();
   await page.getByLabel("Servicio realizado").fill("Corte E2E");
   await page.getByRole("button", { name: "Revisar atención" }).click();
   await expect(page.getByRole("heading", { name: "Revisar atención" })).toBeVisible();
   await page.getByRole("button", { name: "Confirmar atención" }).click();
-  await expect(page.getByRole("dialog").getByRole("status")).toContainText("Atención registrada");
+  // El detalle puede tener más de un role=status (éxito + insumos cargando): apuntar al éxito.
+  await expect(page.getByRole("dialog").getByRole("status", { name: "Operación registrada" })).toBeVisible();
+  await expect(page.getByRole("dialog").getByText("Atención registrada.")).toBeVisible();
 
   const attendances = await ctx.db`
     select reservation_id, status::text status, walk_in, client_profile_id
@@ -205,6 +216,75 @@ test("H03.U06 E2E-04 Se registra un walk-in SIN reserva y SIN cuenta de cliente"
   const accountsAfter = await ctx.db`select count(*)::int count from iam.user_accounts`;
   expect(after[0]!.count).toBe(before[0]!.count);
   expect(accountsAfter[0]!.count).toBe(accountsBefore[0]!.count);
+});
+
+test("H03.U06 E2E-06 TP18 El Barbero registra la atención SIN evento de llegada", async ({ page }) => {
+  const day = await localDateOffset(6);
+  const reservationId = await seedReservation(barber.staffId, "Cliente Sin Llegada", day, 12);
+  await loginBarber(page);
+  await page.goto(`/agenda?from=${day}&to=${day}`);
+  await page.getByRole("button", { name: /Cliente Sin Llegada/ }).click();
+  const dialog = page.getByRole("dialog");
+  // El enlace de atención está disponible sin registrar llegada.
+  await expect(dialog.getByRole("link", { name: "Registrar atención de este turno" })).toBeVisible();
+  const arrivalEvents = await ctx.db`
+    select count(*)::int count from booking.reservation_events where reservation_id=${reservationId} and event_type='ARRIVAL_REGISTERED'`;
+  expect(arrivalEvents[0]!.count).toBe(0);
+  await dialog.getByRole("link", { name: "Registrar atención de este turno" }).click();
+  await expect(page.getByRole("heading", { name: "Atender turno" })).toBeVisible();
+  await page.getByLabel("Servicio realizado").fill("Corte sin llegada");
+  await page.getByRole("button", { name: "Revisar atención" }).click();
+  await page.getByRole("button", { name: "Confirmar atención" }).click();
+  await expect(page.getByRole("dialog").getByRole("status", { name: "Operación registrada" })).toBeVisible();
+  await expect(page.getByRole("dialog").getByText("Atención registrada.")).toBeVisible();
+  const rows = await ctx.db`
+    select status::text status, attended_by_staff_member_id "attendedBy" from attendance.attendances where reservation_id=${reservationId}`;
+  expect(rows).toHaveLength(1);
+  expect(rows[0]!.attendedBy).toBe(barber.staffId);
+  const stillNoArrival = await ctx.db`
+    select count(*)::int count from booking.reservation_events where reservation_id=${reservationId} and event_type='ARRIVAL_REGISTERED'`;
+  expect(stillNoArrival[0]!.count).toBe(0);
+});
+
+test("H03.U06 E2E-07 TP19 Finaliza una atención EN CURSO como parcial desde la UI", async ({ page }) => {
+  const day = await localDateOffset(7);
+  const reservationId = await seedReservation(barber.staffId, "Cliente En Curso", day, 14);
+  // Apertura real por API (misma autoridad): atención en curso sin resultado terminal.
+  const token = await signIn(barber.email, barber.password);
+  const opened = await fetch("http://127.0.0.1:4100/v1/attendance", {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "x-operation-id": crypto.randomUUID() },
+    body: JSON.stringify({ reservationId }),
+  });
+  expect(opened.status).toBe(200);
+  const attendanceId = ((await opened.json()) as { attendanceId: string }).attendanceId;
+
+  // Reabrir el mismo turno RETOMA la atención en curso (sin duplicar).
+  const again = await fetch("http://127.0.0.1:4100/v1/attendance", {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "x-operation-id": crypto.randomUUID() },
+    body: JSON.stringify({ reservationId }),
+  });
+  expect(again.status).toBe(200);
+  expect(((await again.json()) as { attendanceId: string }).attendanceId).toBe(attendanceId);
+
+  await loginBarber(page);
+  await page.goto(`/attendance?atencion=${attendanceId}`);
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByLabel("Resultado")).toBeVisible();
+  await sheet.getByLabel("Servicios realizados").fill("Corte parcial");
+  await sheet.getByLabel("Duración total (min)").fill("20");
+  await sheet.getByLabel("Resultado").selectOption("PARTIAL");
+  await sheet.getByRole("button", { name: "Marcar como parcial" }).click();
+  await expect(sheet.getByRole("status").first()).toContainText(/parcial|Atención/i);
+
+  const rows = await ctx.db`
+    select status::text status, finished_at "finishedAt", services_performed_snapshot "services"
+      from attendance.attendances where id=${attendanceId}`;
+  expect(rows).toHaveLength(1);
+  expect(rows[0]!.status).toBe("PARTIAL");
+  expect(rows[0]!.finishedAt).not.toBeNull();
+  expect(JSON.stringify(rows[0]!.services)).toContain("Corte parcial");
 });
 
 test("H03.U06 E2E-05 El caso negativo: walk-in sin contacto no se puede registrar", async ({ page }) => {

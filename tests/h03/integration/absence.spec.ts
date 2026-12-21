@@ -23,6 +23,14 @@ let seed: StaffAgendaSeed;
 
 beforeAll(async () => {
   seed = await seedStaffAgendaBusiness("U06 Ausencias");
+  // Fixture histórico con fechas civiles FIJAS: el horizonte de reservas debe
+  // cubrirlas para que la regla H03 (fuera de horizonte) no enmascare el caso.
+  const [policy] = await database.client`
+    insert into business.booking_policy_versions(business_id,version_number,public_booking_enabled,horizon_calendar_dates,min_lead_minutes,start_step_minutes,cancel_cutoff_minutes,reschedule_cutoff_minutes,created_by)
+    values (${seed.business},(select coalesce(max(version_number),0)+1 from business.booking_policy_versions where business_id=${seed.business}),true,366,0,30,120,120,${seed.ownerAccount}) returning id`;
+  await database.client`
+    insert into business.booking_policy_states(business_id,current_version_id) values (${seed.business},${policy!.id})
+    on conflict(business_id) do update set current_version_id=excluded.current_version_id, revision=business.booking_policy_states.revision+1`;
 });
 
 afterAll(async () => {

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { beforeAll,describe,expect,it } from "vitest";
+import { roleCapabilities } from "@youngkingz/contracts";
 import { database } from "../../../apps/api/src/lib/runtime";
 import { claimAllocationOperation,quoteAllocation,releaseAllocation } from "../../../apps/api/src/modules/availability/allocation";
 import { resolveSlot,searchAvailability } from "../../../apps/api/src/modules/availability/queries";
@@ -13,7 +14,7 @@ import { claimReservationWithBooking, cancelReservationWithBooking, replaceReser
 
 const ids={business:randomUUID(),person:randomUUID(),account:randomUUID(),staffA:randomUUID(),staffB:randomUUID(),category:randomUUID(),serviceCut:randomUUID(),termsCut:randomUUID(),serviceBeard:randomUUID(),termsBeard:randomUUID()};
 const now=new Date("2026-11-04T12:00:00.000Z");
-const actor:Actor={accountId:ids.account,personId:ids.person,businessId:ids.business,staffMemberId:ids.staffA,accessSessionId:randomUUID(),roleAssignmentId:randomUUID(),role:"OWNER",contextRevision:1,capabilities:new Set(["availability.manage"]),email:"u03@example.test"};
+const actor:Actor={accountId:ids.account,personId:ids.person,businessId:ids.business,staffMemberId:ids.staffA,accessSessionId:randomUUID(),roleAssignmentId:randomUUID(),role:"OWNER",contextRevision:1,capabilities:new Set(roleCapabilities.OWNER),grantScopes:new Map(),email:"u03@example.test"};
 
 beforeAll(async()=>{
   await database.client.begin(async tx=>{
@@ -22,6 +23,10 @@ beforeAll(async()=>{
     await tx`insert into iam.user_accounts(id,person_id,status) values (${ids.account},${ids.person},'ACTIVE')`;
     const personB=randomUUID();await tx`insert into iam.persons(id,first_name) values (${personB},'Availability B')`;
     await tx`insert into team.staff_members(id,business_id,person_id,employment_status,access_status) values (${ids.staffA},${ids.business},${ids.person},'ACTIVE','ACTIVE'),(${ids.staffB},${ids.business},${personB},'ACTIVE','ACTIVE')`;
+    await tx`insert into iam.role_assignments(id,business_id,staff_member_id,role,effective_at,assigned_by_account_id)
+      values (${actor.roleAssignmentId},${ids.business},${ids.staffA},'OWNER',now(),${ids.account})`;
+    await tx`insert into iam.access_sessions(id,account_id,business_id,staff_member_id,active_role_assignment_id,context_revision,expires_at)
+      values (${actor.accessSessionId},${ids.account},${ids.business},${ids.staffA},${actor.roleAssignmentId},${actor.contextRevision},now()+interval '1 hour')`;
     const category=await tx`insert into catalog.service_categories(id,business_id,name) values (${ids.category},${ids.business},'U03 Services') returning id`;
     await tx`insert into catalog.services(id,business_id,name,category_id,publication) values (${ids.serviceCut},${ids.business},'Cut',${category[0]!.id},'PUBLISHED'),(${ids.serviceBeard},${ids.business},'Beard',${category[0]!.id},'PUBLISHED')`;
     await tx`insert into catalog.service_terms_versions(id,business_id,service_id,version_number,price_minor,currency,duration_minutes,pre_buffer_minutes,post_buffer_minutes) values (${ids.termsCut},${ids.business},${ids.serviceCut},1,1000,'ARS',30,5,5),(${ids.termsBeard},${ids.business},${ids.serviceBeard},1,500,'ARS',20,5,5)`;

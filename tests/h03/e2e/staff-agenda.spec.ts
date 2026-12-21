@@ -70,7 +70,7 @@ test.afterAll(async () => {
 async function login(page: Page, email: string, password = "YoungKingz-E2E!26") {
   await page.goto("/login");
   await page.getByLabel("Correo").fill(email);
-  await page.getByLabel("Contraseña").fill(password);
+  await page.getByLabel("Contraseña", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Ingresar" }).click();
   await expect(page).toHaveURL(/\/(resumen|team|agenda|account)(\?|$)/);
 }
@@ -183,7 +183,7 @@ test("H03.U05 E2E-05 Recepción registra llegada y no-show sobre la agenda, con 
   await detail.getByLabel("Motivo (opcional)").fill("Inasistencia comprobada en la jornada de prueba");
   await detail.getByRole("button", { name: "Confirmar", exact: true }).click();
   await expect(detail.getByRole("status")).toHaveText("Operación registrada.");
-  await expect(detail.getByText("Ausente", { exact: true })).toBeVisible();
+  await expect(detail.getByText("No se presentó", { exact: true })).toBeVisible();
   const afterNoShow = await ctx.db`select status, revision, no_show_at from booking.reservations where id=${reservationId}`;
   expect(afterNoShow[0]!.status).toBe("NO_SHOW");
   expect(afterNoShow[0]!.no_show_at).toBeTruthy();

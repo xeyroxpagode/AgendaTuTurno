@@ -44,7 +44,8 @@ export function BottomNavigation({ items, active, label, restoreHref }: {
               if (item.href === target) return;
               startTransition(() => {
                 select(item.href);
-                 router.replace(restoreHref?.(item.href) ?? item.href, { scroll: !restoreHref });
+                 if (restoreHref) router.replace(restoreHref(item.href), { scroll: false });
+                else router.push(item.href);
               });
             }}>
             {item.icon}<span>{item.label}</span>

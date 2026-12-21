@@ -1,3 +1,4 @@
+import { internalPath } from "./commercial-routes";
 import { isStaffRoute, matchesRoute } from "./staff-routes";
 
 /**
@@ -15,7 +16,7 @@ export type ReturnAudience = "STAFF" | "CLIENT";
 
 /** Raíces navegables de la audiencia Client (comercio público + cuenta propia). */
 const CLIENT_ROOTS = [
-  "/cliente", "/barberias", "/mis-reservas", "/reservar", "/productos", "/pedidos",
+  "/micuenta", "/misreservas", "/mispedidos", "/reserva", "/ingresar", "/cliente", "/mis-reservas", "/reservar", "/productos", "/pedidos",
   "/catalogo", "/cursos/publicos", "/",
 ] as const;
 
@@ -58,13 +59,13 @@ export function clientAccountReturnTo(value: string | null): string {
   const safe = safeReturnTo(value, "CLIENT", "");
   if (!safe) return "";
   const [path] = safe.split(/[?#]/);
-  if (!path || !CLIENT_ACCOUNT_ROOTS.some((root) => matchesRoute(path, root))) return "";
+  if (!path || !CLIENT_ACCOUNT_ROOTS.some((root) => matchesRoute(internalPath(path), root))) return "";
   const source = new URL(safe, "http://localhost").searchParams;
   const query = new URLSearchParams();
   const businessId = source.get("businessId");
   if (businessId && PUBLIC_ID.test(businessId)) query.set("businessId", businessId);
   const turno = source.get("turno");
-  if (path === "/cliente/mis-reservas" && turno && PUBLIC_ID.test(turno)) query.set("turno", turno);
+  if (internalPath(path) === "/cliente/mis-reservas" && turno && PUBLIC_ID.test(turno)) query.set("turno", turno);
   return query.size ? `${path}?${query}` : path;
 }
 
