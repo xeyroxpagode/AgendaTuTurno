@@ -9,7 +9,7 @@ const createdAt=()=>timestamp('created_at',{withTimezone:true}).notNull().defaul
 export const inventoryItems=inventorySchema.table('items',{
   id:uuid('id').primaryKey().defaultRandom(),businessId:businessId(),sku:text('sku').notNull(),name:text('name').notNull(),description:text('description').notNull().default(''),category:text('category').notNull().default(''),
   use:text('use').notNull(),unit:text('unit').notNull().default('unidad'),parentId:uuid('parent_id'),active:boolean('active').notNull().default(true),published:boolean('published').notNull().default(false),
-  priceMinor:integer('price_minor'),costMinor:integer('cost_minor'),imageUrl:text('image_url'),revision:revision(),createdAt:createdAt(),
+  priceMinor:integer('price_minor'),costMinor:integer('cost_minor'),imageUrl:text('image_url'),imageAssetId:uuid('image_asset_id'),revision:revision(),createdAt:createdAt(),
 },t=>[unique().on(t.businessId,t.id),unique().on(t.businessId,t.sku),check('inventory_item_use',sql`${t.use} in ('SALE','INTERNAL','MIXED')`),check('inventory_item_unit',sql`${t.unit}='unidad'`),
   check('inventory_item_price',sql`${t.use}='INTERNAL' or ${t.priceMinor} is not null`),check('inventory_item_published',sql`not ${t.published} or (${t.active} and ${t.use}<>'INTERNAL')`),
   foreignKey({columns:[t.businessId,t.parentId],foreignColumns:[t.businessId,t.id]})]);
