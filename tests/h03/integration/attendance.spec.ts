@@ -483,7 +483,7 @@ describe("H03.U06 · correctivos U05 verificados sobre el dominio de Attendance"
   });
 
   it("IT-ATT-08 · el no-show sobre un turno futuro se rechaza", async () => {
-    const reservation = await seedLocalReservation(seed, { staffMemberId: seed.barberStaff, localDate: "2026-12-20", startMinute: 600 });
+    const reservation = await seedLocalReservation(seed, { staffMemberId: seed.barberStaff, localDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10), startMinute: 600 });
     await expect(confirmStaffNoShow({
       businessId: seed.business, actorAccountId: seed.barberAccount, actorStaffMemberId: seed.barberStaff,
       reservationId: reservation.reservationId, expectedRevision: 1, selfScopeOnly: true, operationId: randomUUID()
