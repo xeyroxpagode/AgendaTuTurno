@@ -66,7 +66,11 @@ export async function proxy(request: NextRequest) {
   const pathname = internalPath(path);
   const target = new URL(request.url);
   target.host = host;
-  if (commercialSlug(host, false) !== null) target.protocol = "https:";
+  if (commercialSlug(host, false) !== null) {
+    // URL.host conserva el puerto interno de Render si Host no trae puerto.
+    target.protocol = "https:";
+    target.port = "";
+  }
   const legacy = /^\/barberias\/([a-z0-9-]+)$/.exec(path);
   if (legacy && !slug && commercialSlug(legacy[1] + ".localhost", true)) {
     target.hostname = legacy[1] + "." + target.hostname;
@@ -138,7 +142,10 @@ export async function proxy(request: NextRequest) {
   if (!user) {
     const url = new URL(target);
     url.host = host;
-    if (commercialSlug(host, false) !== null) url.protocol = "https:";
+    if (commercialSlug(host, false) !== null) {
+      url.protocol = "https:";
+      url.port = "";
+    }
     url.pathname = isClientPrivate ? "/ingresar" : "/login";
     url.search = "";
     if (request.cookies.getAll().some(cookie => cookie.name.includes("-auth-token"))) url.searchParams.set("reason", "expired");
