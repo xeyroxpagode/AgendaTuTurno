@@ -204,7 +204,7 @@ function FinanceTotals({ period, onPending, returnTo }: { period: Period; onPend
             <BlockView title="Vendido" headingLevel={2} block={response?.sales} discloseMetadata render={(data) => (
               <Link className="owner-finance-metric-link" href={href("/ventas")}>{formatMinor(data.salesMinor, data.currency, response?.sales.state !== "ZERO")}<ChevronRight size={16} aria-hidden="true" /></Link>
             )} />
-            <BlockView title="Por cobrar" headingLevel={2} block={response?.obligations} discloseMetadata render={(data) => {
+            <BlockView title="Obligaciones por cobrar" headingLevel={2} block={response?.obligations} discloseMetadata render={(data) => {
               const receivable = data.byKind.find((bucket) => bucket.kind === "RECEIVABLE");
               return <button className="owner-finance-metric-link" type="button" onClick={() => onPending("RECEIVABLE")}>
                 {formatMinor(receivable?.balanceMinor ?? null, "ARS")}<ChevronRight size={16} aria-hidden="true" />

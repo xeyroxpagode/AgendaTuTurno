@@ -64,7 +64,10 @@ export async function registerClientsRoutes(app: FastifyInstance) {
     const a = requireCapability(request, "clients.read");
     const profile = await getClientProfile(a, clientParam.parse(request.params).id);
     if (!profile) throw new DomainError("NOT_FOUND", "La ficha de cliente no existe", 404);
-    return { ...profile, contacts: await listClientContacts(a, profile.id) };
+    const contacts = await listClientContacts(a, profile.id);
+    if (!contacts) throw new DomainError("NOT_FOUND", "La ficha de cliente no existe", 404);
+    const primary = contacts[0];
+    return { ...profile, contacts, primaryContact: primary ? { type: primary.type, value: primary.value } : null };
   });
 
   // PATCH /v1/clients/:id — corrección con control de revisión (clients.manage)

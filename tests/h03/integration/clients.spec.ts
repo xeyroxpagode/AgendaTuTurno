@@ -136,6 +136,10 @@ describe("H03.U01 clientes", () => {
       expect(created.body.data).toMatchObject({ revision: 1, changed: true, name: "Ana García" });
       expect(created.body.data.contacts).toHaveLength(1);
       expect(created.body.data.contacts?.[0]?.value).toBe("11 4444 1001");
+      const detail = await request(ownerToken, "GET", `/v1/clients/${created.body.data.clientProfileId}`);
+      expect(detail.status).toBe(200);
+      expect(detail.body.primaryContact).toEqual({ type: "telefono", value: "11 4444 1001" });
+      expect(detail.body.contacts[0]).toMatchObject({ isPrimary: true, value: "11 4444 1001" });
     });
 
     it("nombre vacío es rechazado", async () => {

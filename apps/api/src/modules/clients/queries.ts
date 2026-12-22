@@ -97,7 +97,7 @@ export async function listClientContacts(actor: Actor, clientProfileId: string) 
            created_at "createdAt", updated_at "updatedAt"
     from clients.client_contacts
     where business_id = ${actor.businessId} and client_profile_id = ${clientProfileId}
-    order by is_primary desc, created_at asc`);
+    order by is_primary desc, created_at asc, id asc`);
   return contacts;
 }
 

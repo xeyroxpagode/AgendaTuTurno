@@ -1,5 +1,6 @@
 "use client";
 
+import { historyState } from "./history-state";
 import Link from "next/link";
 import { ChevronRight, HandCoins, Receipt, ShoppingBag, WalletCards } from "lucide-react";
 import { Button, EmptyState } from "@youngkingz/ui";
@@ -53,7 +54,7 @@ export function HistoryTable({
               entry.type,
               entry.objectId,
               entry.sequence === null ? "—" : String(entry.sequence),
-              entry.state ?? "Desconocido",
+              historyState(entry) ?? "Desconocido",
               entry.action ?? "—",
               entry.destination
                 ? <Link href={link(entry.destination)}>Abrir hecho</Link>
@@ -89,7 +90,7 @@ function FinanceHistoryRows({ items, search, link, timezone }: { items: HistoryE
     entry,
     ...financeHistoryTypes[entry.type],
     when: formatInstant(entry.occurredAt, timezone),
-    status: financeHistoryStates[entry.state ?? ""],
+    status: entry.state === null ? historyState(entry) : financeHistoryStates[entry.state],
   })).filter(({ label, when, status }) =>
     `${label ?? "Movimiento"} ${when} ${status ?? ""}`.toLocaleLowerCase("es-AR").includes(query));
 

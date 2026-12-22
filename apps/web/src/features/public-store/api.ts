@@ -3,6 +3,7 @@ import { ApiError } from "@/lib/api/client";
 
 const base = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:4100";
 
+export type PublicWork = { workId: string; staffMemberId: string; professionalName: string; title: string; altText: string; width: number; height: number; url: string };
 export type PublicService = {
   id: string; name: string; priceMinor: number; durationMinutes: number; conditions: string | null;
 };
@@ -78,6 +79,7 @@ function path(businessId: string, suffix: string) {
 export const publicStore = {
   businesses: (signal?: AbortSignal) => request<{ businesses: PublicBusiness[] }>("booking-businesses", { signal }),
   services: (id: string, signal?: AbortSignal) => request<{ services: PublicService[]; bookingWindow?: BookingWindow | null }>(path(id, "catalog/services"), { signal }),
+  portfolio: (id: string) => request<{ items: PublicWork[]; ttlSeconds: number }>(path(id, "portfolio")),
   professionals: (id: string, signal?: AbortSignal) => request<{ professionals: PublicProfessional[] }>(path(id, "catalog/professionals"), { signal }),
   availability: (id: string, serviceIds: string[], professionalPreference: Preference, date: string, signal: AbortSignal, throughDate = date) =>
     request<{ business: { timezone: string }; days: { date: string; slots: Slot[] }[] }>(

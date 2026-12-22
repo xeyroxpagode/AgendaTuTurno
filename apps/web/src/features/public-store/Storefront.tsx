@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, MapPin, Phone } from "lucide-react";
 import { ordersApi } from "@/features/orders/api";
-import { mediaApi } from "@/features/media/api";
 import { BusinessDirectory } from "./BusinessDirectory";
 import { businessHref, formatPrice, publicStore, type PublicProfessional, type PublicService } from "./api";
 import { Media } from "@youngkingz/ui";
@@ -21,7 +20,7 @@ export async function Storefront({ businessId, directory, signedIn = false }: {
       publicStore.professionals(id).catch(() => null),
       ordersApi.publicCatalog(id).then((response) => response.data.items).catch(() => null),
       // Portfolio publicado (H10): URLs firmadas breves; fallback a legacy si no hay.
-      mediaApi.publicPortfolio(id).then((response) => response.items).catch(() => null),
+      publicStore.portfolio(id).then((response) => response.items).catch(() => null),
     ])
     : [null, null, null, null];
   const works = team?.professionals.filter((professional) => Boolean(professional.workUrl)) ?? [];
@@ -68,7 +67,7 @@ export async function Storefront({ businessId, directory, signedIn = false }: {
                   <figcaption><strong>{work.title}</strong><span>{work.professionalName}</span></figcaption>
                 </figure>
               </li>)}</ul>}
-              {!team ? <p role="status">No pudimos cargar los trabajos.</p> : publicWorks && publicWorks.length > 0 ? null : works.length === 0 ? <p className="muted">Este local todavía no publicó trabajos.</p> : (
+              {publicWorks?.length ? null : !team || (!publicWorks && !works.length) ? <p role="status">No pudimos cargar los trabajos.</p> : works.length === 0 ? <p className="muted">Este local todavía no publicó trabajos.</p> : (
                 <ul className="store-works-grid">{works.map((professional) => <li key={professional.id}>
                   <Link className="store-work-link" href={businessHref(`/catalogo/trabajos/${professional.id}`, id)}>
                   <figure>

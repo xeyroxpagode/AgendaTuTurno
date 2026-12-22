@@ -13,7 +13,6 @@ export type Presentation = {
   publicPhone: string | null; publicWhatsapp: string | null; publicInstagram: string | null;
   coverAssetId: string | null; coverUrl: string | null; version: number;
 };
-export type PublicWork = { workId: string; staffMemberId: string; professionalName: string; title: string; altText: string; width: number; height: number; url: string };
 
 export const mediaApi = {
   presentation: () => api<Presentation>("/v1/media/presentation"),
@@ -32,7 +31,6 @@ export const mediaApi = {
     api<{ moved: boolean }>(`/v1/media/portfolio/${id}/move`, { method: "POST", operationId: crypto.randomUUID(), body: JSON.stringify(input) }),
   retire: (assetId: string, expectedRevision: number) =>
     api<{ assetId: string; status: string }>(`/v1/media/assets/${assetId}/retire`, { method: "POST", operationId: crypto.randomUUID(), body: JSON.stringify({ expectedRevision }) }),
-  publicPortfolio: (businessId: string) => api<{ items: PublicWork[]; ttlSeconds: number }>(`/v1/public/businesses/${businessId}/portfolio`),
 };
 
 /** SHA-256 hex del archivo, exigido por el contrato del asset. */
