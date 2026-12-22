@@ -194,7 +194,7 @@ describe("H03.U05 · comandos de Agenda Staff (PostgreSQL real)", () => {
   });
 
   it("no permite confirmar no-show de un turno cuya hora todavía no transcurrió", async () => {
-    const futureDate = "2026-12-20";
+    const futureDate = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
     const { reservationId } = await seedConfirmedReservation(seed, {
       staffMemberId: seed.barberStaff,
       localDate: futureDate,
