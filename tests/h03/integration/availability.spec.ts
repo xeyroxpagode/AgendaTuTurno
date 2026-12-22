@@ -1,3 +1,4 @@
+import { listCommitmentConflicts } from "../../../apps/api/src/modules/availability/impact";
 import { randomUUID } from "node:crypto";
 import { beforeAll,describe,expect,it } from "vitest";
 import { roleCapabilities } from "@youngkingz/contracts";
@@ -101,6 +102,7 @@ describe("H03.U03 PostgreSQL integration",()=>{
     await seedConfirmedReservationWithAllocation({businessId:ids.business,staffMemberId:ids.staffB,sourceId:randomUUID(),localDate:futureDate,visibleStartAt:`${futureDate}T16:00Z`,visibleEndAt:`${futureDate}T16:30Z`,occupiedStartAt:`${futureDate}T16:00Z`,occupiedEndAt:`${futureDate}T16:30Z`});
     const suspended=await lifecycle(actor,ids.staffB,'suspend',{revision:1,reason:'Urgent credential compromise'},randomUUID());
     expect(suspended.data).toMatchObject({accessStatus:'SUSPENDED'});
+    expect(await listCommitmentConflicts(actor)).toContainEqual(expect.objectContaining({staffMemberId:ids.staffB,status:"OPEN",reasonCode:"STAFF_SECURITY_SUSPENSION"}));
     await expect(database.client`select 1 from availability.commitment_conflicts c join availability.resource_allocations a on a.business_id=c.business_id and a.id=c.allocation_id where c.business_id=${ids.business} and a.staff_member_id=${ids.staffB} and c.status='OPEN' and c.reason_code='STAFF_SECURITY_SUSPENSION'`).resolves.toHaveLength(1);
   });
 

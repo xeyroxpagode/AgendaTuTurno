@@ -7,7 +7,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, Box, ChevronRight, MoreHorizontal, PackagePlus, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { ModalSurface } from "@youngkingz/ui/interaction";
-import { Button, ErrorState, StatusPill, SuccessState, UnknownState } from "@youngkingz/ui";
+import { Button, ErrorState, SegmentedControl, StatusPill, SuccessState, UnknownState } from "@youngkingz/ui";
 import { api, ApiError } from "@/lib/api/client";
 import { inventoryItemSchema, inventoryMovementSchema, inventoryValidationMessage, MAX_STOCK } from "@youngkingz/contracts";
 import { loadInventory, loadMovements, mutateInventory, operationStatus, type InventorySnapshot, type PendingInventoryOperation, type StockCount, type StockItem, type StockLocation, type StockMovement, type StockPosition } from "./api";
@@ -74,9 +74,9 @@ export function InventoryWorkspace({supplies=false,initialView='ROOT',initialIte
   const router = useRouter();
   const params=useSearchParams();const [context,setContext]=useState<Context|null>(null);const [data,setData]=useState(empty);
   // REV-O03.01 · modalidad persistida en URL validada (SALE por defecto).
-  const [receptionPurpose,setReceptionPurpose]=useState<'SALE'|'INTERNAL'>(params.get('purpose')==='INTERNAL'?'INTERNAL':'SALE');
-  const changeReceptionPurpose=(purpose:'SALE'|'INTERNAL')=>{
-    setReceptionPurpose(purpose);
+  const [inventoryPurpose,setInventoryPurpose]=useState<'SALE'|'INTERNAL'>(params.get('purpose')==='INTERNAL'?'INTERNAL':'SALE');
+  const changeInventoryPurpose=(purpose:'SALE'|'INTERNAL')=>{
+    setInventoryPurpose(purpose);
     const next=new URLSearchParams(params.toString());
     if(purpose==='SALE')next.delete('purpose');else next.set('purpose',purpose);
     const suffix=next.toString();
@@ -98,7 +98,7 @@ export function InventoryWorkspace({supplies=false,initialView='ROOT',initialIte
   const historyEntryConsumed = useRef(false);
   const entryAttendanceId = params.get('attendance');
   const can=(c:string)=>context?.capabilities.includes(c)??false;const barber=context?.role==='BARBER';const canOperate=can('inventory.operate');const canManage=can('inventory.manage');const canAdjust=can('inventory.adjust');
-  const operational = supplies || barber || (context?.role==='RECEPTIONIST'&&receptionPurpose==='INTERNAL');
+  const operational = supplies || barber || (context?.role==='RECEPTIONIST'&&inventoryPurpose==='INTERNAL');
   const [_consumptionReturn, setConsumptionReturn] = useState<string | null>(null);
   const storageKey=context?`ykz-h04-draft:${context.businessId}:${context.staffMemberId}:${context.roleAssignmentId}`:'';const pendingKey=context?`ykz-h04-pending:${context.businessId}:${context.staffMemberId}`:'';
   const load=useCallback(async()=>{
@@ -257,8 +257,34 @@ export function InventoryWorkspace({supplies=false,initialView='ROOT',initialIte
   const activeLocationIds = new Set(activeLocations.map((location) => location.id));
   const availablePositions = (sku: string, locationId?: string) => data.positions.filter((position) =>
     position.sku === sku && position.purpose === 'INTERNAL' && activeLocationIds.has(position.locationId) && (!locationId || position.locationId === locationId));
-  const visible=data.items.filter(i=>(view==='CATALOG'||i.active)&&(!operational||i.use!=='SALE')&&`${i.name} ${i.sku} ${i.category} ${useLabel(i.use)}`.toLocaleLowerCase().includes(query.toLocaleLowerCase())&&(useFilter==='ALL'||i.use===useFilter)&&(!filterLocation||(operational?availablePositions(i.sku,filterLocation).length>0:data.positions.some(p=>p.sku===i.sku&&p.locationId===filterLocation))));
-  const critical=operational?[]:visible.filter(i=>['LOW','ZERO','NEGATIVE'].includes(i.criticality));
+  const ownerRoot=context?.role==='OWNER' && view==='ROOT' && !supplies;
+  const byPurpose = new Map<string, StockPosition[]>();
+  if (ownerRoot) for (const position of data.positions) {
+    if (position.purpose !== inventoryPurpose || (filterLocation && position.locationId !== filterLocation)) continue;
+    const positions = byPurpose.get(position.sku) ?? [];
+    positions.push(position);
+    byPurpose.set(position.sku, positions);
+  }
+  const visible=data.items.filter(i=>{
+    if (view!=='CATALOG' && !i.active) return false;
+    if (operational && i.use==='SALE') return false;
+    if (ownerRoot && i.use!=='MIXED' && i.use!==inventoryPurpose) return false;
+    if (!ownerRoot && useFilter!=='ALL' && i.use!==useFilter) return false;
+    if (!`${i.name} ${i.sku} ${i.category} ${useLabel(i.use)}`.toLocaleLowerCase().includes(query.toLocaleLowerCase())) return false;
+    if (!filterLocation) return true;
+    if (ownerRoot) return byPurpose.has(i.sku);
+    return operational ? availablePositions(i.sku,filterLocation).length>0 : data.positions.some(p=>p.sku===i.sku&&p.locationId===filterLocation);
+  });
+  function severity(i: StockItem) {
+    if (!ownerRoot) return i.criticality;
+    const positions=byPurpose.get(i.sku) ?? [];
+    if (!positions.length) return 'NO_POSITION';
+    if (positions.some(p=>p.physical<0)) return 'NEGATIVE';
+    if (positions.every(p=>p.physical===0)) return 'ZERO';
+    if (positions.some(p=>p.criticality==='LOW') || i.criticality==='LOW') return 'LOW';
+    return 'OK';
+  }
+  const critical=operational?[]:visible.filter(i=>['LOW','ZERO','NEGATIVE'].includes(severity(i)));
   const visibleRows=attentionOnly?critical:visible;
   function row(i: StockItem) {
     if (operational) {
@@ -272,8 +298,9 @@ export function InventoryWorkspace({supplies=false,initialView='ROOT',initialIte
         <ChevronRight size={16} aria-hidden="true" />
       </button>;
     }
-    const status=i.criticality;
-    return <button key={i.id} className="inv-row" aria-haspopup="dialog" onClick={()=>setSelected(i)}><span className="inv-row-main"><strong>{i.name}</strong><small>{useLabel(i.use)}{view==='CATALOG'?` · ${i.active?'Activo':'Inactivo'}${i.published?' · Publicado':''}`:''}</small>{status==='LOW'&&view!=='CATALOG'&&<small className="inv-warning">Falta {i.shortage} para el mínimo</small>}{status==='NEGATIVE'&&<small className="inv-danger">Saldo negativo · requiere revisión</small>}</span>{view!=='CATALOG'&&<span className={`inv-quantity ${status==='ZERO'||status==='NEGATIVE'?'inv-danger':status==='LOW'?'inv-warning':''}`}>{i.physical}<small>{status==='NO_POSITION'?'Sin existencias registradas':status==='ZERO'?'Sin stock':'unidades'}</small></span>}<ChevronRight size={16} aria-hidden="true"/></button>;
+    const status=severity(i);
+    const quantity=ownerRoot ? (byPurpose.get(i.sku) ?? []).reduce((sum,p)=>sum+p.physical,0) : i.physical;
+    return <button key={i.id} className="inv-row" aria-haspopup="dialog" onClick={()=>setSelected(i)}><span className="inv-row-main"><strong>{i.name}</strong><small>{useLabel(i.use)}{view==='CATALOG'?` · ${i.active?'Activo':'Inactivo'}${i.published?' · Publicado':''}`:''}</small>{status==='LOW'&&view!=='CATALOG'&&<small className="inv-warning">{ownerRoot?'Por debajo del mínimo':`Falta ${i.shortage} para el mínimo`}</small>}{status==='NEGATIVE'&&<small className="inv-danger">Saldo negativo · requiere revisión</small>}</span>{view!=='CATALOG'&&<span className={`inv-quantity ${status==='ZERO'||status==='NEGATIVE'?'inv-danger':status==='LOW'?'inv-warning':''}`}>{quantity}<small>{status==='NO_POSITION'?'Sin existencias registradas':status==='ZERO'?'Sin stock':'unidades'}</small></span>}<ChevronRight size={16} aria-hidden="true"/></button>;
   }
   const activeTitle=view==='CATALOG'?'Artículos':view==='HISTORY'?'Movimientos':view==='LOCATIONS'?'Ubicaciones':view==='COUNTS'?'Recuentos':view==='PEDIDOS'?'Pedidos':supplies||barber?'Insumos':'Inventario';
   if(loading&&!context)return <section className="content inv-content" aria-busy="true"><h1>Inventario</h1><p role="status">Cargando existencias…</p><div className="inv-skeleton"/></section>;
@@ -290,17 +317,20 @@ export function InventoryWorkspace({supplies=false,initialView='ROOT',initialIte
       {error&&<ErrorState title="Error de inventario" message={error} onRetry={refresh} />}
       {message&&<SuccessState title="Operación registrada" message={message} />}
       {pending&&<UnknownState title="Resultado de operación incierto" message="Conservamos su identidad para evitar duplicados." onCheck={reconcile} />}
-      {receptionRoot&&<ReceptionInventory data={data} purpose={receptionPurpose} onPurpose={changeReceptionPurpose} query={query} onQuery={setQuery} onSelect={setSelected} onReceipt={canOperate?()=>openFlow('RECEIPT',null):undefined} onOrders={can('orders.read')?()=>setView('PEDIDOS'):undefined} onMenu={()=>setMenu(!menu)}/>}
+      {receptionRoot&&<ReceptionInventory data={data} purpose={inventoryPurpose} onPurpose={changeInventoryPurpose} query={query} onQuery={setQuery} onSelect={setSelected} onReceipt={canOperate?()=>openFlow('RECEIPT',null):undefined} onOrders={can('orders.read')?()=>setView('PEDIDOS'):undefined} onMenu={()=>setMenu(!menu)}/>}
       {!receptionRoot&&['ROOT','CATALOG'].includes(view)&&<>
+        {ownerRoot&&<SegmentedControl label="Tipo de existencias" value={inventoryPurpose}
+          onValueChange={value=>{changeInventoryPurpose(value==='INTERNAL'?'INTERNAL':'SALE');setQuery('');}}
+          options={[{value:'SALE',label:'Productos'},{value:'INTERNAL',label:'Insumos'}]}/>}
         <div className="inv-searchbar"><label className="inv-search"><Search size={20} aria-hidden="true"/><span className="sr-only">{operational?'Buscar insumo':'Buscar producto o insumo'}</span><input type="search" placeholder={operational?'Buscar insumo…':'Buscar producto o insumo…'} value={query} onChange={e=>setQuery(e.target.value)}/></label><button type="button" className="inv-icon inv-filter" aria-label={operational?'Filtrar insumos':'Filtrar inventario'} aria-expanded={filters} onClick={()=>setFilters(!filters)}><SlidersHorizontal size={20} aria-hidden="true"/></button></div>
-        {filters&&<div className="inv-filters">{!operational&&<><Field label="Estado"><select value={attentionOnly?'ATTENTION':'ALL'} onChange={e=>setAttentionOnly(e.target.value==='ATTENTION')}><option value="ALL">Todos</option><option value="ATTENTION">Necesitan atención</option></select></Field><Field label="Uso"><select value={useFilter} onChange={e=>setUseFilter(e.target.value)}><option value="ALL">Todos los usos</option><option value="SALE">Venta</option><option value="INTERNAL">Uso interno</option><option value="MIXED">Mixto</option></select></Field></>}<Field label="Ubicación"><select value={filterLocation} onChange={e=>setFilterLocation(e.target.value)}><option value="">Todas</option>{(operational?activeLocations:data.locations).map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select></Field></div>}
+        {filters&&<div className="inv-filters">{!operational&&<><Field label="Estado"><select value={attentionOnly?'ATTENTION':'ALL'} onChange={e=>setAttentionOnly(e.target.value==='ATTENTION')}><option value="ALL">Todos</option><option value="ATTENTION">Necesitan atención</option></select></Field>{!ownerRoot&&<Field label="Uso"><select value={useFilter} onChange={e=>setUseFilter(e.target.value)}><option value="ALL">Todos los usos</option><option value="SALE">Venta</option><option value="INTERNAL">Uso interno</option><option value="MIXED">Mixto</option></select></Field>}</>}<Field label="Ubicación"><select value={filterLocation} onChange={e=>setFilterLocation(e.target.value)}><option value="">Todas</option>{(operational?activeLocations:data.locations).map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select></Field></div>}
         {operational&&<div className="inv-supply-actions">
           {can('inventory.consume')&&<Button onClick={()=>openFlow('CONSUME',null)}>Registrar consumo</Button>}
           <Button variant="secondary" onClick={()=>void showHistory()}>Consumos recientes</Button>
         </div>}
         <div className={`inv-root-grid ${critical.length&&view==='ROOT'?'has-attention':''}`}>
           {critical.length>0&&view==='ROOT'&&<aside className="inv-attention"><h2>Necesitan atención <span>{critical.length}</span></h2>{critical.map(row)}</aside>}
-          <div className="inv-list"><h2>{view==='CATALOG'?'Catálogo de artículos':operational?'Existencias para uso interno':'Todo el inventario'}</h2>{visibleRows.map(row)}
+          <div className="inv-list"><h2>{view==='CATALOG'?'Catálogo de artículos':operational||inventoryPurpose==='INTERNAL'?'Existencias para uso interno':'Productos para venta'}</h2>{visibleRows.map(row)}
             {!data.items.length?<div className="inv-empty"><Box size={32} aria-hidden="true"/><h3>{operational?'Todavía no hay insumos registrados':'Todavía no hay artículos'}</h3>{canManage&&!operational&&<button className="button primary" onClick={()=>openFlow('NEW',null)}>Crear artículo</button>}</div>:!visibleRows.length&&<div className="inv-empty"><h3>{query?`Sin resultados para “${query}”`:'No hay artículos con esos filtros'}</h3><button className="button" onClick={()=>{setQuery('');setAttentionOnly(false);setFilterLocation('');setUseFilter('ALL');}}>Limpiar búsqueda</button></div>}
           </div>
         </div></>}
