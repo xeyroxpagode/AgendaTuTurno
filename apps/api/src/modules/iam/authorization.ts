@@ -1,3 +1,4 @@
+import { needsSessionWrite } from "./session-write.js";
 import { tenantOrigin } from "../../lib/commercial.js";
 import type { FastifyRequest } from "fastify";
 import { DomainError, roleCapabilities, grantableCapabilitiesByRole, type Capability, type DomainErrorCode, type GrantScope, type RoleCode } from "@youngkingz/contracts";
@@ -143,10 +144,13 @@ export class AuthorizationService {
         throw new DomainError("ACCESS_RESTRICTED", "Account recovery must be completed", 403);
       }
       const existing = await tx`
-        select id,active_role_assignment_id,context_revision from iam.access_sessions
+        select id,active_role_assignment_id,context_revision,
+               extract(epoch from expires_at)::double precision expires_epoch,
+               extract(epoch from clock_timestamp()-last_seen_at)::double precision idle_seconds
+        from iam.access_sessions
         where account_id=${identity.account_id} and business_id=${identity.business_id}
           and auth_session_id=${providerSessionId} and revoked_at is null
-        order by created_at desc limit 1 for update` as unknown as { id: string; active_role_assignment_id: string | null; context_revision: number }[];
+        order by created_at desc limit 1 for update` as unknown as { expires_epoch: number; idle_seconds: number; id: string; active_role_assignment_id: string | null; context_revision: number }[];
       if (existing[0]) {
         if (!assignments.some(item => item.id === existing[0]!.active_role_assignment_id)) {
           assignments = await tx<RoleRow[]>`select id,role::text role from iam.role_assignments
@@ -155,6 +159,9 @@ export class AuthorizationService {
           if (!assignments.length) throw new DomainError("FORBIDDEN", "No active responsibility is assigned", 403);
         }
         const active = assignments.find(item => item.id === existing[0]!.active_role_assignment_id) ?? assignments[0]!;
+        // La fila sigue bloqueada. No crear otra versión por cada GET paralelo
+        // cuando sólo varía la marca de actividad y el token no se renovó.
+        if (!needsSessionWrite(existing[0], active.id, claims.exp)) return existing[0];
         const [refreshed] = await tx`
           update iam.access_sessions set expires_at=greatest(expires_at,to_timestamp(${claims.exp ?? Math.floor(Date.now()/1000)+3600})),last_seen_at=now(),
             context_revision=context_revision+case when active_role_assignment_id is distinct from ${active.id}::uuid then 1 else 0 end,
