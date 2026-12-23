@@ -16,6 +16,8 @@ import { formatInstant, formatMinor, periodLabel } from "@/features/reporting/fo
 import { civilPeriod } from "@/lib/civil-date";
 import { classifyFailure, type Failure } from "@/features/reporting/failure";
 import { reportingApi, validatePeriod, type Block, type CommercialResponse, type Interval, type MoneyBlockData } from "@/features/reporting/api";
+import { financeApi, readFinancePages } from "./api";
+import { activeCashLabel } from "./active-cash";
 import { FinanceWorkspace, type ObligationFilter } from "./FinanceWorkspace";
 
 type Section = "RESUMEN" | "MOVIMIENTOS" | "OBLIGACIONES";
@@ -165,6 +167,7 @@ function PeriodSheet({ period, interval, onDismiss }: { period: Period; interval
 
 function FinanceTotals({ period, onPending, returnTo }: { period: Period; onPending: (kind: ObligationFilter) => void; returnTo: string }) {
   const { from, to } = period;
+  const [activeCash, setActiveCash] = useState<Array<{ currentExpectedMinor: number }> | null>();
   const [response, setResponse] = useState<CommercialResponse>();
   const [failure, setFailure] = useState<Failure>();
   const [retry, setRetry] = useState(0);
@@ -175,12 +178,22 @@ function FinanceTotals({ period, onPending, returnTo }: { period: Period; onPend
     if (periodError) return;
     let alive = true;
     setResponse(undefined);
+    setActiveCash(undefined);
+    // El informe incluye cajas cerradas y excluye sesiones abiertas antes del período.
+    const controller = new AbortController();
+    void readFinancePages(
+      (cursor) => financeApi.cashSessions({ status: "OPEN", limit: 100, ...cursor }, controller.signal),
+      (item) => ({ before: item.openedAt, beforeId: item.cashSessionId }),
+    ).then(
+      (sessions) => { if (alive) setActiveCash(sessions); },
+      () => { if (alive) setActiveCash(null); },
+    );
     setFailure(undefined);
     void reportingApi.commercial({ from: from || undefined, to: to || undefined }).then(
       (data) => { if (alive) setResponse(data); },
       (cause: unknown) => { if (alive) setFailure(classifyFailure(cause)); },
     );
-    return () => { alive = false; };
+    return () => { alive = false; controller.abort(); };
   }, [from, to, periodError, retry]);
 
   const interval = response?.money.interval;
@@ -216,8 +229,8 @@ function FinanceTotals({ period, onPending, returnTo }: { period: Period; onPend
           <h2>Estado operativo</h2>
           <ul className="owner-finance-rows">
             <li><Link className="owner-finance-row" href={href("/caja")}><span><strong>Caja</strong>
-              {response?.cash.data && <small>{response.cash.data.expected.length === 1 ? "Sesión abierta" : `${response.cash.data.expected.length} sesiones abiertas`}</small>}</span>
-              <span>{response?.cash.data?.expected.length === 1 && <strong>{formatMinor(response.cash.data.expected[0]!.amountMinor, "ARS")}</strong>}
+              <small>{activeCashLabel(activeCash)}</small></span>
+              <span>{activeCash?.length === 1 && <strong>{formatMinor(String(activeCash[0]!.currentExpectedMinor), "ARS")}</strong>}
                 <ChevronRight size={16} aria-hidden="true" /></span>
             </Link></li>
             <li><button className="owner-finance-row" type="button" onClick={() => onPending("PAYABLE")}><strong>Por pagar</strong>
